@@ -29,8 +29,8 @@
   };
   const pause = () => { if (mode !== 'play' || over) return; mode = 'pause'; if (snd) snd.pause(true); Menu.pause(); };
   const resume = () => { Menu.close(); mode = 'play'; last = 0; mouse = null; if (snd) snd.pause(false); };
-  // opened from the game it shows the next era at most; the address ending in #lab opens everything
-  function openLab(full) { Shop.stop(); $('#play').classList.remove('bare'); const from = mode; mode = 'lab'; Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { if (location.hash === '#lab') history.replaceState(null, '', location.pathname + location.search); look(); $('#play').hidden = true; if (from === 'garage') garage('era'); else { mode = 'title'; music('title'); Menu.title(); } }, full ? null : S.era); }
+  // opened from Settings on the title screen, nowhere else
+  function openLab() { Shop.stop(); $('#play').classList.remove('bare'); mode = 'lab'; Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { look(); $('#play').hidden = true; mode = 'title'; music('title'); Menu.title(); }); }
   // the unfinished game: no shops, no ranks, just pixels, and the boss once he is in
   function endProto() {
     over = true; const G = Game.G, win = G.state === 'clear', boss = win && G.bossDown; if (G.boss) S.seen.b0 = 1; if (!win && Build.left(S).length) G.pixels = Math.max(G.pixels, 3); S.pixels += G.pixels; S.falls = win ? 0 : (S.falls || 0) + 1;
@@ -44,7 +44,7 @@
     const free = win && Unlock.owed(S); if (!win) S.stage = Math.max(S.stage || 0, Math.min(Unlock.LAST, S.cleared + 1)); const news = free ? '' : Unlock.news(was, Unlock.stage(S));
     look(); store(); mode = 'result'; Menu.result(G, { win, bolts, newRank, grade, free, news, best, falls: S.falls });
   }
-  Menu.hook(S, { go: () => { wake(); if (Menu.fresh()) fly(0); else garage(Menu.wants() || !Unlock.has('levels', S) ? 'era' : 'play'); }, fly, restart: () => { if (snd) snd.pause(false); fly(Game.G.li); }, reveal: o => { wake(); mode = 'reveal'; Menu.close(); $('#menu').hidden = true; music('garage'); look(); Reveal.open(o, S, Math.min(9, S.cleared), t => t === 'fly' ? fly(Math.min(9, S.cleared)) : garage(t || 'era')); }, sfx: n => { wake(); sfx(n); }, saved: store, look, volume, resume, quit: () => { if (snd) snd.pause(false); const G = Game.G; S.bolts += Math.round(G.bolts * G.st.keep); S.pixels += G.pixels; store(); garage('arsenal'); }, toGarage: garage, lab: () => { wake(); openLab(); }, hear: n => { wake(); if (!snd) return; snd.era = LINE[n]; snd.music(null); snd.music('garage'); }, erase: () => { const o = S.opt; adopt({ opt: o }); store(); look(); mode = 'title'; Menu.title(); } });
+  Menu.hook(S, { go: () => { wake(); if (Menu.fresh()) fly(0); else garage(Menu.wants() || !Unlock.has('levels', S) ? 'era' : 'play'); }, fly, restart: () => { if (snd) snd.pause(false); fly(Game.G.li); }, reveal: o => { wake(); mode = 'reveal'; Menu.close(); $('#menu').hidden = true; music('garage'); look(); Reveal.open(o, S, Math.min(9, S.cleared), t => t === 'fly' ? fly(Math.min(9, S.cleared)) : garage(t || 'era')); }, sfx: n => { wake(); sfx(n); }, saved: store, look, volume, resume, quit: () => { if (snd) snd.pause(false); const G = Game.G; S.bolts += Math.round(G.bolts * G.st.keep); S.pixels += G.pixels; store(); garage('arsenal'); }, toGarage: garage, home: () => { Shop.stop(); Menu.close(); $('#menu').hidden = true; mode = 'title'; music('title'); Menu.title(); }, lab: () => { wake(); openLab(); }, hear: n => { wake(); if (!snd) return; snd.era = LINE[n]; snd.music(null); snd.music('garage'); }, erase: () => { const o = S.opt; adopt({ opt: o }); store(); look(); mode = 'title'; Menu.title(); } });
 
   // ---------- input ----------
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'f', ShiftRight: 'f' }, DASH = ['Space', 'KeyZ', 'KeyC'], BOMB = ['KeyX', 'KeyE', 'KeyB'];
@@ -120,8 +120,8 @@
     if (dt > .03 || cost > 20) { if (++slowFrames > 60) { slowFrames = 0; if (usesGL() && GL3.quality > .5) GL3.quality = GL3.quality > .8 ? .7 : .5; else if (res > 1) setRes(1); } } else slowFrames = Math.max(0, slowFrames - .5);
     if (!over && ((G.state === 'clear' && G.stateT > 1.6) || (G.state === 'dead' && G.stateT > 1.5))) endLevel();
   }
-  look(); Menu.title(); requestAnimationFrame(frame); if (location.hash === '#lab') openLab(true); addEventListener('hashchange', () => { if (location.hash === '#lab' && (mode === 'title' || mode === 'garage')) openLab(true); });
-  window.DM = { get S() { return S; }, set S(v) { adopt(v); }, get mode() { return mode; }, fly, garage, frame, store }; // for the test scripts
+  look(); Menu.title(); requestAnimationFrame(frame);
+  window.DM = { get S() { return S; }, set S(v) { adopt(v); }, get mode() { return mode; }, fly, garage, frame, store, lab: openLab }; // for the test scripts
   // Era packs draw lettering into cached pictures, so nothing is painted until the fonts are in (or 2.5 s have passed).
   const fonts = ERA_NAMES.flatMap((_, i) => Era(i).fonts || []).map(f => document.fonts.load(f).catch(() => 0));
   const ready = () => { Menu.ready = true; }; Promise.all(fonts).then(ready); setTimeout(ready, 2500);

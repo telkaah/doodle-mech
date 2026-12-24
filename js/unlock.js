@@ -6,7 +6,7 @@ const Unlock = {};
     1: [['main', 'Arsenal', 'Buy new main guns with bolts.', 'ico_gatling']],
     2: [['side', 'Side systems', 'Missiles, shields and more beside your main gun.', 'shot_missile'], ['chassis', 'Chassis', 'More hull, speed, bombs and damage.', 'ico_hull']],
     3: [['bot', 'Helpers', 'Small robots that fly with you.', 'bot_buzz'], ['mods', 'Field mods', 'Elites drop two. Fly into one, it lasts the level.', 'ico_graze']],
-    4: [['levels', 'Level replay', 'Play any cleared level again.', 'ico_world'], ['lab', 'Test lab', 'See any level in any era.', 'ico_effects']]
+    4: [['levels', 'Level replay', 'Play any cleared level again.', 'ico_world']]
   }, LAST = 4, STEP = {}; for (const n in NEWS) for (const [k] of NEWS[n]) STEP[k] = +n;
   const floor = S => Math.min(...Object.values(S.era));
   Unlock.LAST = LAST;

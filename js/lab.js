@@ -2,12 +2,11 @@
 const Lab = {};
 {
   const $ = q => document.querySelector(q), CH = Object.keys(CHANNELS), snd = typeof Sound === 'undefined' ? null : Sound;
-  let cap = null, L = null, want = null, warm = null, warmK = 1, restart = false, li = 0, scene = 'waves', view = 'one', pilot = true, speed = 1, acc = 0, time = 0, exit = null, strips = [], sup = '';
+  let L = null, want = null, warm = null, warmK = 1, restart = false, li = 0, scene = 'waves', view = 'one', pilot = true, speed = 1, acc = 0, time = 0, exit = null, strips = [], sup = '';
   const same = () => CH.every(c => want[c] === want[CH[0]]) ? want[CH[0]] : -1;
 
-  const may = (c, i) => !cap || i <= cap[c] + 1, mayAll = i => CH.every(c => may(c, i)); // cap: the eras owned; nothing beyond the next one
-  Lab.open = (show, back, owned) => {
-    cap = owned || null; exit = back; L = freshSave(); for (const i in ITEMS) L.lv[i] = Math.min(3, capOf(i)); L.main = 'gatling'; L.side = ['missiles', 'shieldmis']; L.bot = ['buzz', 'patch']; L.opt.diff = 1; Unlock.all(L);
+  Lab.open = (show, back) => {
+    exit = back; L = freshSave(); for (const i in ITEMS) L.lv[i] = Math.min(3, capOf(i)); L.main = 'gatling'; L.side = ['missiles', 'shieldmis']; L.bot = ['buzz', 'patch']; L.opt.diff = 1; Unlock.all(L);
     want = { ...show }; L.show = { ...show }; L.era = { ...show }; Game.god = true; Game.G = null; speed = 1; view = 'one'; restart = true; build(); panel();
     $('#title').hidden = $('#menu').hidden = true; $('#play').hidden = false; $('#play').classList.add('lab-on'); $('#lab').hidden = false;
   };
@@ -33,11 +32,11 @@ const Lab = {};
     const el = $('#lab'), top = el.scrollTop, eras = ERA_NAMES.map((n, i) => [i, n]), foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null, key = foc && (foc.id ? '#' + foc.id : `[data-k="${foc.dataset.k}"][data-v="${foc.dataset.v}"]`);
     el.dataset.skin = LINE[L.show.menu];
     el.innerHTML = `<div class="lab-head"><h2>Test lab</h2><button class="btn" id="lab-back">Back</button></div><p id="lab-status" role="status"></p>
-      <h3>Whole game</h3>${chips('all', eras.filter(([i]) => mayAll(i)), view === 'split' ? -1 : same())}
-      <h3>Show</h3>${chips('view', [['one', 'Live game'], ...(mayAll(TOP) ? [['split', 'All eras side by side']] : []), ['lineup', 'Line-up'], ['title', 'Title art']], view)}
+      <h3>Whole game</h3>${chips('all', eras, view === 'split' ? -1 : same())}
+      <h3>Show</h3>${chips('view', [['one', 'Live game'], ['split', 'All eras side by side'], ['lineup', 'Line-up'], ['title', 'Title art']], view)}
       <h3>Scene</h3>${chips('scene', [['waves', 'Waves'], ['boss', 'Boss']], scene)}${scene === 'boss' ? `<button class="btn" id="lab-phase">Next boss phase</button><h3>Boss moves</h3><div class="chips" id="lab-moves">${moves().map(m => `<button class="chip" data-move="${m}">${m.replace(/_/g, ' ')}</button>`).join('')}</div>` : ''}
       ${pick('lab-level', 'Level', LEVELS.map((l, i) => [i, `${i + 1}. ${THEMES[i].name}`]), li)}
-      <h3>One piece at a time</h3>${CH.map(c => `<div class="lab-row"><span>${CHANNELS[c].name}</span>${chips('ch:' + c, eras.filter(([i]) => may(c, i)).map(([i, n]) => [i, ['Sk', 'V', '8', '16', '32', '3D', 'HD', 'OW', 'Ink'][i]]), view === 'split' ? -1 : want[c]).replace(/aria-pressed/g, () => 'aria-pressed')}</div>`).join('')}
+      <h3>One piece at a time</h3>${CH.map(c => `<div class="lab-row"><span>${CHANNELS[c].name}</span>${chips('ch:' + c, eras.map(([i, n]) => [i, ['Sk', 'V', '8', '16', '32', '3D', 'HD', 'OW', 'Ink'][i]]), view === 'split' ? -1 : want[c]).replace(/aria-pressed/g, () => 'aria-pressed')}</div>`).join('')}
       <h3>Pilot</h3>${chips('pilot', [[1, 'Autopilot'], [0, 'I fly']], +pilot)}${chips('speed', [[0, 'Freeze'], [.25, 'Slow'], [1, 'Normal']], speed)}
       ${pick('lab-main', 'Main gun', Object.entries(ITEMS).filter(([, i]) => i.kind === 'main').map(([k, i]) => [k, i.name]), L.main)}${pick('lab-sup', 'Super weapon', [['', 'None'], ...Object.entries(SUPERS).map(([k, s]) => [k, s.name])], sup)}
       <p>You take no damage here. Your save is not touched.</p>`;

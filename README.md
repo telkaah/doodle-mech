@@ -26,10 +26,10 @@ Guns fire on their own. Only the small core in the mech's chest can be hit.
 - Dash, chains and ranks, field mods dropped by elites, and super weapons that last one level
 - Guns, missiles, shields and helper bots to buy between levels
 - An unfinished start: a mech, one kind of enemy and a blank page. Sound, music, background, explosions, dash, bombs, super weapons, settings, score, more enemies, a longer level and the first boss are upgrades you add, one pixel each. The levels are under a minute long, and the boss drops enough pixels for whatever is still missing
-- Then the eras open. The first four also unlock the Arsenal, side systems and Chassis, helpers and field mods, and level replay and the test lab. Without upgrading, the same things open a level later
+- Then the eras open. The first four also unlock the Arsenal, side systems and Chassis, helpers and field mods, and level replay. Without upgrading, the same things open a level later
 - An upgrade screen where you compare your game with any era you own, or the next one, before you buy
 - Nine eras: Sketch, Vector, 8-bit, 16-bit, 32-bit, 3D, HD, Open world and Ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are raised separately and can be mixed
-- A test lab (add `#lab` to the address for all of it; in the game it unlocks later and shows the next era at most) that shows any mix of eras and triggers any boss attack
+- A test lab (main menu, Settings) that shows any mix of eras and triggers any boss attack
 
 Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.
 
