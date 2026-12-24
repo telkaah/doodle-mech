@@ -52,3 +52,9 @@
 .title[data-skin="7"]::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 44%,#07070a 58%);pointer-events:none}
 .menu[data-skin="1"] .tab{font-size:9px;padding:8px 0}
 }
+/* hangar bar, Open world: name and tabs share one line */
+@media(min-width:761px){.menu[data-skin="6"] .logo{font-size:clamp(11px,1.2vw,17px)!important;letter-spacing:.1em}.menu[data-skin="6"] .tab{padding:8px 13px}.menu[data-skin="6"] .nextup{margin-top:8px;margin-bottom:8px}}
+@media(max-width:600px){.title .words{bottom:3.5vh;gap:12px}}
+/* the upgrade screen, Open world: launch goes back beside the tabs, captions get a ground */
+@media(min-width:761px){.menu[data-skin="6"][data-tab=era] .launch{left:auto;right:clamp(16px,3vw,32px);bottom:18px;width:330px;min-height:52px}.menu[data-skin="6"] .upside{margin-bottom:62px}}
+.menu[data-skin="6"] .cap,.menu[data-skin="6"] .tip{background:var(--panel);padding:2px 8px}

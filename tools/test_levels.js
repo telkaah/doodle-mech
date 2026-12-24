@@ -1,5 +1,5 @@
 const { run } = require('./play'), TOTAL = 9;
-const boot = (p, e, x) => p.evaluate(([e, x]) => { const s = freshSave(); 'mech enemies bullets effects world hud menu sound'.split(' ').forEach((k, i) => { s.era[k] = s.show[k] = +(e[i] ?? e[0]); }); s.seen.help = 1; Object.assign(s, x); DM.S = s; }, [e, x]);
+const boot = (p, e, x) => p.evaluate(([e, x]) => { const s = freshSave(); Unlock.all(s); 'mech enemies bullets effects world hud menu sound'.split(' ').forEach((k, i) => { s.era[k] = s.show[k] = +(e[i] ?? e[0]); }); s.seen.help = 1; Object.assign(s, x); DM.S = s; }, [e, x]);
 const full = { cleared: 9, bolts: 5000, pixels: 9, lv: { pea: 3, gatling: 4, missiles: 4, shieldmis: 3, buzz: 3, patch: 2, core: 4, hull: 4, shield: 3 }, main: 'gatling', side: ['missiles', 'shieldmis'], bot: ['buzz', 'patch'] };
 (async () => { const only = process.argv[2], go = (n, ...a) => !only || only === n ? run(n, ...a) : 0;
   await Promise.all([

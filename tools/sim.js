@@ -2,8 +2,8 @@
 // node tools/sim.js [runs] [skill 0..1] ; also used to catch exceptions in every pattern.
 const fs = require('fs'), vm = require('vm'), path = require('path'), root = path.join(__dirname, '..');
 const ctx = { console, Math, window: {}, document: {} }; vm.createContext(ctx);
-vm.runInContext([...fs.readFileSync(`${root}/index.html`, 'utf8').matchAll(/js\/(\w+)\.js/g)].map(m => m[1]).filter(n => !/^(draw|gl|world3|era\d|audio|view|menu|lab|main)$/.test(n)).map(f => fs.readFileSync(`${root}/js/${f}.js`, 'utf8')).join('\n') + ';this.X={Game,ITEMS,priceOf,capOf,freshSave,LEVELS,CHANNELS,W,SUPERS,ERA_COST,TOP}', Object.assign(ctx, { W: 480, H: 720 }));
-const { Game, ITEMS, priceOf, capOf, freshSave, LEVELS, CHANNELS, ERA_COST, TOP } = ctx.X; Game.silent = true;
+vm.runInContext([...fs.readFileSync(`${root}/index.html`, 'utf8').matchAll(/js\/(\w+)\.js/g)].map(m => m[1]).filter(n => !/^(draw|gl|world3|era\d|audio|view|upgrade|menu|lab|main)$/.test(n)).map(f => fs.readFileSync(`${root}/js/${f}.js`, 'utf8')).join('\n') + ';this.X={Game,ITEMS,priceOf,capOf,freshSave,LEVELS,CHANNELS,W,SUPERS,ERA_COST,TOP,Unlock}', Object.assign(ctx, { W: 480, H: 720 }));
+const { Game, ITEMS, priceOf, capOf, freshSave, LEVELS, CHANNELS, ERA_COST, TOP, Unlock } = ctx.X; Game.silent = true;
 const runs = +process.argv[2] || 1, skill = +(process.argv[3] ?? .8), only = process.argv[4] ? process.argv[4].split(',') : null;
 function think(G, k) {
   const p = G.p; let tx = 240, ty = 590, best = null; for (const e of G.foes) if (e.y > 0 && e.y < 420 && (!best || (e.boss ? 1 : 0) > (best.boss ? 1 : 0) || Math.abs(e.x - p.x) < Math.abs(best.x - p.x))) best = e; if (best) { tx = best.x; if (['tesla','scatter','saw'].includes(G.main)) ty = Math.min(600, best.y + 190); }
@@ -19,7 +19,9 @@ function think(G, k) {
 }
 function shop(S) {
   const order = only || ['core', 'gatling', 'hull', 'missiles', 'coolant', 'shield', 'shieldmis', 'buzz', 'patch', 'graze']; let go = true;
-  while (go) { go = false; let pick = null, pr = 1e9; for (const id of order) { if ((S.lv[id] || 0) >= capOf(id)) continue; const c = priceOf(S, id); if (c < pr) { pr = c; pick = id; } } if (pick && pr <= S.bolts) { S.bolts -= pr; S.lv[pick] = (S.lv[pick] || 0) + 1; const k = ITEMS[pick].kind; if (k === 'main') S.main = pick; if (k === 'side' && !S.side.includes(pick) && S.side.length < 2) S.side.push(pick); if (k === 'bot' && !S.bot.includes(pick) && S.bot.length < 2) S.bot.push(pick); go = true; } }
+  while (go) { go = false; let pick = null, pr = 1e9; for (const id of order) { if ((S.lv[id] || 0) >= capOf(id) || !Unlock.has(ITEMS[id].kind, S)) continue; const c = priceOf(S, id); if (c < pr) { pr = c; pick = id; } } if (pick && pr <= S.bolts) { S.bolts -= pr; S.lv[pick] = (S.lv[pick] || 0) + 1; const k = ITEMS[pick].kind; if (k === 'main') S.main = pick; if (k === 'side' && !S.side.includes(pick) && S.side.length < 2) S.side.push(pick); if (k === 'bot' && !S.bot.includes(pick) && S.bot.length < 2) S.bot.push(pick); go = true; } }
+}
+function buyEra(S) {
   let g = true; while (g) { g = false; for (const c in S.era) if (S.era[c] < TOP && S.pixels >= ERA_COST[S.era[c] + 1]) { S.pixels -= ERA_COST[S.era[c] + 1]; S.era[c]++; g = true; } }
 }
 for (let r = 0; r < runs; r++) {
@@ -29,7 +31,7 @@ for (let r = 0; r < runs; r++) {
     while (G.state !== 'clear' && !(G.state === 'dead' && G.stateT > 1) && n++ < 60 * 600) { if (n % 4 === 0) inp = think(G, skill); else inp.bomb = false; Game.step(inp); if (G.boss && !tb) tb = G.t; maxB = Math.max(maxB, G.bullets.length); }
     const win = G.state === 'clear', keep = win ? 1 : G.st.keep; const got = Math.round(G.bolts * keep + (win ? G.bonus : 0)); S.bolts += got; S.pixels += G.pixels; tries++;
     console.log(`L${li + 1} ${win ? 'WIN ' : 'dead'} t=${G.t.toFixed(0)}s boss@${tb.toFixed(0)} phase=${G.foes.find(f => f.boss)?.phase ?? '-'} hits=${G.hits}/${G.st.hull + G.st.shieldMax} graze=${G.grazes} maxB=${maxB} bolts+${got} px+${G.pixels} sup=${Object.keys(G.supers).join(',')} ${Date.now() - T0}ms`);
-    if (win) S.cleared = Math.max(S.cleared, li + 1); shop(S); if (!win) { li--; if (tries > 45) { console.log('gave up'); break; } }
+    if (win) S.cleared = Math.max(S.cleared, li + 1); if (win && Unlock.owed(S)) for (const c in S.era) S.era[c] = 1; if (!win) S.stage = Math.max(S.stage, Math.min(Unlock.LAST, S.cleared + 1)); buyEra(S); shop(S); if (!win) { li--; if (tries > 45) { console.log('gave up'); break; } }
   }
   console.log('tries', tries, JSON.stringify(S.lv), 'px', S.pixels, JSON.stringify(S.era));
 }

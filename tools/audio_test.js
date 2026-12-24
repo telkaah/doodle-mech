@@ -1,6 +1,7 @@
 // Offline checks for js/audio.js in headless Chromium.
 //   node tools/audio_test.js            all checks
 //   node tools/audio_test.js levels     song/era loudness table only
+//   BARE=1 ERAS=0 node tools/audio_test.js levels   the beat alone, as heard before music is unlocked
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -18,7 +19,7 @@ async function newPage(browser) {
     async function render(o) {
       const sr = o.sr || 32000, ctx = new OfflineAudioContext(2, Math.ceil(sr * o.secs), sr);
       Sound._test.attach(ctx, o.solo);
-      Sound.era = o.era;
+      Sound.era = o.era; Sound.bare = ${!!process.env.BARE};
       Sound.setVolume(o.music ?? 0.8, o.sfx ?? 0.8);
       if (o.id) Sound.music(o.id, o.level);
       const log = [];

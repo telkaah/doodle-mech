@@ -1,0 +1,45 @@
+/* The upgrade screen. Only layout and the shared variables (--panel --edge --hot --hot-ink --dim --ink --radius), so all nine skins dress it as it is. */
+.upg{flex:1;min-height:0;display:grid;width:100%;max-width:1280px;margin:0 auto;gap:12px 24px;padding:12px clamp(16px,3vw,32px) 16px;grid-template-columns:320px minmax(0,1fr) 370px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"eras eras eras" "parts look side"}
+.eras{grid-area:eras;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px}
+.stop{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 4px 5px;border:2px solid var(--edge);border-radius:var(--radius);background:var(--panel);color:var(--ink);text-align:center;font-size:15px;line-height:1.2}
+.stop canvas{width:100%;height:52px;margin-bottom:3px;border-radius:calc(var(--radius) / 2)}
+.stop b{font-weight:inherit}.stop i{font-style:normal;font-size:13px;color:var(--dim)}.stop em{font-style:normal;font-size:13px;min-height:1.2em;color:var(--ink)}
+.stop.later{border-style:dashed}.stop[aria-pressed=true]{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.parts{grid-area:parts;display:grid;grid-auto-rows:minmax(44px,1fr);gap:4px;min-height:0;overflow-y:auto;padding:2px}
+.part{display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"ic nm rt" "ic nt rt";align-content:center;align-items:center;column-gap:10px;padding:2px 10px;border:2px solid var(--edge);border-radius:var(--radius);background:var(--panel);color:var(--ink);text-align:left}
+.part .ic{grid-area:ic;width:36px;height:36px}.part .nm{grid-area:nm;font-size:17px;line-height:1.15}.part .nt{grid-area:nt;font-size:13px;line-height:1.2;color:var(--dim)}.part .rt{grid-area:rt;font-size:16px}.part .short{opacity:.55}
+.part[aria-current=true]{border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+canvas.ic{border-radius:calc(var(--radius) / 2)}
+.look{grid-area:look;display:flex;flex-direction:column;gap:6px;min-height:0}
+.cap{display:flex;justify-content:space-between;gap:12px;font-size:16px;line-height:1.25}.cap span:last-child:not(:first-child){text-align:right}
+.pic{position:relative;flex:1;min-height:0;padding:0;border:2px solid var(--edge);border-radius:var(--radius);background:#000;overflow:hidden;touch-action:pan-y;cursor:ew-resize;max-width:520px;width:100%;align-self:center}
+.pic canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tip{font-size:14px;opacity:.85}
+.hear{display:flex;gap:8px;flex-wrap:wrap}
+.upside{grid-area:side;display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;padding:12px;background:var(--panel);color:var(--ink);border-radius:var(--radius)}
+.upg :is(.deal,.gain) :is(h2,h3,p){color:inherit;text-shadow:none}
+.deal,.gain{display:flex;flex-direction:column;gap:8px}
+.deal h2{font-size:24px;line-height:1.1}.deal p{font-size:16px;line-height:1.4}.deal .btn{width:100%;min-height:52px;font-size:17px}
+.gain h3{font-size:16px;margin:0}.gain ul{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.35}.gain li{border-bottom:1px solid var(--edge);padding:2px 0}
+.nb{white-space:nowrap}.foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.upg .price{flex:none}
+.upg :focus-visible{outline:3px solid var(--ink);outline-offset:2px}.parts :focus-visible,.eras :focus-visible{outline-offset:-1px}
+@media(max-width:1060px) and (min-width:761px){.upg{grid-template-columns:230px minmax(0,1fr) 290px;gap:10px 14px}.stop{font-size:13px}}
+@media(max-width:760px){
+.upg{display:flex;flex-direction:column;gap:8px;padding:6px 10px 10px;overflow-y:auto}.upg>*,.upside>*{flex:none}
+.menu[data-tab=era] .bar .logo{display:none}.upside{display:contents}.look,.foot{display:contents}.cap{order:1}.pic{order:1}.hear{order:1}.foot .btn{order:6}.eras{order:2}.deal{order:3;gap:6px}.deal,.gain{background:var(--panel);color:var(--ink);border-radius:var(--radius);padding:8px 10px}.parts{order:4}.gain{order:5}
+.pic{flex:none;height:clamp(170px,25vh,260px);max-width:none}.tip{display:none}.cap{font-size:14px}
+.eras{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:2px 10px}.stop{flex:0 0 82px;font-size:13px;padding:3px}.stop canvas{height:34px;margin-bottom:1px}.stop i{display:none}.stop em{font-size:12px}
+.deal h2{font-size:21px}.deal p{font-size:15px;line-height:1.3}.deal .btn{min-height:48px;font-size:16px}
+.parts{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;grid-auto-rows:minmax(50px,auto);gap:6px}
+.part{grid-template-columns:22px minmax(0,1fr);grid-template-areas:"ic nm" "ic nt";column-gap:5px;padding:4px}.part .ic{width:22px;height:22px}.part .nm{font-size:13px}.part .nt{font-size:12px}.part .rt{display:none}
+}
+@media(prefers-reduced-motion:reduce){.pic{--still:1}}
+[data-skin="1"] .deal .btn{font-size:13px}
+
+.news{border:2px solid var(--hot);border-radius:var(--radius);padding:8px 10px}.news h3{font-size:15px;margin:0 0 4px}.news ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.news li{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;align-items:center;font-size:14px;line-height:1.25}.news li canvas{width:34px;height:34px;grid-row:1/3}.news li b{font-size:16px;font-weight:inherit;align-self:end}.news li span{align-self:start}
+/* first visits: fewer eras in the strip, no parts list before the first upgrade, a larger picture */
+.stage0 .eras,.stage1 .eras{grid-template-columns:repeat(4,136px) auto;justify-content:start}.stage0 .eras{grid-template-columns:repeat(3,136px) auto}.more{align-self:center;padding-left:10px;font-size:15px}
+.stage0{grid-template-columns:minmax(0,1fr) 370px;grid-template-areas:"eras eras" "look side"}.stage0 .pic{max-width:600px}
+@media(max-width:760px){.news{padding:6px 8px}.news li canvas{width:28px;height:28px}.news li{grid-template-columns:28px minmax(0,1fr)}.news li b{font-size:15px}.news li span{font-size:13px}.more{flex:none;font-size:13px}.stage1 .more{display:none}.stage0 .pic{height:clamp(200px,31vh,300px);max-width:none}}
+.menu[data-tab=era] .launch{animation:none}

@@ -6,7 +6,7 @@ const Lab = {};
   const same = () => CH.every(c => want[c] === want[CH[0]]) ? want[CH[0]] : -1;
 
   Lab.open = (show, back) => {
-    exit = back; L = freshSave(); for (const i in ITEMS) L.lv[i] = Math.min(3, capOf(i)); L.main = 'gatling'; L.side = ['missiles', 'shieldmis']; L.bot = ['buzz', 'patch']; L.opt.diff = 1;
+    exit = back; L = freshSave(); for (const i in ITEMS) L.lv[i] = Math.min(3, capOf(i)); L.main = 'gatling'; L.side = ['missiles', 'shieldmis']; L.bot = ['buzz', 'patch']; L.opt.diff = 1; Unlock.all(L);
     want = { ...show }; L.show = { ...show }; L.era = { ...show }; Game.god = true; Game.G = null; speed = 1; view = 'one'; restart = true; build(); panel();
     $('#title').hidden = $('#menu').hidden = true; $('#play').hidden = false; $('#play').classList.add('lab-on'); $('#lab').hidden = false;
   };

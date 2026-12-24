@@ -6,7 +6,7 @@ Sketch(0) -> Vector(8) -> 8-bit(1) -> 16-bit(2) -> 32-bit polygons(3) -> 3D(5) -
 **Everything from every era must stay readable next to everything from any other era.**
 
 Playfield: 480 x 720 logical px, portrait. The backing canvas is 960 x 1440 with ctx.scale(2,2), so 1 logical px = 2 device px.
-Plain classic scripts, globals, no build, no modules, no external images. 2D canvas only. Loaded in order:
+Plain classic scripts, globals, no build, no modules, no external images. (`img/` holds the game's own drawings, made by `tools/stage.js`, for the before-and-after picture on the upgrade screen.) 2D canvas only. Loaded in order:
 see index.html for the order (models, icons, rigs, patterns, rigs_foes, boss_a..d, draw, gl, world3, era0..era7, audio, data, game, view). Wrap your file in `{ ... }` so you leak no globals.
 Read js/util.js (rng, noiseTile, sdPoly, BAYER4, colour helpers) and js/models.js (all shapes, THEMES, BULLET_TYPES, BULLET_COLORS) first. Do not edit files you do not own; if a shared thing is wrong, say so in your report.
 

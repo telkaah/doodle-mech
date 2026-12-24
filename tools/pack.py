@@ -1,7 +1,8 @@
 # Copies the game into out/doodle-mech, the folder that is pushed to GitHub. python3 tools/pack.py
 import re, shutil, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent; to = root / 'out/doodle-mech'
-for d in ('js', 'css', 'tools'):
+for d in ('js', 'css', 'img', 'tools'):
+    (to / d).mkdir(exist_ok=True)
     for f in (to / d).glob('*'):
         if f.is_file() and not (root / d / f.name).exists(): f.unlink()
     for f in (root / d).glob('*'):

@@ -55,6 +55,15 @@ const CHANNELS = {
   sound: { name: 'Sound', icon: 'ico_sound', perk: t => `Bombs hit ${t * 20}% harder`, d: 'Music and sound effects.' }
 };
 
+// What the player's pixels can do right now. One rule for every screen that points at the upgrade.
+// all: the whole game can go to step n · part: one part can (id c) · free: clearing level 1 gives the first step · short: not enough yet · done
+const offerOf = S => {
+  const ids = Object.keys(CHANNELS), low = Math.min(...ids.map(c => S.era[c])), n = low + 1; if (low >= TOP) return { kind: 'done', count: 0 };
+  const owed = Unlock.owed(S), need = owed ? 0 : ids.filter(c => S.era[c] < n).length * ERA_COST[n], held = S.pixels, able = ids.filter(c => S.era[c] < TOP && ERA_COST[S.era[c] + 1] <= held).sort((a, b) => ERA_COST[S.era[a] + 1] - ERA_COST[S.era[b] + 1] || S.era[a] - S.era[b]);
+  let count = 0, left = held; for (const c of able) { left -= ERA_COST[S.era[c] + 1]; if (left < 0) break; count++; }
+  return { kind: !S.cleared ? 'free' : held >= need ? 'all' : able.length ? 'part' : 'short', n, need, held, c: able[0], count: !S.cleared ? 0 : owed ? 8 : count, name: ERA_NAMES[n] };
+};
+
 // Field mods: an elite drops two, you fly into one. They last the level. Reaching the boss without a hit drops another pair.
 const MODS = {
   trail: { name: 'Cutting dash', icon: 'ico_thruster', d: 'Your dash clears bullets and cuts enemies' },
@@ -99,4 +108,4 @@ const LEVELS = [
   { boss: 'omega', hp: 19, waves: 'drone v11 2|sniper h4 3|weaver a3 1|weaver b3 4|pod 1|spinner h4 4|bomber v5 4|snake c12 3|mini mini_gunship|pod 1|dart s18 3|splitter s8 3|jelly h6 3|mini mini_crab|pod 1|spinner h4 2|sniper h5 4' }
 ];
 LEVELS.forEach((L, i) => { if (WAVES[i]) L.waves = WAVES[i]; }); // each level's cast lives with its designer: js/foes_*.js
-const freshSave = () => ({ v: 1, line: 2, bolts: 0, pixels: 0, lv: { pea: 1 }, main: 'pea', side: [], bot: [], era: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, show: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, cleared: 0, best: {}, rank: 0, maxRank: 0, stamp: 0, opt: { music: .6, sfx: .7, shake: true, diff: 1 }, seen: {} });
+const freshSave = () => ({ v: 1, line: 2, stage: 0, bolts: 0, pixels: 0, lv: { pea: 1 }, main: 'pea', side: [], bot: [], era: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, show: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, cleared: 0, best: {}, rank: 0, maxRank: 0, stamp: 0, opt: { music: .6, sfx: .7, shake: true, diff: 1 }, seen: {} });

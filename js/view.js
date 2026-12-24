@@ -117,7 +117,7 @@ const View = {};
   }
 
   // Where score, hull and bombs sit is part of an era too. Each entry draws them its own way; by, chain, sup and mod say where the shared parts go. Keys are pack numbers.
-  const num = (n, w) => String(Math.floor(n)).padStart(w, '0'), coins = (g, G, h, x, y) => { h.pip(g, x, y, 16, 'bolt', true); h.text(g, fmtN(G.bolts), x - 14, y, 15, 'right', '#ffc83d'); if (G.pixels) { h.pip(g, x, y - 22, 15, 'pixel', true); h.text(g, String(G.pixels), x - 14, y - 22, 15, 'right', '#ffffff'); } }, fmtN = n => Math.floor(n).toLocaleString('en-US');
+  const num = (n, w) => String(Math.floor(n)).padStart(w, '0'), coins = (g, G, h, x, y) => { h.pip(g, x, y, 16, 'bolt', true); h.text(g, fmtN(G.bolts), x - 14, y, 15, 'right', '#ffc83d'); const px = (G.held || 0) + G.pixels; if (px) { h.pip(g, x, y - 22, 15, 'pixel', true); h.text(g, G.need ? `${px}/${G.need}` : String(px), x - 14, y - 22, 15, 'right', G.ready ? '#ff9ad5' : '#ffffff'); } }, fmtN = n => Math.floor(n).toLocaleString('en-US');
   const pips = (g, h, p, st, x, y, size, gap) => { const n = st.hull; for (let i = 0; i < n; i++) h.pip(g, x + i * gap, y, size, 'hull', i < p.hull); for (let i = 0; i < st.shieldMax; i++) h.pip(g, x + 6 + (n + i) * gap, y, size, 'shield', i < p.shield); }, bombs = (g, h, p, st, x, y, size, gap) => { for (let i = 0; i < Math.max(st.bombs, p.bombs); i++) h.pip(g, x + i * gap, y, size, 'bomb', i < p.bombs); };
   const PLACE = {
     0: { by: 0, chain: 66, sup: 640, f(g, G, h, p, st) { pips(g, h, p, st, 18, 702, 17, Math.min(20, 170 / st.hull)); bombs(g, h, p, st, 18, 680, 16, 20); h.bar(g, 12, 664, 84, 5, p.meter, '#ffb52e'); coins(g, G, h, 466, 702); } },

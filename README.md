@@ -25,11 +25,13 @@ Guns fire on their own. Only the small core in the mech's chest can be hit.
 - Ten levels, each with its own enemies, and ten jointed bosses whose body language warns of every attack
 - Dash, chains and ranks, field mods dropped by elites, and super weapons that last one level
 - Guns, missiles, shields and helper bots to buy between levels
+- A small start: the first four era upgrades also unlock music and the Arsenal, side systems and Chassis, helpers and field mods, and level replay and the test lab. Without upgrading, the same things open a level later
+- An upgrade screen where you compare your game with any era you own, or the next one, before you buy
 - Nine eras: Sketch, Vector, 8-bit, 16-bit, 32-bit, 3D, HD, Open world and Ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are raised separately and can be mixed
-- A test lab (Settings, then Test lab) that shows any mix of eras and triggers any boss attack
+- A test lab (on the upgrade screen once unlocked, or add `#lab` to the address) that shows any mix of eras and triggers any boss attack
 
 Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.
 
 ## Code
 
-Plain JavaScript, no dependencies. Every picture is drawn by code and every sound is synthesised. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).
+Plain JavaScript, no dependencies. Every picture is drawn by code and every sound is synthesised. The images in `img/` are the game's own drawings, saved by `tools/stage.js` for the upgrade screen. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).

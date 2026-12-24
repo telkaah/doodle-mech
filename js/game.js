@@ -31,6 +31,8 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       foes: [], shots: [], bullets: [], items: [], lasers: [], booms: [], sparks: [], rings: [], notes: [], beams: [], arcs: [], holes: [], marks: [], debris: [], fistsOut: 0, bots: [],
       supers: {}, supT: {}, bolts: 0, pixels: 0, kills: 0, grazes: 0, hits: 0, boss: null, bossPhase: 0, banner: null, shake: 0, flash: 0, slow: 1, eraOverride: null, tasks: [], intro: null, freeze: 0, slowmo: 0, mods: {}, chain: 0, chainT: 0, chainMax: 0, chainAt: -9, score: 0, bombsUsed: 0, slowT: 0, buzz: 0, hack: li === 9 ? Hack.fresh() : null
     };
+    G.modsOpen = Unlock.has('mods', S);
+    if (S.cleared && !Game.silent) { const o = offerOf(S); if (o.need) { G.held = o.held; G.need = o.need; G.ready = o.held >= o.need; } }
     S.bot.forEach((id, i) => G.bots.push({ id, model: 'bot_' + id, acts: [], kick: 0, seed: i, lv: lv(id), x: 240, y: 650, cd: 1, slot: i ? 1 : -1, home: 0 }));
     G.tasks.push({ gen: script(), wait: 0 }); if (G.hack) G.tasks.push({ gen: Hack.task(G, sfx), wait: 0 }); G.introKind = opt.intro || (opt.boss ? 0 : 1);
     return G;
@@ -50,7 +52,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     yield calm(7);
     if (!G.quick && R() < G.st.podLuck) { yield pod(); }
     if (!G.quick && !Object.keys(G.supers).length) yield pod();
-    if (!G.quick && !G.hits) { modDrop(240, 150); note(240, 120, 'No hits: bonus mod', '#8ff3ff'); yield 3.5; }
+    if (!G.quick && !G.hits && G.modsOpen) { modDrop(240, 150); note(240, 120, 'No hits: bonus mod', '#8ff3ff'); yield 3.5; }
     yield .6; const B = BOSSES[G.L.boss]; G.state = 'warning'; G.stateT = 0; if (!G.introKind) banner(B.name, 'Warning', 3.2, true); else banner('Warning', 'Large target ahead', 1.7, true); sfx('warn'); if (window.Sound && !Game.silent) window.Sound.music(G.li === 9 ? 'final' : 'boss', G.li); yield G.introKind ? 1.7 : 2.6;
     G.state = 'play'; spawnBoss(B); if (G.introKind) yield* introduce(B, G.introKind === 2); yield () => !G.foes.some(f => f.boss); yield 2.4; finish();
   }
@@ -203,7 +205,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   }
   function perfect() { const p = G.p; if (p.perfect) return; p.perfect = true; p.dashT += .08; G.slowmo = .3; p.meter += .2; p.dashCd *= .5; chain(5); G.score += 100; ring(p.x, p.y, 90, '#ffffff'); note(p.x, p.y - 46, 'Just', '#8ff3ff'); sfx('perfect');
     if (G.mods.counter) for (const b of G.bullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < 150 * 150) { b.dead = true; if (R() < .6) add({ spr: 'shot_shard', kind: 'home', x: b.x, y: b.y, vx: 0, vy: -200, dmg: 12 * power(), r: 6, turn: 8, v: 520, life: 3 }); } }
-  function modDrop(x, y) { const ids = Object.keys(MODS).filter(k => !G.mods[k] && (k !== 'overload' || G.st.shieldMax)), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], pair = {}; [pick(), pick()].forEach((id, i) => { if (id) G.items.push({ kind: 'mod', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); }); }
+  function modDrop(x, y) { if (!G.modsOpen) return; const ids = Object.keys(MODS).filter(k => !G.mods[k] && (k !== 'overload' || G.st.shieldMax)), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], pair = {}; [pick(), pick()].forEach((id, i) => { if (id) G.items.push({ kind: 'mod', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); }); }
   function superDrop(x, y) {
     const ids = Object.keys(SUPERS).filter(k => sup(k) < 3), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], a = pick(), b = pick(), pair = {};
     [a, b].forEach((id, i) => { if (id) G.items.push({ kind: 'super', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); });
@@ -416,7 +418,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       i.t += dt; const dx = p.x - i.x, dy = p.y - i.y, d = Math.hypot(dx, dy) || 1;
       if (i.kind === 'super' || i.kind === 'mod') { i.y += i.vy * dt; if (i.y > H - 60) i.vy = -30; if (i.y < 90) i.vy = 48; if (i.t > 22) i.done = true; if (alive && d < i.r + 16 && i.t > .5) { i.done = true; for (const o of G.items) if (o.pair === i.pair) o.done = true; if (i.kind === 'mod') { G.mods[i.id] = 1; if (i.id === 'twin') p.dashes++; const q = MODS[i.id]; banner(q.name, q.d, 2); ring(i.x, i.y, 120, '#8ff3ff'); wipe(p.x, p.y, 120); p.inv = Math.max(p.inv, 1); sfx('super'); G.supChanged = true; continue; } const n = G.supers[i.id] = Math.min(3, sup(i.id) + 1), q = SUPERS[i.id]; banner(q.name + (n > 1 ? ' ' + 'I'.repeat(n) : ''), q.d, 2); ring(i.x, i.y, 120, '#ffd23f'); wipe(p.x, p.y, 120); p.inv = Math.max(p.inv, 1); sfx('super'); G.supChanged = true; } continue; }
       if (alive && i.t > .45 && (all || d < mag || i.pull)) { i.pull = true; const v = 330 + i.t * 260; i.vx = dx / d * v; i.vy = dy / d * v; } else { i.vx *= .97; i.vy = Math.min(95, i.vy + 260 * dt); } i.x += i.vx * dt; i.y += i.vy * dt; if (i.kind !== 'bolt') i.x = clamp(i.x, 14, W - 14);
-      if (alive && d < 20 + i.r * .3) { i.done = true; if (i.kind === 'bolt') { G.bolts += i.v; sfx('bolt'); } else if (i.kind === 'pixel') { G.pixels++; note(i.x, i.y - 10, '+1 pixel', '#ff9ad5'); sfx('pixel'); } else { if (p.hull < G.st.hull) { p.hull++; note(p.x, p.y - 40, '+1 hull', '#6dff9e'); } else G.bolts += 15 * boltPay(); sfx('pixel'); } }
+      if (alive && d < 20 + i.r * .3) { i.done = true; if (i.kind === 'bolt') { G.bolts += i.v; sfx('bolt'); } else if (i.kind === 'pixel') { G.pixels++; const have = G.held + G.pixels; if (G.need && !G.ready && have >= G.need) { G.ready = true; note(p.x, p.y - 58, 'Upgrade ready', '#ff9ad5'); sfx('tier'); } else note(i.x, i.y - 10, G.need && !G.ready ? `+1 pixel  ${have}/${G.need}` : '+1 pixel', '#ff9ad5'); sfx('pixel'); } else { if (p.hull < G.st.hull) { p.hull++; note(p.x, p.y - 40, '+1 hull', '#6dff9e'); } else G.bolts += 15 * boltPay(); sfx('pixel'); } }
       if (i.y > H + 30) { if (i.kind === 'pixel' || i.kind === 'repair') { i.y = H - 40; i.pull = true; } else i.done = true; }
     }
     G.items = G.items.filter(i => !i.done);

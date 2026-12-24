@@ -7,7 +7,7 @@ const Reveal = {};
     const a = copy(o.from), b = copy(o.to); R = { o, a, b, done, warm: View.warm(li, a), stage: 0, li, t: 0, k: 0, acc: 0, wait: 0 };
     $('#play').hidden = false; $('#play').dataset.skin = LINE[o.to.hud]; $('#play').classList.add('show-off'); const e = $('#redraw'); e.hidden = false; e.dataset.skin = LINE[o.step]; e.innerHTML = '';
   };
-  Reveal.close = () => { if (!R) return; const d = R.done, t = R.o.then; R = null; Game.god = false; Game.silent = false; Game.G = null; $('#play').classList.remove('show-off'); $('#redraw').hidden = true; d(t); };
+  Reveal.close = to => { if (!R) return; const d = R.done, t = to || R.o.then; R = null; Game.god = false; Game.silent = false; Game.G = null; $('#play').classList.remove('show-off'); $('#redraw').hidden = true; d(t); };
   // a key or a click jumps ahead: first to the end of the sweep, then out
   Reveal.skip = () => { if (!R) return; if (R.stage === 2) R.t = 9; else if (R.stage === 3 && R.wait > .5) Reveal.close(); };
   const line = (g, y, t) => { g.fillStyle = '#ffffff'; g.fillRect(0, y - 2, W, 4); for (let i = 0; i < 26; i++) { const h = 3 + ((i * 37 + Math.floor(t * 30) * 13) % 17); g.fillRect((i * 71 + Math.floor(t * 24) * 53) % W, y - h - 2, 5, h); } };
@@ -20,7 +20,7 @@ const Reveal = {};
     if (R.stage < 2 || (R.stage === 2 && R.t < R.hold)) { View.draw(g, R.a, R.t); if (R.stage < 2) u.bar(g, 160, 690, 160, 6, R.k, '#ffc83d'); return; }
     const k = clamp((R.t - R.hold) / long), y = H * k; if (!R.told) { R.told = true; sfx(R.o.quick ? 'upgrade' : 'glitch'); }
     if (k < 1) { g.save(); g.beginPath(); g.rect(0, y, W, H - y); g.clip(); View.draw(g, R.a, R.t); g.restore(); } g.save(); g.beginPath(); g.rect(0, 0, W, y); g.clip(); View.draw(g, R.b, R.t); g.restore(); if (k < 1) { line(g, y, R.t); return; }
-    if (R.stage === 2) { R.stage = 3; R.wait = 0; sfx('upgrade'); const e = $('#redraw'); e.innerHTML = `<div class="plate"><p class="year">${R.o.quick ? 'Upgraded' : ERA_YEARS[R.o.step]}</p><h2 class="logo">${R.o.title}</h2>${R.o.note ? `<p>${R.o.note}</p>` : ''}<button class="btn primary">Continue</button></div>`; e.querySelector('button').onclick = ev => { ev.stopPropagation(); if (R && R.wait > .4) Reveal.close(); }; e.querySelector('button').focus({ preventScroll: true }); }
-    R.wait += dt;
+    if (R.stage === 2) { R.stage = 3; R.wait = 0; sfx('upgrade'); const e = $('#redraw'); e.innerHTML = `<div class="plate"><p class="year">${R.o.quick ? 'Upgraded' : ERA_YEARS[R.o.step]}</p><h2 class="logo">${R.o.title}</h2>${R.o.note ? `<p>${R.o.note}</p>` : ''}${R.o.quick ? '' : `<div class="btns"><button class="btn ${R.o.free ? '' : 'primary'}" data-to="fly">Level ${R.li + 1}</button><button class="btn ${R.o.free ? 'primary' : ''}" data-to="era">Hangar</button></div>`}</div>`; e.querySelectorAll('button').forEach(b => { b.onclick = ev => { ev.stopPropagation(); if (R && R.wait > .4) Reveal.close(b.dataset.to); }; }); const f = e.querySelector('.primary'); if (f) f.focus({ preventScroll: true }); }
+    R.wait += dt; if (R.o.quick && R.wait > (R.o.note ? 3 : 1.5)) Reveal.close();
   };
 }
