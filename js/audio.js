@@ -1317,7 +1317,6 @@ const Sound = (() => {
     return root + oct * 12 + scale[deg - oct * 7];
   }
 
-  let bare = false;
   function scheduleStep(P, t) {
     const L = P.layer, O = ORCH[L.era], def = P.song.def, scale = SCALES[def.scale];
     const root = def.root + P.transpose;
@@ -1327,7 +1326,6 @@ const Sound = (() => {
     const ch = sec.chords[bar];
     const tones = [0, 2, 4].map((o, n) => degreeToMidi(root, scale, ch.deg + o) + (n === 1 && ch.maj ? 1 : 0));
 
-    const beat = bare && !def.once; // jingles keep their tune
     if (O.swing) t += O.swing[s16 % 4] * sd;
     // keep the pad in one register
     const ms = tones.map(m => { let x = m; while (x >= root + 5) x -= 12; while (x < root - 7) x += 12; return x; });
@@ -1338,14 +1336,14 @@ const Sound = (() => {
     const q = { sd, i, s16, bar, part: st.part, def, tones, ms, low, nextRoot: degreeToMidi(root, scale, next.deg) };
 
     const note = (O.broad ? sec.broad : sec.lead)[i];
-    if (note && !beat) {
+    if (note) {
       O.lead(L, t, note.len * sd, degreeToMidi(root, scale, note.deg) + note.sharp, q);
     }
     // the swung band takes its own offsets from the bar line
-    if (s16 === 0 && !beat) O.chord(L, t, sd * 16, ms, q);
+    if (s16 === 0) O.chord(L, t, sd * 16, ms, q);
     if (O.step && !def.once) O.step(L, t, q);
     const a = sec.arp[s16];
-    if (a !== '.' && !beat) {
+    if (a !== '.') {
       const k = +a;
       let m = k === 3 ? tones[0] + 12 : tones[k];
       while (m >= root + 14) m -= 12;
@@ -1779,7 +1777,6 @@ const Sound = (() => {
         R = null;
       }
     },
-    set bare(v) { bare = !!v; }, // only the beat: drums and bass, before music is unlocked
     get era() { return era; },
     set era(v) {
       v = Math.max(0, Math.min(ORCH.length - 1, v | 0));

@@ -6,7 +6,7 @@
   const sfx = n => snd && snd.sfx(n);
 
   // ---------- saving: this browser first, then the player's private cloud row when signed in ----------
-  const adopt = d => { const f = freshSave(); if (d.line !== 2) { const up = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v ? v + 1 : 0])); d = { ...d, line: 2, era: up(d.era), show: up(d.show) }; } const before = d.stage === undefined; /* a save from before things were unlocked one by one keeps everything */ /* saves from before the Vector step */ S = { ...f, ...d, era: { ...f.era, ...d.era }, show: { ...f.show, ...d.show }, opt: { ...f.opt, ...d.opt } }; if (before) Unlock.all(S); Menu.save(S); };
+  const adopt = d => { const f = freshSave(); if (d.line !== 2) { const up = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, v ? v + 1 : 0])); d = { ...d, line: 2, era: up(d.era), show: up(d.show) }; } const before = d.stage === undefined; /* a save from before things were unlocked one by one keeps everything */ /* saves from before the Vector step */ S = { ...f, ...d, era: { ...f.era, ...d.era }, show: { ...f.show, ...d.show }, opt: { ...f.opt, ...d.opt } }; if (before) Unlock.all(S); else if (d.built === undefined && (S.cleared || S.bolts || S.pixels)) S.built = 1; Menu.save(S); };
   const store = () => { S.stamp = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } if (dbDoc) { clearTimeout(dbTimer); dbTimer = setTimeout(() => dbDoc.set({ json: JSON.stringify(S), stamp: S.stamp }).catch(() => { }), 1500); } };
   try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 1) adopt(d); } catch { }
   (async () => {
@@ -18,26 +18,33 @@
   })();
 
   // ---------- modes ----------
-  const look = () => { if (snd) { snd.bare = !Unlock.has('music', S); snd.era = LINE[S.show.sound]; } };
-  const volume = () => snd && snd.setVolume(S.opt.music, S.opt.sfx);
+  const look = () => { if (snd) snd.era = LINE[S.show.sound]; };
+  const volume = () => snd && snd.setVolume(Build.has('music', S) ? S.opt.music : 0, Build.has('sound', S) ? S.opt.sfx : 0); // sound is a part of the game too
   const wake = () => { if (snd) { snd.init(); look(); volume(); } };
   const music = (id, l) => snd && snd.music(id, l);
-  const garage = t => { mode = 'garage'; Game.G = null; Menu.close(); music('garage'); Menu.garage(t); };
+  const garage = t => { Shop.stop(); mode = 'garage'; Game.G = null; Menu.close(); music('garage'); Menu.garage(t); };
   const fly = li => {
-    wake(); const go = () => { Menu.close(); mode = 'load'; over = false; $('#title').hidden = true; $('#menu').hidden = true; $('#play').hidden = false; $('#play').dataset.skin = LINE[S.show.hud]; warming = { it: View.warm(li, S), li, k: 0 }; music('level', li); };
+    Shop.stop(); if (!S.built) li = 0; $('#b-bomb').hidden = !(matchMedia('(pointer:coarse)').matches && Build.has('bomb', S)); $('#play').classList.toggle('bare', !Build.has('world', S)); wake(); const go = () => { Menu.close(); mode = 'load'; over = false; $('#title').hidden = true; $('#menu').hidden = true; $('#play').hidden = false; $('#play').dataset.skin = LINE[S.show.hud]; warming = { it: View.warm(li, S), li, k: 0 }; music('level', li); };
     go();
   };
   const pause = () => { if (mode !== 'play' || over) return; mode = 'pause'; if (snd) snd.pause(true); Menu.pause(); };
   const resume = () => { Menu.close(); mode = 'play'; last = 0; mouse = null; if (snd) snd.pause(false); };
-  function openLab() { const from = mode; mode = 'lab'; Menu.close(); mouse = null; drag = null; if (location.hash !== '#lab') history.replaceState(null, '', '#lab'); Lab.open(S.show, () => { history.replaceState(null, '', location.pathname + location.search); look(); $('#play').hidden = true; if (from === 'garage') garage('era'); else { mode = 'title'; music('title'); Menu.title(); } }); }
+  // opened from the game it shows the next era at most; the address ending in #lab opens everything
+  function openLab(full) { Shop.stop(); $('#play').classList.remove('bare'); const from = mode; mode = 'lab'; Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { if (location.hash === '#lab') history.replaceState(null, '', location.pathname + location.search); look(); $('#play').hidden = true; if (from === 'garage') garage('era'); else { mode = 'title'; music('title'); Menu.title(); } }, full ? null : S.era); }
+  // the unfinished game: no shops, no ranks, just pixels, and the boss once he is in
+  function endProto() {
+    over = true; const G = Game.G, win = G.state === 'clear', boss = win && G.bossDown; if (G.boss) S.seen.b0 = 1; if (!win && Build.left(S).length) G.pixels = Math.max(G.pixels, 3); S.pixels += G.pixels; S.falls = win ? 0 : (S.falls || 0) + 1;
+    if (boss) { S.cleared = 1; S.bolts += G.bonus; S.pixels = Math.max(S.pixels, Build.left(S).length); } const done = Build.done(S); store(); mode = 'result'; if (done) Menu.finished(G); else Menu.protoResult(G, { win, boss, falls: S.falls });
+  }
   function endLevel() {
+    if (Game.G.proto) return endProto();
     over = true; const G = Game.G; if (G.boss) S.seen['b' + G.li] = 1; const win = G.state === 'clear', bolts = Math.round(win ? G.bolts + G.bonus : G.bolts * G.st.keep); let newRank = false; S.bolts += bolts; S.pixels += G.pixels;
     const grade = Game.grade(G), was = Unlock.stage(S); S.falls = win ? 0 : (S.falls || 0) + 1; let best = false;
     if (win) { S.cleared = Math.max(S.cleared, G.li + 1); const k = G.li + ':' + G.rank, b = S.best[k]; S.best[k] = { bolts: Math.max(bolts, b ? b.bolts : 0), flawless: !!(G.flawless || (b && b.flawless)), grade: b && b.grade && b.grade !== 'C' && (b.grade === 'S' || b.grade <= grade) && grade !== 'S' ? b.grade : grade, score: Math.max(G.score, (b && b.score) || 0), chain: Math.max(G.chainMax, (b && b.chain) || 0) }; best = !!(b && b.grade && b.grade !== S.best[k].grade); if (G.li === 9 && S.maxRank < 3 && S.rank === S.maxRank) { S.maxRank++; newRank = true; } }
     const free = win && Unlock.owed(S); if (!win) S.stage = Math.max(S.stage || 0, Math.min(Unlock.LAST, S.cleared + 1)); const news = free ? '' : Unlock.news(was, Unlock.stage(S));
     look(); store(); mode = 'result'; Menu.result(G, { win, bolts, newRank, grade, free, news, best, falls: S.falls });
   }
-  Menu.hook(S, { go: () => { wake(); if (!S.cleared && !S.bolts && !S.pixels) fly(0); else garage(Menu.wants() || !Unlock.has('levels', S) ? 'era' : 'play'); }, fly, restart: () => { if (snd) snd.pause(false); fly(Game.G.li); }, reveal: o => { wake(); mode = 'reveal'; Menu.close(); $('#menu').hidden = true; music('garage'); look(); Reveal.open(o, S, Math.min(9, S.cleared), t => t === 'fly' ? fly(Math.min(9, S.cleared)) : garage(t || 'era')); }, sfx: n => { wake(); sfx(n); }, saved: store, look, volume, resume, quit: () => { if (snd) snd.pause(false); const G = Game.G; S.bolts += Math.round(G.bolts * G.st.keep); S.pixels += G.pixels; store(); garage('arsenal'); }, toGarage: garage, lab: () => { wake(); openLab(); }, hear: n => { wake(); if (!snd) return; snd.era = LINE[n]; snd.music(null); snd.music('garage'); }, erase: () => { const o = S.opt; adopt({ opt: o }); store(); look(); mode = 'title'; Menu.title(); } });
+  Menu.hook(S, { go: () => { wake(); if (Menu.fresh()) fly(0); else garage(Menu.wants() || !Unlock.has('levels', S) ? 'era' : 'play'); }, fly, restart: () => { if (snd) snd.pause(false); fly(Game.G.li); }, reveal: o => { wake(); mode = 'reveal'; Menu.close(); $('#menu').hidden = true; music('garage'); look(); Reveal.open(o, S, Math.min(9, S.cleared), t => t === 'fly' ? fly(Math.min(9, S.cleared)) : garage(t || 'era')); }, sfx: n => { wake(); sfx(n); }, saved: store, look, volume, resume, quit: () => { if (snd) snd.pause(false); const G = Game.G; S.bolts += Math.round(G.bolts * G.st.keep); S.pixels += G.pixels; store(); garage('arsenal'); }, toGarage: garage, lab: () => { wake(); openLab(); }, hear: n => { wake(); if (!snd) return; snd.era = LINE[n]; snd.music(null); snd.music('garage'); }, erase: () => { const o = S.opt; adopt({ opt: o }); store(); look(); mode = 'title'; Menu.title(); } });
 
   // ---------- input ----------
   const keys = {}, MAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ShiftLeft: 'f', ShiftRight: 'f' }, DASH = ['Space', 'KeyZ', 'KeyC'], BOMB = ['KeyX', 'KeyE', 'KeyB'];
@@ -79,13 +86,13 @@
   // ---------- first flights: one line at a time, worded for what is in the player's hands, gone as soon as it has been done ----------
   const SAY = {
     move: { keys: 'Arrows or WASD to move', mouse: 'Move the mouse to fly', touch: 'Drag anywhere to fly', pad: 'Left stick to move' }, dash: { keys: 'Space: dash through bullets', mouse: 'Click: dash through bullets', touch: 'Tap with a second finger: dash through bullets', pad: 'A: dash through bullets' },
-    bomb: { keys: 'X: bomb', mouse: 'Right click: bomb', touch: 'Bomb button: clears the screen', pad: 'B: bomb' }, pod: 'Gold pod: shoot it, then take one', graze: 'Near misses charge your next bomb', mod: 'Take one. It lasts until the level ends', pixel: 'Pixels upgrade the game\'s graphics and sound'
+    bomb: { keys: 'X: bomb', mouse: 'Right click: bomb', touch: 'Bomb button: clears the screen', pad: 'B: bomb' }, pod: 'Gold pod: shoot it, then take one', graze: 'Near misses charge your next bomb', mod: 'Take one. It lasts until the level ends', pixel: 'Pixels upgrade the game itself'
   };
   let tip = null;
   function tips(G) {
     const T = S.seen.tips || (S.seen.tips = {}), p = G.p; if (G.intro || G.state === 'dead') { G.tip = ''; return; }
     if (!tip || tip.G !== G) tip = { G, id: null, t: 0, x: p.x, y: p.y, b: G.bombsUsed }; tip.t += 1 / 60;
-    const near = () => G.bullets.some(b => (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < 14000), when = { move: () => G.t > .4, dash: () => T.move && G.bullets.length > 3 && near(), graze: () => T.dash && G.grazes > 0, bomb: () => T.graze && G.bullets.length > 14 && p.bombs > 0, pod: () => G.foes.some(e => e.type === 'courier' && e.y > 0), pixel: () => G.items.some(i => i.kind === 'pixel') && !G.bossDown, mod: () => G.items.some(i => i.kind === 'mod') }, done = { move: () => Math.hypot(p.x - tip.x, p.y - tip.y) > 60 && tip.t > 1.6, dash: () => p.dashT > 0, bomb: () => G.bombsUsed > tip.b || tip.t > 9, graze: () => tip.t > 4, pod: () => tip.t > 5, mod: () => tip.t > 4, pixel: () => tip.t > 4 };
+    const on = k => Build.has(k, S), near = () => G.bullets.some(b => (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < 14000), when = { move: () => G.t > .4, dash: () => T.move && on('dash') && G.bullets.length > 3 && near(), graze: () => T.move && on('bomb') && (T.dash || !on('dash')) && G.grazes > 0, bomb: () => T.move && on('bomb') && G.bullets.length > (G.proto ? 4 : 14) && p.bombs > 0, pod: () => G.foes.some(e => e.type === 'courier' && e.y > 0), pixel: () => G.items.some(i => i.kind === 'pixel') && !G.bossDown, mod: () => G.items.some(i => i.kind === 'mod') }, done = { move: () => Math.hypot(p.x - tip.x, p.y - tip.y) > 60 && tip.t > 1.6, dash: () => p.dashT > 0, bomb: () => G.bombsUsed > tip.b || tip.t > 9, graze: () => tip.t > 4, pod: () => tip.t > 5, mod: () => tip.t > 4, pixel: () => tip.t > 4 };
     if (tip.id) { if (done[tip.id]() || tip.t > 14) { T[tip.id] = 1; tip.id = null; tip.t = -1; } } else if (tip.t >= 0) { const id = Object.keys(when).find(k => !T[k] && when[k]()); if (id) { tip.id = id; tip.t = 0; tip.x = p.x; tip.y = p.y; tip.b = G.bombsUsed; } }
     const q = tip.id && SAY[tip.id]; G.tip = !q ? '' : typeof q === 'string' ? q : q[device];
   }
@@ -98,10 +105,11 @@
   function frame(now) {
     requestAnimationFrame(frame); const dt = Math.min(.05, last ? (now - last) / 1000 : 0); last = now; time += dt; if (mode !== 'play' && mode !== 'load' && mode !== 'lab') padMenu(dt);
     if (mode === 'title') { Menu.drawTitle(time); return; }
+    if (mode === 'garage' && Shop.on()) { Shop.frame(dt); return; }
     if (mode === 'reveal') { Reveal.frame(g, res, dt, sfx); return; }
     if (mode === 'lab') { Lab.frame(g, res, dt, input); return; }
     if (mode === 'load') {
-      const t0 = performance.now(); let r; do { r = warming.it.next(); if (!r.done) warming.k = r.value; } while (!r.done && performance.now() - t0 < 24); const u = Era(S.show.hud).hud; g.setTransform(res, 0, 0, res, 0, 0); g.fillStyle = '#12101c'; g.fillRect(0, 0, W, H); u.text(g, THEMES[warming.li].name, 240, 330, 16, 'center', '#ffffff'); u.text(g, 'Graphics: ' + ERA_NAMES[S.show.world], 240, 392, 12, 'center', '#b8b8c8'); u.bar(g, 120, 360, 240, 10, warming.k, '#ffc83d');
+      const t0 = performance.now(); let r; do { r = warming.it.next(); if (!r.done) warming.k = r.value; } while (!r.done && performance.now() - t0 < 24); const u = Era(S.show.hud).hud; g.setTransform(res, 0, 0, res, 0, 0); g.fillStyle = '#12101c'; g.fillRect(0, 0, W, H); u.text(g, S.built ? THEMES[warming.li].name : 'Version ' + Build.version(S), 240, 330, 16, 'center', '#ffffff'); u.text(g, S.built ? 'Graphics: ' + ERA_NAMES[S.show.world] : 'Unfinished', 240, 392, 12, 'center', '#b8b8c8'); u.bar(g, 120, 360, 240, 10, warming.k, '#ffc83d');
       if (r.done) { { const met = S.seen['b' + warming.li]; Game.start(warming.li, S, { intro: met ? 2 : 1 }); } Menu.sides(Game.G); surround(); mode = 'play'; acc = 0; mouse = null; drag = null; } return;
     }
     if (mode !== 'play' && mode !== 'result') return; const G = Game.G; if (!G) return; if (G.buzz) { if (navigator.vibrate && S.opt.shake) navigator.vibrate(G.buzz); G.buzz = 0; }
@@ -112,7 +120,7 @@
     if (dt > .03 || cost > 20) { if (++slowFrames > 60) { slowFrames = 0; if (usesGL() && GL3.quality > .5) GL3.quality = GL3.quality > .8 ? .7 : .5; else if (res > 1) setRes(1); } } else slowFrames = Math.max(0, slowFrames - .5);
     if (!over && ((G.state === 'clear' && G.stateT > 1.6) || (G.state === 'dead' && G.stateT > 1.5))) endLevel();
   }
-  look(); Menu.title(); requestAnimationFrame(frame); if (location.hash === '#lab') openLab(); addEventListener('hashchange', () => { if (location.hash === '#lab' && (mode === 'title' || mode === 'garage')) openLab(); });
+  look(); Menu.title(); requestAnimationFrame(frame); if (location.hash === '#lab') openLab(true); addEventListener('hashchange', () => { if (location.hash === '#lab' && (mode === 'title' || mode === 'garage')) openLab(true); });
   window.DM = { get S() { return S; }, set S(v) { adopt(v); }, get mode() { return mode; }, fly, garage, frame, store }; // for the test scripts
   // Era packs draw lettering into cached pictures, so nothing is painted until the fonts are in (or 2.5 s have passed).
   const fonts = ERA_NAMES.flatMap((_, i) => Era(i).fonts || []).map(f => document.fonts.load(f).catch(() => 0));

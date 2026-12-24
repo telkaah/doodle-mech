@@ -32,7 +32,10 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       supers: {}, supT: {}, bolts: 0, pixels: 0, kills: 0, grazes: 0, hits: 0, boss: null, bossPhase: 0, banner: null, shake: 0, flash: 0, slow: 1, eraOverride: null, tasks: [], intro: null, freeze: 0, slowmo: 0, mods: {}, chain: 0, chainT: 0, chainMax: 0, chainAt: -9, score: 0, bombsUsed: 0, slowT: 0, buzz: 0, hack: li === 9 ? Hack.fresh() : null
     };
     G.modsOpen = Unlock.has('mods', S);
-    if (S.cleared && !Game.silent) { const o = offerOf(S); if (o.need) { G.held = o.held; G.need = o.need; G.ready = o.held >= o.need; } }
+    if (!S.built) { // the unfinished game: gentler, and only what the player has added
+      G.proto = k => !Build.has(k, S); G.spd *= .9; G.haste *= .82; if (G.proto('bomb')) st.bombs = G.p.bombs = 0; st.hull = G.p.hull = st.hull + 1 + Math.min(3, S.falls || 0); // one more heart, and one for every defeat in a row
+    }
+    if (S.built && S.cleared && !Game.silent) { const o = offerOf(S); if (o.need) { G.held = o.held; G.need = o.need; G.ready = o.held >= o.need; } }
     S.bot.forEach((id, i) => G.bots.push({ id, model: 'bot_' + id, acts: [], kick: 0, seed: i, lv: lv(id), x: 240, y: 650, cd: 1, slot: i ? 1 : -1, home: 0 }));
     G.tasks.push({ gen: script(), wait: 0 }); if (G.hack) G.tasks.push({ gen: Hack.task(G, sfx), wait: 0 }); G.introKind = opt.intro || (opt.boss ? 0 : 1);
     return G;
@@ -41,7 +44,19 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   // A task is a running generator. yield number = wait seconds, yield function = wait until it returns true.
   const runTask = (k, dt) => { if (k.until) { if (!k.until()) return true; k.until = null; } k.wait -= dt; let n = 0; while (k.wait <= 0) { const r = k.gen.next(); if (r.done) return false; if (typeof r.value === 'function') { k.until = r.value; k.wait = 0; return true; } k.wait += r.value || DT; if (++n > 50) { k.wait = DT; break; } } return true; };
 
+  // the short level of the unfinished game
+  function* proto() {
+    banner(G.proto('world') ? 'Test level' : THEMES[0].name, 'Version ' + Build.version(S), 1.5); yield 1.1;
+    const all = G.quick ? [] : Build.waves(S); for (const w of all) {
+      G.prog += 1 / all.length; const [type, form, wait] = w.split(' '); if (type === 'pod') { yield pod(); continue; }
+      const n = G.foes.length; wave(type, form); const l = G.foes.slice(n); if (S.pixels + G.pixels < Build.left(S).length) l[Math.floor(R() * l.length)].px = true; const t0 = G.t; yield () => G.t - t0 > +wait || (G.t - t0 > .7 && !G.foes.some(f => !f.gone));
+    }
+    yield calm(5); if (!G.quick && G.proto('boss')) { yield .8; return finish(); }
+    const B = BOSSES.compactor; G.state = 'warning'; G.stateT = 0; banner('Warning', 'Large target ahead', 1.7, true); sfx('warn'); if (window.Sound && !Game.silent) window.Sound.music('boss', 0); yield 1.7;
+    G.state = 'play'; spawnBoss(B); for (const e of G.boss.list) e.hp = e.max = e.max * .42; if (G.introKind) yield* introduce(B, G.introKind === 2); yield () => !G.foes.some(f => f.boss); yield 2.4; finish();
+  }
   function* script() {
+    if (G.proto) return yield* proto();
     banner(THEMES[G.li].name, 'Level ' + (G.li + 1), 1.7); yield 1.4;
     const all = G.quick ? [] : G.L.waves.split('|'); for (const w of all) { G.prog += 1 / all.length;
       const [type, form, wait] = w.split(' ');
@@ -179,10 +194,11 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (e.boss) {
       G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 1200, true); G.shake = 16; drop(e.x, e.y, 60 * bossPay(), 12); for (let i = 0; i < 7; i++) later(.12 + i * .13, () => { boom(e.x + (R() - .5) * 150, e.y + (R() - .5) * 130, 1); sfx('boom1'); });
       for (const o of G.boss.list) if (o.alive) { o.inv = .6; }
-      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; }
+      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = G.proto ? Build.prize(S, S.pixels + G.pixels + G.items.filter(i => i.kind === 'pixel').length) : pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; }
       return;
     }
     drop(e.x, e.y, e.v * boltPay() * Math.min(1.5, tier()), e.mini ? 8 : e.v > 5 ? 2 : 1);
+    if (e.px) drop(e.x, e.y, 0, 0, 'pixel');
     if (e.mini) { wipe(e.x, e.y, 700, true); G.shake = 9; drop(e.x, e.y, 0, 0, 'pixel'); drop(e.x, e.y, 0, 0, 'repair'); modDrop(e.x, e.y); }
     if (e.D.die) e.D.die(e, api);
     if (e.type === 'splitter') for (const s of [-1, 1]) { const k = spawn('splitling', e.x + s * 14, e.y); k.t = .5; }
@@ -200,6 +216,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   Game.grade = G => { const q = 100 - G.hits * 13 - G.bombsUsed * 4 + Math.min(30, G.chainMax * .2); return q >= 108 ? 'S' : q >= 82 ? 'A' : q >= 55 ? 'B' : 'C'; };
   // ---------- dash ----------
   function dash() {
+    if (G.proto && G.proto('dash')) return;
     const p = G.p, max = G.mods.twin ? 2 : 1; if (p.dashes < 1 || p.dashT > 0 || G.state === 'dead' || G.intro) return; const l = Math.hypot(p.vx, p.vy); if (l > 25) { p.dx = p.vx / l; p.dy = p.vy / l; } else { p.dx = 0; p.dy = -1; }
     if (p.dashes === max) p.dashCd = G.st.dash; p.dashes--; p.dashT = .15; p.perfect = false; p.trail = []; sfx('dash'); ring(p.x, p.y, 34, '#8ff3ff');
   }
@@ -211,6 +228,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     [a, b].forEach((id, i) => { if (id) G.items.push({ kind: 'super', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); });
   }
   function drop(x, y, bolts, n, kind = 'bolt') {
+    if (G.proto && kind === 'bolt') return; // bolts arrive with the Arsenal
     if (kind !== 'bolt') { G.items.push({ kind, x, y, vx: (R() - .5) * 220, vy: -120 - R() * 130, t: 0, r: 14 }); return; }
     bolts *= G.st.bolts * (sup('golden') ? 2 : 1) * (1 + .06 * (S.bot.includes('magnus') ? lv('magnus') : 0));
     for (let i = 0; i < n; i++) G.items.push({ kind: 'bolt', v: bolts / n, big: bolts / n > 12, x, y, vx: (R() - .5) * (90 + n * 22), vy: -60 - R() * (90 + n * 10), t: 0, r: 10 });
@@ -298,7 +316,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
 
   function finish() {
     if (G.state === 'clear') return; G.state = 'clear'; G.stateT = 0; for (const i of G.items) if (i.kind === 'pixel') G.pixels++; else if (i.kind === 'bolt') G.bolts += i.v; G.items = []; sfx('clear'); if (window.Sound && !Game.silent) window.Sound.music('clear');
-    G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.p.bombs * 15 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.flawless) G.pixels++;
+    G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.p.bombs * 15 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.proto) { G.bonus = G.bossDown ? 700 : 0; if (!G.bossDown && Build.left(S).length) G.pixels = Math.max(G.pixels, Build.PAY); } else if (G.flawless) G.pixels++;
   }
 
   // ---------- one step ----------
@@ -307,6 +325,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (!G) return; const dt = DT, p = G.p; if (G.freeze > 0) { G.freeze -= dt; return; } if (G.slowmo > 0) G.slowmo -= dt; if (G.intro) { G.intro.t += dt; if (input.bomb && G.intro.t > .3) G.intro.skip = true; input = { ...input, bomb: false }; } if (G.hack) Hack.step(G, dt); G.t += dt; G.stateT += dt; G.scroll += (G.state === 'warning' ? 150 : 40) * dt; const alive = G.state !== 'dead';
     G.shake = Math.max(0, G.shake - 24 * dt); G.flash = Math.max(0, G.flash - 1.6 * dt); if (G.banner && (G.banner.t += dt) > G.banner.life) G.banner = null;
     G.beams = []; p.ghosts = null; p.balls = null; p.blades = null; p.field = 0;
+    if (G.proto) { G.bolts = 0; if (G.items.some(i => i.kind === 'bolt')) G.items = G.items.filter(i => i.kind !== 'bolt'); if (G.proto('booms')) { G.booms = []; G.sparks = []; G.rings = []; G.debris = []; G.shake = G.flash = 0; } if (G.proto('bomb')) p.meter = 0; if (G.proto('score')) G.chain = 0; }
     // tasks
     const tk = G.tasks; G.tasks = []; for (const k of tk) if (runTask(k, dt)) G.tasks.push(k);
     // player movement
@@ -387,7 +406,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       const g = b.r + gr; if (!b.grazed && d2 < g * g && p.inv < 1.2) {
         b.grazed = true; G.grazes++; p.meter += G.st.graze / 42; chain(1); G.score += 10; if (G.mods.live) shock(b.x, b.y); sfx('graze'); spark(b.x, b.y, 1, '#ffffff', 60, 3);
         const E = sup('eater'); if (E && R() < .4 + E * .2) { b.dead = true; add({ spr: 'shot_shard', kind: 'home', x: b.x, y: b.y, vx: 0, vy: -200, dmg: 11 * power(), r: 6, turn: 8, v: 520, life: 3 }); }
-        if (p.meter >= 1) { p.meter = 0; if (p.bombs < G.st.bombs + 1) { p.bombs++; note(p.x, p.y - 40, 'Bomb ready', '#ffb52e'); sfx('super'); } else { G.bolts += 10 * boltPay(); note(p.x, p.y - 40, 'Bolts', '#ffc83d'); } }
+        if (p.meter >= 1) { p.meter = 0; if (p.bombs < G.st.bombs + 1) { p.bombs++; note(p.x, p.y - 40, 'Bomb ready', '#ffb52e'); sfx('super'); } else if (!G.proto) { G.bolts += 10 * boltPay(); note(p.x, p.y - 40, 'Bolts', '#ffc83d'); } }
       }
     }
     G.bullets = G.bullets.filter(b => !b.dead); for (const a of add2) shot(...a);

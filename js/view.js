@@ -44,7 +44,7 @@ const View = {};
   function scene(g, G) {
     const p = G.p, t = G.t, mech = E('mech'), en = E('enemies'), bl = E('bullets'), fx = E('effects'), wo = E('world'), hud = E('hud').hud;
     g.save(); if (G.shake > .2 && S.opt.shake) g.translate((Math.random() - .5) * G.shake, (Math.random() - .5) * G.shake);
-    const shift = (p.x - 240) / 240; drawWorld(g, wo, G.li, G.scroll, shift, t, wo.liveWorld ? { casters: casters(G, t), lights: lights(G) } : undefined); if (wo.shadows) shadows(g, wo, en, mech, G, t); wo.weather(g, G.li, t, G.scroll, shift); drawWorldOver(g, wo, G.li, G.scroll, shift);
+    const shift = (p.x - 240) / 240; if (G.proto && G.proto('world')) { g.fillStyle = '#f6f2e6'; g.fillRect(-20, -20, W + 40, H + 40); } else { drawWorld(g, wo, G.li, G.scroll, shift, t, wo.liveWorld ? { casters: casters(G, t), lights: lights(G) } : undefined); if (wo.shadows) shadows(g, wo, en, mech, G, t); wo.weather(g, G.li, t, G.scroll, shift); drawWorldOver(g, wo, G.li, G.scroll, shift); }
     // enemies, ground ones first
     const foe = e => { if (e.delay > 0) return; actor(g, e.era === undefined ? en : Pack(e.era), e, t, { t: t + e.seed, rot: e.rot || 0, flash: e.hit > 0 ? '#ffffff' : null, flashAmt: e.boss || e.mini ? .16 : .7, alpha: e.inv > 0 && e.boss && e.t > 2 && !G.intro ? .75 + .2 * Math.sin(t * 30) : undefined }); };
     for (const e of G.foes) if (e.D.ground) foe(e); flush(g, en, G);
@@ -117,10 +117,10 @@ const View = {};
   }
 
   // Where score, hull and bombs sit is part of an era too. Each entry draws them its own way; by, chain, sup and mod say where the shared parts go. Keys are pack numbers.
-  const num = (n, w) => String(Math.floor(n)).padStart(w, '0'), coins = (g, G, h, x, y) => { h.pip(g, x, y, 16, 'bolt', true); h.text(g, fmtN(G.bolts), x - 14, y, 15, 'right', '#ffc83d'); const px = (G.held || 0) + G.pixels; if (px) { h.pip(g, x, y - 22, 15, 'pixel', true); h.text(g, G.need ? `${px}/${G.need}` : String(px), x - 14, y - 22, 15, 'right', G.ready ? '#ff9ad5' : '#ffffff'); } }, fmtN = n => Math.floor(n).toLocaleString('en-US');
+  const num = (n, w) => String(Math.floor(n)).padStart(w, '0'), coins = (g, G, h, x, y) => { if (G.proto) y += 22; else { h.pip(g, x, y, 16, 'bolt', true); h.text(g, fmtN(G.bolts), x - 14, y, 15, 'right', '#ffc83d'); } const px = (G.held || 0) + G.pixels; if (px) { h.pip(g, x, y - 22, 15, 'pixel', true); h.text(g, G.need ? `${px}/${G.need}` : String(px), x - 14, y - 22, 15, 'right', G.ready ? '#ff9ad5' : '#ffffff'); } }, fmtN = n => Math.floor(n).toLocaleString('en-US');
   const pips = (g, h, p, st, x, y, size, gap) => { const n = st.hull; for (let i = 0; i < n; i++) h.pip(g, x + i * gap, y, size, 'hull', i < p.hull); for (let i = 0; i < st.shieldMax; i++) h.pip(g, x + 6 + (n + i) * gap, y, size, 'shield', i < p.shield); }, bombs = (g, h, p, st, x, y, size, gap) => { for (let i = 0; i < Math.max(st.bombs, p.bombs); i++) h.pip(g, x + i * gap, y, size, 'bomb', i < p.bombs); };
   const PLACE = {
-    0: { by: 0, chain: 66, sup: 640, f(g, G, h, p, st) { pips(g, h, p, st, 18, 702, 17, Math.min(20, 170 / st.hull)); bombs(g, h, p, st, 18, 680, 16, 20); h.bar(g, 12, 664, 84, 5, p.meter, '#ffb52e'); coins(g, G, h, 466, 702); } },
+    0: { by: 0, chain: 66, sup: 640, f(g, G, h, p, st) { pips(g, h, p, st, 18, 702, 17, Math.min(20, 170 / st.hull)); bombs(g, h, p, st, 18, 680, 16, 20); if (!G.proto || !G.proto('bomb')) h.bar(g, 12, 664, 84, 5, p.meter, '#ffb52e'); coins(g, G, h, 466, 702); } },
     // vector cabinet: score and ships in the top left corner, nothing at the foot
     8: { by: 0, chain: 120, sup: 690, quiet: true, f(g, G, h, p, st) { h.text(g, num(G.score, 5), 12, 18 + (G.boss ? 38 : 0), 20, 'left', '#ffffff'); pips(g, h, p, st, 18, 42 + (G.boss ? 38 : 0), 14, 16); bombs(g, h, p, st, 18, 62 + (G.boss ? 38 : 0), 12, 16); h.bar(g, 12, 74 + (G.boss ? 38 : 0), 70, 3, p.meter, '#ffb52e'); h.text(g, fmtN(G.bolts), 414, 18 + (G.boss ? 38 : 0), 14, 'right', '#ffc83d'); } },
     // console with little memory: one black strip of words along the top
@@ -139,7 +139,7 @@ const View = {};
     const p = G.p, st = G.st, P = PLACE[LINE[eraOf('hud')]] || PLACE[0], by = P.by;
     P.f(g, G, h, p, st);
     if (G.boss && !G.bossDown) { const l = G.boss.list, hp = l.reduce((a, e) => a + Math.max(0, e.hp), 0), max = l.reduce((a, e) => a + e.max, 0); h.panel(g, 34, 5 + by, 392, 38); h.text(g, G.boss.B.name, 230, 16 + by, 14, 'center', '#ffffff'); h.bar(g, 48, 29 + by, 364, 7, hp / max, '#ff4a5c'); const n = l[0].B.phases.length; g.fillStyle = '#ffffff'; for (let i = 1; i < n; i++) g.fillRect(48 + 364 * i / n - 1, 27 + by, 2, 11); }
-    else if (G.state !== 'clear' && !G.boss) h.bar(g, 160, 12 + by, 160, 4, G.prog, '#ffc83d');
+    else if (G.state !== 'clear' && !G.boss && !(G.proto && G.proto('score'))) h.bar(g, 160, 12 + by, 160, 4, G.prog, '#ffc83d');
     if (G.chain >= 5) { const x = Game.tier(), y = P.chain + (G.boss && P.chain > 100 ? 42 : 0); h.text(g, String(G.chain), 14, y, 22 + 4 * (x - 1), 'left', x > 1 ? '#ffc83d' : '#ffffff'); if (x > 1) h.text(g, 'x' + x, 14, y + 24, 14, 'left', '#ffc83d'); h.bar(g, 14, y - 14 - 4 * (x - 1), 60, 3, G.chainT / st.chain, '#8ff3ff'); }
     Object.keys(G.mods).forEach((id, i) => { const x = 462 - i * 26; h.panel(g, x - 11, 646, 22, 22); View.icon(g, E('hud'), MODS[id].icon, x, 657, 16); });
     if (G.tip) h.text(g, G.tip, 240, 560, 15, 'center', '#ffffff');
