@@ -97,7 +97,7 @@
     yield* a.move(e, 'sweep'); for (let i = 0; i < 12; i++) { const q = a.from(e, 'tip+'); a.shot(q.x, q.y, q.ang + DOWN + (e.side > 0 ? 0 : .05), 150, 'star', hue(e), { w: e.side * .25 }); yield .07; } yield .5;
   }
   BOSSES.valkyrie = {
-    name: 'The Valkyrie Twins', model: 'boss_valkyrie', y: 148, twins: true, hit: [[0, -10, 24], [-46, -30, 20], [46, -30, 20], [0, 30, 16]], phases: [
+    name: 'The Valkyrie Twins', line: 'Double trouble. Zero mercy.', model: 'boss_valkyrie', y: 148, twins: true, hit: [[0, -10, 24], [-46, -30, 20], [46, -30, 20], [0, 30, 16]], phases: [
       // feathers and lance stabs while the sister shields herself
       function* (e, a) { let n = e.side > 0 ? 0 : 1; while (true) {
         if (beatOf(e, a, 3.8) === 0) { if (n++ % 3 === 2) yield* thrust(e, a); else { home(e, a, 20, 110); yield* feathers(e, a, 2); } }
@@ -198,7 +198,7 @@
     a.ring(a.from(e, 'eye'), 16, 105, 'ring', C.pink, g); yield .6;
   }
   BOSSES.satellite = {
-    name: 'Satellite of Hate', model: 'boss_satellite', y: 170, hit: [[0, 0, 46]], phases: [
+    name: 'Dead Star Station', line: 'In space, no one can hear you lose.', model: 'boss_satellite', y: 170, hit: [[0, 0, 46]], phases: [
       // wings part for the laser cross; thrusters burp rings through it
       function* (e, a) { while (true) {
         yield* cast(e, a, 'cross', { turn: 0 }); beams(a, e, 13, .7, 4.5); yield .5;
@@ -277,7 +277,7 @@
   });
   function* brood(e, a, col) {
     yield* a.move(e, 'brood');
-    for (let i = 0; i < 6; i++) { const k = ORDER[i], q = a.from(e, 'c' + k); a.ring(q, 8, 92 + (i % 3) * 14, 'ring', col, i * .39); a.burst(q.x, q.y, 6, '#ffc63d', 120, 4); if (i && i < 3 && a.count('dart') < 6) a.spawn('dart', q.x + (i > 1 ? 50 : -50), q.y - 10); yield .18; }
+    for (let i = 0; i < 6; i++) { const k = ORDER[i], q = a.from(e, 'c' + k); a.ring(q, 8, 92 + (i % 3) * 14, 'ring', col, i * .39); a.burst(q.x, q.y, 6, '#ffc63d', 120, 4); if (i && i < 3 && a.count('larva') < 6) a.spawn('larva', q.x + (i > 1 ? 50 : -50), q.y - 10); yield .18; }
     yield .5;
   }
   function* chew(e, a, v = 165) { yield* a.move(e, 'chew'); for (let i = 0; i < 4; i++) { a.fan(a.from(e, 'mouth'), 5, .8, v, 'needle', C.green); yield .26; } yield .45; }
@@ -292,8 +292,8 @@
     a.ring({ x, y }, 16, 125, 'shard', C.yellow, Math.random()); a.ring({ x, y }, 10, 80, 'orb', C.green, .3); a.boom(x, y, 1); yield .45; a.go(e, 240, 184, 2.2); yield 1.2;
   }
   function* scream(e, a) { yield* a.move(e, 'scream'); for (let r = 0; r < 4; r++) { a.ring(a.from(e, 'crown'), 12, 90 + r * 26, 'ring', C.yellow, (r % 2) * TAU / 24); } yield .3; a.ring(a.from(e, 'mouth'), 18, 130, 'orb', C.pink, .1); yield .6; }
-  BOSSES.hive = {
-    name: 'The Hive Queen', model: 'boss_hive', y: 184, hit: [[0, -20, 34], [0, 36, 28], [0, -84, 34], [-54, 40, 14], [54, 40, 14]], phases: [
+  BOSSES.hive = { kids: ['larva', 'egg'],
+    name: 'The Hive Queen', line: 'Bow down or buzz off.', model: 'boss_hive', y: 184, hit: [[0, -20, 34], [0, 36, 28], [0, -84, 34], [-54, 40, 14], [54, 40, 14]], phases: [
       function* (e, a) { while (true) {
         yield* brood(e, a, C.yellow); drift(a, e, 188); yield .5; yield* chew(e, a); yield* scream(e, a); drift(a, e, 188); yield .7; yield* grab(e, a); } },
       // lower wings torn off: a storm curtain, then the sting
@@ -303,7 +303,7 @@
           a.shot(l.x, l.y, DOWN + .42 + s * .3, 140, 'orb', C.orange); a.shot(r.x, r.y, DOWN - .42 - s * .3, 140, 'orb', C.orange); a.shot(e.x - 40, e.y + 20, DOWN + Math.sin(t) * .55, 145, 'orb', C.orange); a.shot(e.x + 40, e.y + 20, DOWN - Math.sin(t) * .55, 145, 'orb', C.orange);
           if (i % 15 === 7) a.fan(m, 7, 1.2, 130, 'star', C.pink); if (i % 30 === 0) a.go(e, 140 + Math.random() * 200, 178, .9); yield .15; }
         yield 1; yield* sting(e, a);
-        if (a.count('mine') < 4) { yield* a.move(e, 'brood', { hold: .7 }); for (let i = 0; i < 4; i++) { const q = a.from(e, 'c' + [3, 0, 1, 4][i]); a.spawn('mine', 60 + i * 120, -20); a.burst(q.x, q.y, 8, '#a4ff3d', 180, 4); a.ring(q, 6, 100, 'ring', C.yellow, i); yield .15; } yield .7; } } },
+        if (a.count('egg') < 4) { yield* a.move(e, 'brood', { hold: .7 }); for (let i = 0; i < 4; i++) { const q = a.from(e, 'c' + [3, 0, 1, 4][i]); a.spawn('egg', 60 + i * 120, -20); a.burst(q.x, q.y, 8, '#a4ff3d', 180, 4); a.ring(q, 6, 100, 'ring', C.yellow, i); yield .15; } yield .7; } } },
       // cells burst bare: honey sweeps, screams and both stabs
       function* (e, a) { let t = 0, n = 0; a.go(e, 240, 184); while (true) {
         yield* a.move(e, 'drip');

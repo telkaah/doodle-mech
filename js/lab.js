@@ -19,7 +19,7 @@ const Lab = {};
   }
   function apply() {
     warm = null; L.show = { ...want }; L.era = { ...want }; strips = ERA_NAMES.map((_, n) => n).map(n => { const e = Object.fromEntries(CH.map(c => [c, n])); return { ...L, show: e, era: e, opt: { ...L.opt, shake: false } }; });
-    if (snd) snd.era = want.sound; $('#lab').dataset.skin = want.menu; $('#play').dataset.skin = want.hud;
+    if (snd) snd.era = LINE[want.sound]; $('#lab').dataset.skin = LINE[want.menu]; $('#play').dataset.skin = LINE[want.hud];
     if (restart || !Game.G) { restart = false; begin(); } status();
   }
   function begin() { Game.start(li, L, { boss: scene === 'boss' }); if (sup) Game.G.supers[sup] = 2; acc = 0; if (snd) snd.music('level', li); }
@@ -30,16 +30,16 @@ const Lab = {};
   const moves = () => { const R = RIGS[BOSSES[LEVELS[li].boss].model]; return R ? Object.keys(R.moves) : []; };
   function panel() {
     const el = $('#lab'), top = el.scrollTop, eras = ERA_NAMES.map((n, i) => [i, n]), foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null, key = foc && (foc.id ? '#' + foc.id : `[data-k="${foc.dataset.k}"][data-v="${foc.dataset.v}"]`);
-    el.dataset.skin = L.show.menu;
-    el.innerHTML = `<div class="lab-head"><h2>Era test lab</h2><button class="btn" id="lab-back">Back</button></div><p id="lab-status" role="status"></p>
+    el.dataset.skin = LINE[L.show.menu];
+    el.innerHTML = `<div class="lab-head"><h2>Test lab</h2><button class="btn" id="lab-back">Back</button></div><p id="lab-status" role="status"></p>
       <h3>Whole game</h3>${chips('all', eras, view === 'split' ? -1 : same())}
       <h3>Show</h3>${chips('view', [['one', 'Live game'], ['split', 'All eras side by side'], ['lineup', 'Line-up'], ['title', 'Title art']], view)}
       <h3>Scene</h3>${chips('scene', [['waves', 'Waves'], ['boss', 'Boss']], scene)}${scene === 'boss' ? `<button class="btn" id="lab-phase">Next boss phase</button><h3>Boss moves</h3><div class="chips" id="lab-moves">${moves().map(m => `<button class="chip" data-move="${m}">${m.replace(/_/g, ' ')}</button>`).join('')}</div>` : ''}
       ${pick('lab-level', 'Level', LEVELS.map((l, i) => [i, `${i + 1}. ${THEMES[i].name}`]), li)}
-      <h3>One piece at a time</h3>${CH.map(c => `<div class="lab-row"><span>${CHANNELS[c].name}</span>${chips('ch:' + c, eras.map(([i, n]) => [i, ['Sk', '8', '16', '32', 'HD', '3D', 'Re', 'Ink'][i]]), view === 'split' ? -1 : want[c]).replace(/aria-pressed/g, () => 'aria-pressed')}</div>`).join('')}
+      <h3>One piece at a time</h3>${CH.map(c => `<div class="lab-row"><span>${CHANNELS[c].name}</span>${chips('ch:' + c, eras.map(([i, n]) => [i, ['Sk', 'V', '8', '16', '32', '3D', 'HD', 'OW', 'Ink'][i]]), view === 'split' ? -1 : want[c]).replace(/aria-pressed/g, () => 'aria-pressed')}</div>`).join('')}
       <h3>Pilot</h3>${chips('pilot', [[1, 'Autopilot'], [0, 'I fly']], +pilot)}${chips('speed', [[0, 'Freeze'], [.25, 'Slow'], [1, 'Normal']], speed)}
       ${pick('lab-main', 'Main gun', Object.entries(ITEMS).filter(([, i]) => i.kind === 'main').map(([k, i]) => [k, i.name]), L.main)}${pick('lab-sup', 'Super weapon', [['', 'None'], ...Object.entries(SUPERS).map(([k, s]) => [k, s.name])], sup)}
-      <p>You cannot be hurt in here, and nothing you do changes your save.</p>`;
+      <p>You take no damage here. Your save is not touched.</p>`;
     el.querySelectorAll('[data-k^="ch:"]').forEach(b => { b.setAttribute('aria-label', CHANNELS[b.dataset.k.slice(3)].name + ' ' + ERA_NAMES[b.dataset.v]); });
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => set(b.dataset.k, b.dataset.v)); $('#lab-back').onclick = Lab.close;
     $('#lab-level').onchange = e => { li = +e.target.value; restart = true; build(); panel(); }; $('#lab-main').onchange = e => { L.main = e.target.value; restart = true; apply(); }; $('#lab-sup').onchange = e => { sup = e.target.value; if (Game.G) Game.G.supers = sup ? { [sup]: 2 } : {}; };
@@ -62,6 +62,7 @@ const Lab = {};
     let bs = 1e9; for (let a = 0; a < 9; a++) { const ax = a < 8 ? Math.cos(a * TAU / 8) : 0, ay = a < 8 ? Math.sin(a * TAU / 8) : 0; let s = 0; for (const T of [.08, .2, .35]) { const x = clamp(p.x + ax * 260 * T, 18, 462), y = clamp(p.y + ay * 260 * T, 40, 682); for (const b of G.bullets) { const d = Math.hypot(b.x + b.vx * T - x, b.y + b.vy * T - y) - b.r; if (d < 14) s += (14 - d) * 20; } } s += Math.hypot(p.x + ax * 40 - tx, p.y + ay * 40 - ty) * .1; if (s < bs) { bs = s; steer = { ax, ay }; } } return { ...steer, focus: false, bomb: false };
   }
 
+  Lab.fly = fly;
   Lab.frame = (g, res, dt, input) => {
     if (warm) { const t0 = performance.now(); let r; do { r = warm.next(); if (!r.done) warmK = r.value; } while (!r.done && performance.now() - t0 < (Game.G ? 14 : 30)); if (r.done) apply(); else status(); }
     const G = Game.G, manual = input(); g.setTransform(res, 0, 0, res, 0, 0);

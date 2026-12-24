@@ -41,7 +41,7 @@
     }
   });
   BOSSES.compactor = {
-    name: 'Compactor Carl', model: 'boss_compactor', y: 150, hit: [[0, -10, 50]], phases: [
+    name: 'The Compactor', line: 'Time to take out the trash.', model: 'boss_compactor', y: 150, hit: [[0, -10, 50]], phases: [
       function* (e, a) { let s = 1; while (true) {
         yield* a.move(e, 'spit'); for (let i = 0; i < 3; i++) { a.fan(a.from(e, 'mouth'), 5, 1, 145, 'orb', C.pink); yield .22; } drift(a, e); yield 1;
         a.mark({ x: clamp(e.x + s * 80, 40, 440), y: e.y + 215, r: 58, t: .95, on: e, dx: s * 80, dy: 215 }); yield* a.move(e, 'slam', { side: s }); yield .1; a.ring({ x: e.x + s * 80, y: e.y + 215 }, 14, 120, 'orb', C.yellow); s = -s; yield 1.2; } },
@@ -165,7 +165,7 @@
   };
   const turret = (e, a, which) => { const q = a.from(e, 'muzzle' + which); q.ang += DOWN; return q; };
   BOSSES.anchor = {
-    name: 'Admiral Anchor', model: 'boss_anchor', y: 150, hit: [[0, -60, 38], [0, 0, 44], [0, 60, 30], [-54, -26, 14], [54, -26, 14]], phases: [
+    name: 'Admiral Anchor', line: 'That sinking feeling? That\u2019s me.', model: 'boss_anchor', y: 150, hit: [[0, -60, 38], [0, 0, 44], [0, 60, 30], [-54, -26, 14], [54, -26, 14]], phases: [
       // fore and aft turrets take turns, side cannons lob curving shells, then an anchor
       function* (e, a) { let s = e.x > a.px() ? -1 : 1; while (true) {
         yield* a.move(e, 'salvo'); for (let i = 0; i < 6; i++) { const w = i % 2 ? 'F' : 'A', q = turret(e, a, w); a.act(e, 'kick' + w); for (let j = -1; j <= 1; j++) a.shot(q.x, q.y, q.ang + j * .17, 175, 'needle', C.yellow); for (const d of [-1, 1]) { const g = a.from(e, d > 0 ? 'gun+' : 'gun-'); a.shot(g.x, g.y, d > 0 ? .25 : P - .25, 150, 'orb', C.cyan, { w: d * .75 }); } yield .33; }
@@ -261,7 +261,7 @@
     }
   });
   BOSSES.scorpion = {
-    name: 'Scorpio Rex', model: 'boss_scorpion', y: 165, hit: [[0, -5, 34], [-66, 60, 20], [66, 60, 20], [0, -76, 16]], phases: [
+    name: 'Scorpio Rex', line: 'This is going to sting.', model: 'boss_scorpion', y: 165, hit: [[0, -5, 34], [-66, 60, 20], [66, 60, 20], [0, -76, 16]], phases: [
       function* (e, a) { while (true) {
         yield* a.move(e, 'jab'); for (let i = 0; i < 10; i++) { const q = a.from(e, 'sting'); a.shot(q.x, q.y, a.aim(q) + Math.sin(i) * .1, 250, 'needle', C.green); yield .08; } yield .5;
         yield* a.move(e, 'open'); for (const s of [-1, 1]) { const q = a.from(e, s > 0 ? 'claw+' : 'claw-'); for (let i = 0; i < 7; i++) a.shot(q.x, q.y, DOWN - s * .5 + s * i * .2, 140, 'shard', C.orange); yield .35; }

@@ -1,29 +1,35 @@
-# Doodle Mech
+# Upgrade Upgrade Upgrade
 
-A bullet hell game that runs in the browser. You start as a pencil sketch in a school notebook, beat bosses, steal their pixels and upgrade the game itself through eight eras of graphics and sound.
+*Drawn in a hurry. Redrawn under fire.*
 
-![The same boss fight in all eight eras](docs/eras.jpg)
+A bullet hell shooter for the browser. You fly a mech through ten levels and ten bosses. Bolts buy weapons. Pixels upgrade the game itself: every picture, sound and menu can be raised, piece by piece, from a pencil sketch to a vector arcade cabinet, through the console generations and beyond.
+
+![The same game in all nine eras](docs/eras.jpg)
 
 ## Play
 
 Open the game's web page, or download this repository and open `index.html`. There is nothing to install or build.
 
-| | Keyboard and mouse | Touch |
-|---|---|---|
-| Move | Arrow keys, WASD or mouse | Drag |
-| Move slowly | Hold Shift | |
-| Bomb | Space | Bomb button |
-| Pause | P | Pause button |
+| | Keyboard and mouse | Touch | Gamepad |
+|---|---|---|---|
+| Move | Arrow keys, WASD or mouse | Drag | Stick or cross |
+| Dash through bullets | Space or click | Second finger | A |
+| Bomb | X or right click | Bomb button | B |
+| Move slowly | Hold Shift | | Trigger |
+| Pause | Esc or P | Pause button | Start |
+
+Guns fire on their own. Only the small core in the mech's chest can be hit.
 
 ## What is in it
 
-- Ten levels and ten jointed bosses whose body language warns of every attack
-- Guns, missiles, shields and helper bots to buy between levels, and super weapons that last one level
-- Eight eras: Sketch, 8-bit, 16-bit, 32-bit, HD, 3D, Remake and Living ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are upgraded separately
-- A test lab, reached from the title screen, that shows any mix of eras and triggers any boss attack
+- Ten levels, each with its own enemies, and ten jointed bosses whose body language warns of every attack
+- Dash, chains and ranks, field mods dropped by elites, and super weapons that last one level
+- Guns, missiles, shields and helper bots to buy between levels
+- Nine eras: Sketch, Vector, 8-bit, 16-bit, 32-bit, 3D, HD, Open world and Ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are raised separately and can be mixed
+- A test lab (Settings, then Test lab) that shows any mix of eras and triggers any boss attack
 
-Progress is saved in your browser. The last three eras need WebGL 2; without it they fall back to simpler graphics.
+Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.
 
 ## Code
 
-Plain JavaScript, no dependencies. Every picture is drawn by code. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests.
+Plain JavaScript, no dependencies. Every picture is drawn by code and every sound is synthesised. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).

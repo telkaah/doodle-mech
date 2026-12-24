@@ -1,4 +1,4 @@
-// Bosses of level 10, eight phases, one per era: skeleton, moves and attack patterns.
+// Bosses of level 10, nine phases, one per era: skeleton, moves and attack patterns.
 {
   const P = Math.PI, { DOWN, C, wall, shape } = PAT;
   const ease = k => { k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); };
@@ -35,7 +35,7 @@
     hits: [[0, -10, 40], [56, -34, 22, 'sh'], [60, 40, 17, 'fore'], [26, 76, 18, 'shin']],
     points: { core: ['body', 0, -4], eye: ['head', 0, -48], hand: ['fore', 60, 56], tip: ['blade', 60, 86], wa: ['wingA', 120, -40], wb: ['wingB', 104, 30] },
     // it loses its cape, then its armour, and ends as a lean machine with one great wing
-    breaks: { 2: ['cape'], 3: ['wingC'], 4: ['horn-'], 5: ['plate'], 6: ['wingB'], 7: ['wingA-', 'shut'] },
+    breaks: { 3: ['cape'], 4: ['wingC'], 5: ['horn-'], 6: ['plate'], 7: ['wingB'], 8: ['wingA-', 'shut'] },
     idle(p, t, e) {
       const ph = e.phase || 0, lx = e.lx || 0, ly = e.ly ?? 1, lean = e.lean || 0;
       if (ph === 1) t = Math.floor(t * 4) / 4;                  // 8-bit: poses in steps
@@ -75,12 +75,12 @@
         live(q, k, a) { q('body', { ry: TAU * 2 * ease(k / a.hold), rx: Math.sin(k / a.hold * P) * .35 }); q('wingA', { g: -.55 }); q('wingB', { g: -.55 }); } },
       // 3D: rears far away, then swoops at the glass and slams down
       dive: { wind: 1.1, hit: .14, hold: .55, rest: .6, w: { body: { s: -.24, y: -28, rx: -.75 }, wingA: { r: -.75 }, wingB: { r: -.45 }, uarm: { r: -2.3 }, fore: { r: -.4 }, thigh: { r: -.5 }, shin: { r: .8 } }, s: { body: { s: .3, rx: .5, z: 30 }, wingA: { r: .5 }, wingB: { r: .35 }, uarm: { r: -.45 }, fore: { r: .3 }, blade: { sy: .9 }, thigh: { r: .15 }, jaw: { y: 7 } }, lit: ['head', 'fore', 'blade'], sfx: 'servo', hitSfx: 'slam', shake: 11 },
-      // Remake: both arms levelled, shutters close, the core winds up for a long time, then the beams open
+      // Open world: both arms levelled, shutters close, the core winds up for a long time, then the beams open
       cannon: { wind: 1.3, hit: .12, hold: 3.5, rest: .8, w: { uarm: { r: -1.1 }, fore: { r: -.2 }, blade: { sy: -.5 }, wingA: { r: -.6 }, wingB: { r: -.3 }, wingC: { r: .25 }, body: { y: -16, rx: -.3, s: .04 }, head: { y: 6 }, shut: { x: -14 } }, s: { uarm: { r: -1.2 }, fore: { r: -.2 }, blade: { sy: -.35 }, wingA: { r: -.45 }, body: { y: 9, s: -.03 }, shut: { x: 5 }, jaw: { y: 6 } }, lit: ['fore', 'blade', 'shut'], charge: [{ at: 'tip', color: C.pink, r: 17 }, { at: 'core', color: C.orange, r: 20 }], sfx: 'charge', hitSfx: 'boom1', shake: 10,
         live(q, k, a, t) { q('uarm', { r: (ease((k - .6) / (a.hold - 1.2)) - ease((k - a.hold + .45) / .45)) * 1.25, x: Math.sin(t * 57) * 1.2 }); q('body', { y: Math.sin(t * 47) * 1.5 }); q('wingA', { r: Math.sin(t * 21) * .03 }); q('fore', { g: -.4 }); q('blade', { g: -.3 }); } },
       // both fists over the head, a long pause, then the whole weight comes down
       hammer: { wind: 1.1, hit: .11, hold: .5, rest: .8, w: { uarm: { r: -2.65 }, fore: { r: -.55 }, blade: { sy: .5 }, wingA: { r: -.65 }, wingB: { r: -.35 }, body: { y: -24, s: -.08 }, thigh: { r: -.35 }, shin: { r: .55 } }, s: { uarm: { r: .1, y: 16 }, fore: { r: .15, y: 18 }, blade: { sy: 1.15, y: 5 }, wingA: { r: .45 }, wingB: { r: .35 }, body: { y: 22, sy: -.07, sx: .05 }, head: { y: 8 }, jaw: { y: 7 } }, lit: ['fore', 'blade', 'head'], sfx: 'servo', hitSfx: 'slam', shake: 14 },
-      // Living ink: coils, holds dead still, then is simply somewhere else
+      // Ink: coils, holds dead still, then is simply somewhere else
       iai: { wind: 1.05, hit: .06, hold: .45, rest: .6, w: { 'uarm*': { r: .85 }, 'fore*': { r: 1.05 }, 'uarm!': { r: -.7 }, 'fore!': { r: .5 }, body: { sy: -.14, sx: .08, y: 14, r: .15 }, head: { y: 6 }, wingA: { r: .6 }, wingB: { r: .45 }, thigh: { r: -.45 }, shin: { r: .65 } }, s: { 'uarm*': { r: -2.1 }, 'fore*': { r: -.4 }, 'blade*': { sy: 1.2 }, 'uarm!': { r: -1 }, body: { sy: .14, sx: -.08, r: -.25 }, wingA: { r: -.65 }, wingB: { r: -.4 }, thigh: { r: .2 } }, lit: ['head', 'blade*'], charge: [{ at: 'eye', color: '#ffffff', r: 9 }], sfx: 'warn', hitSfx: 'swing', shake: 10 }
     }
   });
@@ -150,15 +150,23 @@
   }
 
   BOSSES.omega = {
-    name: 'Omega Build', model: 'boss_omega', y: 150, eras: true, hit: [[0, -10, 40], [-54, -34, 24], [54, -34, 24], [0, 60, 26]], phases: [
+    name: 'Omega Build', line: 'Your game. My rules.', model: 'boss_omega', y: 150, eras: true, hit: [[0, -10, 40], [-54, -34, 24], [54, -34, 24], [0, 60, 26]], phases: [
       // 0 Sketch: loose scribbles from the blade, one hand and then the other
       function* (e, a) { let s = 1; while (true) {
         yield* scrawl(e, a, s, 2); a.go(e, 240 - s * 90 + Math.random() * 40, 140 + Math.random() * 30); yield .75; s = -s; } },
-      // 1 8-bit: steps around a grid like an invader and drops invaders on you
+      // 1 Vector: thin lines sweep like a radar, wireframe rings fly out through the gaps
+      function* (e, a) { let s = 1, n = 0; while (true) {
+        a.go(e, 240, 150); yield .4; yield* a.move(e, 'prism');
+        for (let i = 0; i < 3; i++) a.laser(e, { on: 'core', ang: DOWN + (i - 1) * .75 - s * .35, rot: s * .32, w: 5, warn: .8, life: 1.9 });
+        yield .8; for (let i = 0; i < 4; i++) { shape(a, a.from(e, 'core'), 3 + (n + i) % 3, 6, 120, 'needle', C.green, i * .4 + n); yield .5; }
+        yield .5; s = -s; n++;
+        yield* a.move(e, 'prism'); for (let i = 0; i < 3; i++) { a.fan(a.from(e, 'core'), 7, 1.5, 150 + i * 30, 'shard', C.cyan); yield .22; }
+        yield .7; } },
+      // 2 8-bit: steps around a grid like an invader and drops invaders on you
       function* (e, a) { while (true) { yield* march(e, a, 12, true); yield .7; } },
-      // 2 16-bit: the spinning set piece
+      // 3 16-bit: the spinning set piece
       function* (e, a) { a.go(e, 240, 165); while (true) { yield* whirl(e, a, 3.2); yield .9; a.go(e, 180 + Math.random() * 120, 165); yield .5; } },
-      // 3 32-bit: polygons of bullets from the frame it builds
+      // 4 32-bit: polygons of bullets from the frame it builds
       function* (e, a) { let t = 0, k = 0; while (true) {
         yield* a.move(e, 'prism');
         for (let i = 0; i < 5; i++, k++) {
@@ -168,16 +176,16 @@
           t += .5; yield .52;
         }
         a.go(e, 140 + Math.random() * 200, 150); yield .9; } },
-      // 4 HD: painted blade arcs, left, right, then both
+      // 5 3D: barrel roll, then it comes at the glass
+      function* (e, a) { while (true) { a.go(e, 240, 150); yield* roll(e, a); yield .7; yield* dive(e, a); } },
+      // 6 HD: painted blade arcs, left, right, then both
       function* (e, a) { let s = 1, n = 0; while (true) {
         yield* a.move(e, 'slash', { side: s });
         for (let i = 0; i < 16; i++) { const q = a.from(e, tip(s)), g = DOWN + s * lerp(-1.25, 1, i / 15); a.shot(q.x, q.y, g, 118 + i * 5, 'needle', C.pink); a.shot(q.x, q.y, g - s * .07, 92 + i * 3.5, 'orb', C.violet); if (i % 2) a.shot(q.x, q.y, g + s * .07, 150 + i * 5, 'needle', C.yellow); yield .014; }
         yield .55; s = -s;
         if (++n % 3 === 0) { a.go(e, 240, 150); yield* a.move(e, 'whirl', { hold: 1.2, wind: .7 }); for (let k = 0; k < 4; k++) { a.ring(a.from(e, 'core'), 22, 100 + k * 16, k % 2 ? 'orb' : 'star', k % 2 ? C.cyan : C.yellow, k * .09); yield .2; } yield .8; }
         else { a.go(e, 240 + s * 80, 145); yield .4; } } },
-      // 5 3D: barrel roll, then it comes at the glass
-      function* (e, a) { while (true) { a.go(e, 240, 150); yield* roll(e, a); yield .7; yield* dive(e, a); } },
-      // 6 Remake: slow, heavy, huge. Sweeping beams, then the hammer
+      // 7 Open world: slow, heavy, huge. Sweeping beams, then the hammer
       function* (e, a) { a.go(e, 240, 140); while (true) {
         yield* a.move(e, 'cannon'); cannon(e, a, 2.45);
         for (let i = 0; i < 10; i++) { yield .31; if (i > 2 && i % 2) a.fan(a.from(e, 'core'), 5, .55, 135, 'big', C.orange); if (i % 2 === 0) a.ring(a.from(e, 'core'), 20, 88, 'ring', C.violet, i * .08); }
@@ -186,7 +194,7 @@
         yield* a.move(e, 'hammer'); yield .12;
         for (const s of [-1, 1]) a.ring({ x: e.x + s * 40, y: e.y + 170 }, 18, 105, 'orb', C.yellow, s * .1);
         yield .3; a.ring({ x: e.x, y: e.y + 150 }, 28, 140, 'shard', C.pink); yield .25; a.ring({ x: e.x, y: e.y + 150 }, 28, 110, 'orb', C.orange, .11); yield .45; a.go(e, 240, 140, 2); yield 1.2; } },
-      // 7 Living ink: freeze, strike, and a last stand made of everything it has done
+      // 8 Ink: freeze, strike, and a last stand made of everything it has done
       function* (e, a) { let s = 1, r = 0; while (true) {
         yield* iai(e, a, s); s = -s;
         yield* iai(e, a, s); s = -s;

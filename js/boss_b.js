@@ -71,8 +71,8 @@
     const x = clamp(a.px(), 80, 400); a.go(e, x, 120, 3); yield .55; a.mark({ shape: 'lane', x1: x, y1: 140, x2: x, y2: 600, w: 126, t: 1.13, hit: .2, fx: 'none' });
     yield* a.move(e, 'pounce'); a.go(e, x, 440, 7); yield .45; a.shake(10); a.sfx('slam'); a.ring(a.from(e, 'thorax'), 18, 120, 'orb', C.pink); yield .3; a.go(e, 240, 160, 2.2); yield 1.1;
   }
-  BOSSES.mantis = {
-    name: 'Mother Mantis', model: 'boss_mantis', y: 160, hit: [[0, 0, 26], [0, 38, 24], [-52, 60, 18], [52, 60, 18], [0, -70, 18]], phases: [
+  BOSSES.mantis = { kids: ['wasp'],
+    name: 'Mother Mantis', line: 'Let us prey.', model: 'boss_mantis', y: 160, hit: [[0, 0, 26], [0, 38, 24], [-52, 60, 18], [52, 60, 18], [0, -70, 18]], phases: [
       function* (e, a) { let t = 0, s = 1; while (true) {
         yield* a.move(e, 'gust'); for (let k = 0; k < 4; k++) { const q = a.from(e, 'thorax'); for (let i = 0; i < 30; i++) { const g = i / 30 * TAU; a.shot(q.x, q.y + 20, g + t, 105 + 45 * sin(g * 5), 'orb', k % 2 ? C.pink : C.yellow); } t += .2; yield .8; } drift(a, e, 160); yield .9;
         yield* slash(e, a, s); s = -s; yield 1; } },
@@ -152,7 +152,7 @@
     yield* a.move(e, 'rocket', { side: s }); yield .14; const q = a.from(e, s > 0 ? 'knuckle+' : 'knuckle-'); a.shake(8); a.sfx('slam'); a.boom(q.x, q.y, 1); a.ring(q, 10, 115, 'orb', C.violet, .3);
   }
   BOSSES.cryo = {
-    name: 'Cryo Colossus', model: 'boss_cryo', y: 150, hit: [[0, -14, 46], [-70, -26, 28], [70, -26, 28], [-92, 28, 20], [92, 28, 20]], phases: [
+    name: 'Cryo Colossus', line: 'Chill out. Permanently.', model: 'boss_cryo', y: 150, hit: [[0, -14, 46], [-70, -26, 28], [70, -26, 28], [-92, 28, 20], [92, 28, 20]], phases: [
       function* (e, a) { while (true) {
         yield* a.move(e, 'shiver'); for (let k = 0; k < 3; k++) { a.ring(a.from(e, 'core'), 18, 210, 'shard', C.cyan, k * .17, { stop: .55, hold: .35 + k * .3, reaim: 190 }); yield .3; } drift(a, e); yield 1.5;
         yield* a.move(e, 'spikes'); for (const n of ['horn+', 'horn-', 'spa+', 'spa-']) { const q = a.from(e, n); a.fan(q, 2, .16, 165, 'shard', C.cyan); } a.fan(a.from(e, 'crown'), 7, 1.1, 150, 'orb', C.violet); yield 1.1;
@@ -243,7 +243,7 @@
   // doors open, columns of fire at every other slot
   function* columns(e, a, o) { yield* a.move(e, 'doors'); for (let i = o; i < 6; i += 2) a.column(40 + i * 80, 44, 1, .8); }
   BOSSES.furnace = {
-    name: 'The Furnace', model: 'boss_furnace', y: 150, hit: [[0, -20, 58], [0, 36, 40], [-72, -28, 24], [72, -28, 24]], phases: [
+    name: 'The Furnace', line: 'I like my mechs well done.', model: 'boss_furnace', y: 150, hit: [[0, -20, 58], [0, 36, 40], [-72, -28, 24], [72, -28, 24]], phases: [
       function* (e, a) { let n = 0; while (true) {
         yield* a.move(e, 'spit'); for (let i = 0; i < 4; i++) { const q = a.from(e, 'mouth'); a.shot(q.x, q.y + 8, DOWN + (i - 1.5) * .45, 130, 'big', C.orange, { boom: { t: .8 + (i % 2) * .4, n: 13, v: 120, type: 'orb', color: C.yellow } }); yield .28; } drift(a, e); yield 1.1;
         yield* a.move(e, 'glare'); for (const s of ['eye+', 'eye-']) a.fan(a.from(e, s), 5, .9, 160, 'needle', C.pink); yield .9;

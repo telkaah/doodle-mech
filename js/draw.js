@@ -128,9 +128,10 @@ function flashOf(f, color, amt) {
       panel(g, x, y, w, h) { g.fillStyle = 'rgba(10,10,20,.6)'; g.fillRect(x, y, w, h); }
     }
   };
-  // Era(n): the pack with every gap filled from the placeholder.
+  // Pack(id): the art pack in js/era<id>.js with every gap filled from the placeholder. Era(n): the pack of step n on the line (LINE in data.js).
+  window.Era = n => window.Pack(LINE[n]);
   const full = [];
-  window.Era = n => full[n] || (full[n] = Object.assign({}, FLAT, ERAS[n] || {}, { hud: Object.assign({}, FLAT.hud, ERAS[n] && ERAS[n].hud) }));
+  window.Pack = n => full[n] || (full[n] = Object.assign({}, FLAT, ERAS[n] || {}, { hud: Object.assign({}, FLAT.hud, ERAS[n] && ERAS[n].hud) }));
 }
 // Scroll a world into view. y = distance travelled, px = parallax shift from the player.
 // `scene` (optional) = { casters, lights } for packs whose ground is a live 3D scene.

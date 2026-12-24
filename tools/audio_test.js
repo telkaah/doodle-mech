@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 
-const ERAS = [0, 1, 2, 3, 4, 5, 6, 7];
+const ERAS = process.env.ERAS ? process.env.ERAS.split(',').map(Number) : [0, 1, 2, 3, 4, 5, 6, 7, 8]; // ERAS=0,8 checks only these
 
 async function newPage(browser) {
   const page = await browser.newPage();
@@ -155,7 +155,7 @@ async function newPage(browser) {
           secs: 2, era, step: 0.05, each: (t, k) => { if (k === 1) Sound.sfx(name); },
         }), [name, era]);
         vals.push(r.loud);
-        check(r.loud > music[era] - 3, `${name} era${era} too quiet: ${r.loud} vs music ${music[era]}`);
+        const mus = music[ERAS.indexOf(era)]; check(r.loud > mus - 3, `${name} era${era} too quiet: ${r.loud} vs music ${mus}`);
       }
       console.log(name.padEnd(13) + vals.map(x => String(x).padEnd(8)).join(''));
     }
@@ -212,7 +212,7 @@ async function newPage(browser) {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       const out = {};
       await wait(1500); out.playing = Sound._test.stats();
-      for (let e = 0; e < 8; e++) { Sound.era = e; Sound.sfx('boom2'); await wait(200); }
+      for (let e = 0; e < 9; e++) { Sound.era = e; Sound.sfx('boom2'); await wait(200); }
       Sound.pause(true); out.paused = Sound._test.stats().timer;
       Sound.pause(false); await wait(200); out.resumed = Sound._test.stats().timer;
       Sound.music('clear'); await wait(8000); out.afterJingle = Sound._test.stats();

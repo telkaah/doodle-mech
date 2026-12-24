@@ -1,7 +1,10 @@
-// Doodle Mech audio. Everything is synthesised with Web Audio: no samples, no files.
-// One set of compositions (data below) is played by eight "orchestras", one per remaster era:
+// Audio. Everything is synthesised with Web Audio: no samples, no files.
+// One set of compositions (data below) is played by nine "orchestras", one per graphics era.
+// The index is the era's pack number, not its place in the story:
 //   0 school desk (humming, kazoo, pencil taps)   1 NES   2 SNES   3 CD era   4 modern HD
 //   5 3D console (big beat, trance)   6 remake (cinematic hybrid)   7 living ink (jazz-funk band)
+//   8 vector arcade cabinet, 1979, played between 0 and 1: one buzzy voice, a two-note heartbeat,
+//     noise bursts and silence, all dry and mono
 // Public API: Sound.init, Sound.era, Sound.music, Sound.sfx, Sound.setVolume, Sound.duck, Sound.pause.
 
 const Sound = (() => {
@@ -390,11 +393,11 @@ const Sound = (() => {
   // ---------------------------------------------------------------- mixing tables
 
   // Loudness trim per era, so a remaster never jumps in volume.
-  const ERA_TRIM = [0.82, 1.04, 0.95, 1, 0.96, 1.3, 0.78, 0.92];
+  const ERA_TRIM = [0.82, 1.04, 0.95, 1, 0.96, 1.3, 0.78, 0.92, 1.58];
   const SONG_TRIM = { garage: 1.08, clear: 1.25, dead: 0.95 };
-  const ERA_REVERB = [0.04, 0, 0.12, 0.3, 0.42, 0.28, 0.5, 0.16];
-  const ERA_ECHO = [0, 0, 0.3, 0.16, 0.22, 0.34, 0.08, 0.06];
-  const ERA_PUMP = [0, 0, 0, 0.12, 0.55, 0.68, 0.2, 0];
+  const ERA_REVERB = [0.04, 0, 0.12, 0.3, 0.42, 0.28, 0.5, 0.16, 0];
+  const ERA_ECHO = [0, 0, 0.3, 0.16, 0.22, 0.34, 0.08, 0.06, 0];
+  const ERA_PUMP = [0, 0, 0, 0.12, 0.55, 0.68, 0.2, 0, 0];
 
   // ---------------------------------------------------------------- rig (graph on any context)
 
@@ -1188,6 +1191,44 @@ const Sound = (() => {
         }
       },
     },
+
+    // 8: vector arcade cabinet: discrete circuits, before music chips
+    {
+      ownBass: true,
+      lead(L, t, dur, m, q) {                                 // the one oscillator, gated hard
+        // It manages about a third of the tune: strong beats only, and every fourth bar is silent.
+        if (!q.def.once) {
+          if (q.bar % 4 === 3 || q.s16 % (q.bar % 2 ? 8 : 4)) return;
+          dur = Math.max(dur, q.sd * 3);                      // nothing else can start sooner than this
+        }
+        const v = Voice(L.lead);
+        const g = v.gain(0, v.out);
+        const end = env(g.gain, t, 0.2, 0.002, 0.05, 1, dur * 0.85, 0.008);
+        v.osc('sawtooth', mtof(m), t, end, v.filter('lowpass', 4200, 0.7, g));
+      },
+      arp() {},
+      chord() {},
+      bass() {},
+      step(L, t, q) {                                         // heartbeat: thump ... thump
+        // Faster for a faster song, and again in the second half of a section and in the B part.
+        let every = q.def.bpm < 120 ? 16 : q.def.bpm < 160 ? 8 : 6;
+        if (q.bar >= 4) every = every * 3 / 4;
+        if (q.part) every = every * 3 / 4;
+        every = Math.max(3, Math.round(every));
+        if (q.i % every) return;
+        const v = Voice(L.other);
+        const f = (q.i / every) % 2 ? 65 : 73;                // two fixed notes, whatever the key
+        const g = v.gain(0, v.out);
+        const end = env(g.gain, t, 0.3, 0.003, 0.06, 0.7, 0.085, 0.02);
+        v.osc('square', f, t, end, v.filter('lowpass', 260, 1, g));
+      },
+      drum(L, t, kind, vel, q) {                              // a noise burst now and then
+        const crash = kind === 'c';
+        if (!crash && (kind !== 's' || vel < 1 || q.s16 !== 12 || q.bar % 2 === 0)) return;
+        const v = Voice(L.drums);
+        hiss(v, R.white, t, crash ? 0.7 : 0.09, crash ? 0.22 : 0.24, 'lowpass', crash ? 1400 : 3000, crash ? 150 : 900, 0.8, v.out);
+      },
+    },
   ];
 
   // ---------------------------------------------------------------- player
@@ -1220,7 +1261,7 @@ const Sound = (() => {
     if (rig.solo) drums.gain.value = 0;
     const layer = { era: e, fade, send, drums, pumped, lead, other, verb: send, dead: false };
 
-    if (e >= 4) {
+    if (e >= 4 && e <= 7) {                                  // stereo eras
       for (const [name, pan] of [['left', -0.75], ['right', 0.75]]) {
         const p = ctx.createStereoPanner(); p.pan.value = pan;
         nodes.push(p); rig.live++;
@@ -1292,7 +1333,7 @@ const Sound = (() => {
     while (low >= root - 14) low -= 12;
     while (low < 34) low += 12;
     const next = sec.chords[(bar + 1) % sec.bars];
-    const q = { sd, i, s16, bar, def, tones, ms, low, nextRoot: degreeToMidi(root, scale, next.deg) };
+    const q = { sd, i, s16, bar, part: st.part, def, tones, ms, low, nextRoot: degreeToMidi(root, scale, next.deg) };
 
     const note = (O.broad ? sec.broad : sec.lead)[i];
     if (note) {
@@ -1319,12 +1360,12 @@ const Sound = (() => {
     const k = vel(D.k[s16]);
     const s = vel((last ? D.fill : D.s)[s16]);
     const h = vel(D.h[s16]);
-    if (k) O.drum(L, t, 'k', k);
-    if (s) O.drum(L, t, 's', s);
-    if (h) O.drum(L, t, 'h', h);
+    if (k) O.drum(L, t, 'k', k, q);
+    if (s) O.drum(L, t, 's', s, q);
+    if (h) O.drum(L, t, 'h', h, q);
     // The CD-era drummer adds ghost notes to make the pattern a breakbeat.
     if (L.era === 3 && D !== DRUMS.none && !s && (s16 === 7 || s16 === 15)) O.drum(L, t, 's', 0.22);
-    if (i === 0 && D !== DRUMS.none && !def.once) O.drum(L, t, 'c', 1);
+    if (i === 0 && D !== DRUMS.none && !def.once) O.drum(L, t, 'c', 1, q);
 
     if (ERA_PUMP[L.era] && k === 1 && !def.once) {
       const p = L.pumped.gain;
@@ -1430,6 +1471,12 @@ const Sound = (() => {
   const SFX = {
     shoot:       { gap: 0.07, low: 1, jit: 0.07, l: [T(0, 900, 320, 0.05, 0.045)] },
     hit:         { gap: 0.05, low: 1, jit: 0.12, l: [N(0, 2600, 1200, 0.03, 0.08), T(0, 330, 200, 0.03, 0.04)] },
+    dash:        { gap: 0.1, jit: 0.04, l: [N(0, 900, 5200, 0.14, 0.26), T(0, 320, 900, 0.12, 0.12)] },
+    ready:       { gap: 0.2, jit: 0, l: [T(0, 1318, 1318, 0.05, 0.05)] },
+    perfect:     { gap: 0.1, jit: 0, l: arpeggio(0, 0.05, 0.12, 0.16, [76, 83, 88]) },
+    tier:        { gap: 0.1, jit: 0, l: arpeggio(0, 0.04, 0.08, 0.11, [79, 86]) },
+    type:        { gap: 0.03, low: 1, jit: 0.05, l: [T(0, 880, 700, 0.025, 0.07)] },
+    glitch:      { gap: 0.2, jit: 0.2, l: [N(0, 7000, 400, 0.16, 0.2), T(0, 1900, 90, 0.05, 0.12), T(0.07, 140, 2200, 0.06, 0.1), T(0.15, 1200, 60, 0.08, 0.12)] },
     graze:       { gap: 0.06, low: 1, jit: 0.08, l: [T(0, 2300, 3100, 0.04, 0.035)] },
     bolt:        { gap: 0.06, low: 1, jit: 0.06, l: [T(0, 1320, 1760, 0.05, 0.05)] },
     pixel:       { gap: 0.05, jit: 0.02, l: arpeggio(0, 0.045, 0.07, 0.11, [84, 91]) },
@@ -1629,16 +1676,34 @@ const Sound = (() => {
         sfxHiss(l, v, R.white, t, l.d, vol * 1.3, 'bandpass', Math.min(7000, l.f), Math.max(150, l.to), 1.1, g);
       }
     },
+    // 8: vector arcade. A raw square swept by a capacitor, and noise through one lowpass.
+    (v, l, t, f, to, vol) => {
+      const g = v.gain(0, v.out);
+      if (l.k === 't') {
+        const end = l.e ? sfxEnv(l, g.gain, t, vol * 0.75, l.d) : env(g.gain, t, vol * 0.85, 0.001, l.d, 0.6, l.d, 0.008);
+        const o = v.osc('square', f, t, end, g);
+        sweep(o.frequency, t, f, to, l.d);
+      } else {
+        const thrust = !l.e && l.to > l.f * 2;                // a rising hiss is an engine: keep it low
+        const rumble = !l.e && !thrust && l.d > 0.15;         // explosions ring on, slow and grainy
+        const d = rumble ? l.d * 1.6 : l.d;
+        const end = thrust ? env(g.gain, t, vol * 1.5, 0.01, d, 0.8, d, 0.05) : sfxEnv(l, g.gain, t, vol * (rumble ? 1.25 : 1.1), d);
+        const lp = v.filter('lowpass', 1000, 0.8, g);
+        const cap = thrust ? 900 : 9000;
+        sweep(lp.frequency, t, Math.min(cap, l.f * (rumble ? 1.2 : 1)), Math.max(90, Math.min(cap, l.to)), d);
+        v.noise(R.white, t, end, lp, rumble ? 0.35 : 0);
+      }
+    },
   ];
 
-  const SFX_TRIM = [1.05, 0.95, 1, 0.9, 0.95, 0.95, 0.95, 1];
+  const SFX_TRIM = [1.05, 0.95, 1, 0.9, 0.95, 0.95, 0.95, 1, 0.82];
   // Extra gain per era for the boss wind-ups, so each is as present in every era.
   const WINDUP = {
-    charge: [1, 1.1, 1, 1, 1, 1, 1, 1.35],
-    servo:  [1.25, 1.55, 1.1, 1.35, 1.2, 1.1, 1.35, 2.1],
-    slam:   [1.5, 1, 1.1, 1, 1.1, 1.1, 1.2, 1.9],
-    roar:   [1.05, 1, 1, 1, 1, 1, 1, 1.25],
-    swing:  [1.7, 1.15, 1.6, 1.9, 1.95, 1.7, 1.8, 2.2],
+    charge: [1, 1.1, 1, 1, 1, 1, 1, 1.35, 1],
+    servo:  [1.25, 1.55, 1.1, 1.35, 1.2, 1.1, 1.35, 2.1, 1.2],
+    slam:   [1.5, 1, 1.1, 1, 1.1, 1.1, 1.2, 1.9, 0.65],
+    roar:   [1.05, 1, 1, 1, 1, 1, 1, 1.25, 1],
+    swing:  [1.7, 1.15, 1.6, 1.9, 1.95, 1.7, 1.8, 2.2, 1.4],
   };
 
   function playSfx(name, opt) {

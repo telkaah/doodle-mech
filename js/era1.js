@@ -229,7 +229,7 @@
     mini_crab: [[EYE_S, 8, 15, 1], [['kWkWkWkWk'], 0, 23]],
     mini_eye: [[BIG, 0, 4]],
     boss_compactor: [[EYE, 19, -30, 1], [TEETH, 0, 15], [STRIPE, 0, -48]],
-    boss_anchor: [[EYE, 0, 6], [LAMP, 52, -12, 1], [VENT, 0, 30]],
+    boss_anchor: [[EYE, 0, 6]],
     boss_scorpion: [[EYE_S, 8, 26, 1], [EYE_S, 17, 19, 1], [LAMP, 0, -90]],
     boss_mantis: [[EYE, 18, 30, 1], [['kWk.kWk', '.k...k.'], 0, 56]],
     boss_cryo: [[BIG, 0, -16], [EYE_S, 6, -54, 1], [VENT, 0, 14]],
@@ -241,7 +241,9 @@
   };
   const modelSprite = name => {
     const m = MODELS[name], big = m.boss || name.startsWith('mini') || m.box[2] - m.box[0] > 60;
-    const r = raster(m, P, { lines: big, rivets: big });
+    // the flagship is a long flat thing seen from above: seams and rivets turn it to noise, so it gets flat plates in few colours
+    const flat = name.startsWith('boss_anchor'), FLAT = { a: '#00237c', b: '#0058f8', c: '#f83800', d: '#404040', w: '#bcbcbc', g: '#f8b800' };
+    const r = raster(m, P, flat ? { col: q => FLAT[q.c] || '#7c7c7c' } : { lines: big, rivets: big });
     const B = { G: blink(r), ox: r.ox, oy: r.oy }, det = DETAIL[name] || [];
     for (const [rows, x, y, mir] of det) { stamp(r, P, rows, x, y, 0, mir); stamp(B, P, rows, x, y, 1, mir); }
     return pack2([outline(r.G), outline(B.G)], m.boss ? 4 : 6, r.ox + 1, r.oy + 1);
@@ -468,7 +470,7 @@
           if (y % 24 === 0) { const px = flip ? x - 3 : x + wide * 8; w.R('#000000', px - 1, y, 5, 6); w.R('#404040', px, y + 1, 3, 4); w.R('#7c7c7c', px, y + 1, 2, 1); }
         }
       }
-      scatter(w, ['prop_buoy'], ['#5c0000', '#a81000', '#bcbcbc'], 4, 9, 4.5);
+      scatter(w, ['prop_buoy'], ['#202020', '#00237c', '#7c7c7c'], 4, 9, 4.5);
       scatter(w, ['prop_container', 'prop_crates'], ['#202020', '#404040', '#7c7c7c'], 5, 12, 4.5, true);
     },
     canyon(w, r, names) {
@@ -500,7 +502,7 @@
         for (let k = 0; k < 9; k++) w.R('#005800', x - 5 + (r() * 7 | 0), y - 6 + (r() * 7 | 0), 2, 1);
       }
       scatter(w, ['prop_fern'], ['#003a00', '#005800', '#007800'], 9, 4, 3.4);
-      for (let i = 0; i < 16; i++) { const x = r() * TW | 0, y = r() * TH | 0; w.R('#940084', x - 1, y, 3, 1); w.R('#940084', x, y - 1, 1, 3); w.R('#ac7c00', x, y); }
+      for (let i = 0; i < 16; i++) { const x = r() * TW | 0, y = r() * TH | 0; w.R('#2c0078', x - 1, y, 3, 1); w.R('#2c0078', x, y - 1, 1, 3); }
     },
     ice(w, r, names) {
       w.R('#000000', 0, 0, TW, TH);
@@ -541,7 +543,7 @@
       };
       for (let i = 0; i < 13; i++) cloud(Math.round(r() * TW), Math.round(i * TH / 13 + r() * 10), .6 + r() * .9, '#00237c', '#0000bc', '#00237c');
       for (let y = 0; y < TH; y += 8) if (r() < .5) w.R('#00237c', r() * TW | 0, y, 10 + (r() * 30 | 0), 1);
-      scatter(w, ['prop_tower'], ['#404040', '#7c7c7c', '#ac7c00'], 5, 7, 3.4);
+      scatter(w, ['prop_tower'], ['#00237c', '#404040', '#7c7c7c'], 5, 7, 3.4);
     },
     orbit(w, r, names) {
       w.R('#000000', 0, 0, TW, TH);
@@ -572,8 +574,8 @@
         const k = r(); hex(i * 16 + (row & 1) * 8, row * 16, k < .25 ? '#503000' : '#401c00', k < .07 ? '#510040' : k > .93 ? '#401c00' : null);
         if (k > .96) w.R('#881400', i * 16 + (row & 1) * 8 + 5, row * 16 + 4, 3, 2);
       }
-      scatter(w, ['prop_egg'], ['#510040', '#940084', '#007800'], 8, 14, 3.6, true);
-      scatter(w, ['prop_cell'], ['#401c00', '#503000', '#ac7c00'], 4, 15, 4.5);
+      scatter(w, ['prop_egg'], ['#202020', '#510040', '#003a00'], 8, 14, 3.6, true);
+      scatter(w, ['prop_cell'], ['#202020', '#401c00', '#503000'], 4, 15, 4.5);
     },
     core(w, r, names) {
       w.R('#000000', 0, 0, TW, TH);
@@ -669,8 +671,9 @@
       else if (((i0 + i + j0 + j) & 1) === f) (inMark(m, X + S / 2, Y + S / 2, k) ? done : fill).push(X, Y);
     }
     const blocks = (l, size, off, col) => { g.fillStyle = col; g.beginPath(); for (let n = 0; n < l.length; n += 2) g.rect(l[n] + off, l[n + 1] + off, size, size); g.fill(); };
-    if (hit) { blocks(fill, S, 0, 'rgba(252,252,252,.8)'); blocks(done, S, 0, 'rgba(252,252,252,.8)'); }
-    else { blocks(fill, 2 * P, P, 'rgba(248,56,0,.6)'); blocks(done, 3 * P, 0, `rgba(248,56,0,${.5 + .3 * k})`); }
+    // no tints: solid dots on a checker that swaps every beat; the gaps let bullets through
+    if (hit) { blocks(fill, 3 * P, 0, '#fcfcfc'); blocks(done, 3 * P, 0, '#fcfcfc'); }
+    else { blocks(fill, P, P, '#a81000'); blocks(done, 2 * P, P, '#f83800'); }
     // border of solid blocks, alternate ones flashing
     const sets = [[], []]; for (let n = 0; n < edge.length; n += 3) sets[edge[n + 2] ^ f].push(edge[n], edge[n + 1]);
     for (const l of sets) blocks(l, S, P, '#000000');
@@ -686,30 +689,30 @@
   // film(key, [rows, rows...], colours) -> one canvas per frame, one canvas pixel per art pixel
   const film = (key, frames, cols) => { let v = films.get(key); if (!v) films.set(key, v = frames.map(rows => { const G = grid(Math.max(...rows.map(r => r.length)), rows.length); rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (cols[r[x]]) put(G, x, y, cols[r[x]]); }); return paint(G); })); return v; };
   const FILM = {
-    lamp: (on = '#f83800', lit = '#f8d878') => film('lamp' + on, [['.....', '.kkk.', 'kOWOk', 'kOOOk', '.kkk.', '..G..', '..G..', '.GGG.'], ['.....', '.kkk.', 'kDDDk', 'kDDDk', '.kkk.', '..G..', '..G..', '.GGG.'], ['o.o.o', '.kkk.', 'kWWWk', 'oWWWo', '.kkk.', 'o.G.o', '..G..', '.GGG.']], { k: '#000000', O: on, W: lit, D: '#404040', G: '#7c7c7c', o: on }),
-    fan: () => film('fan', [0, 1, 2, 3].map(f => Array.from({ length: 13 }, (_, y) => Array.from({ length: 13 }, (_, x) => { const X = x - 6, Y = y - 6, d = Math.hypot(X, Y); if (d > 6.4) return '.'; if (d > 5.2) return 'G'; if (d < 1.4) return 'W'; const a = ((Math.atan2(Y, X) / TAU * 4 + f / 4) % 1 + 1) % 1; return a < .45 ? 'L' : 'k'; }).join(''))), { k: '#000000', G: '#404040', L: '#7c7c7c', W: '#f8b800' }),
-    spark: () => film('spark', [['....W....', '....Y....', '..Y.W.Y..', '...YWY...', 'WYWWWWWYW', '...YWY...', '..Y.W.Y..', '....Y....', '....W....'], ['.Y.....Y.', '.........', '...W.W...', '....W....', '...W.W...', '.........', '.Y.....Y.', '.........', '.........'], ['.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........']], { W: '#fcfcfc', Y: '#f8b800' }),
+    lamp: (on = '#0000bc', lit = '#3cbcfc') => film('lamp' + on, [['.....', '.kkk.', 'kOWOk', 'kOOOk', '.kkk.', '..G..', '..G..', '.GGG.'], ['.....', '.kkk.', 'kDDDk', 'kDDDk', '.kkk.', '..G..', '..G..', '.GGG.'], ['o.o.o', '.kkk.', 'kWWWk', 'oWWWo', '.kkk.', 'o.G.o', '..G..', '.GGG.']], { k: '#000000', O: on, W: lit, D: '#404040', G: '#7c7c7c', o: on }),
+    fan: () => film('fan', [0, 1, 2, 3].map(f => Array.from({ length: 13 }, (_, y) => Array.from({ length: 13 }, (_, x) => { const X = x - 6, Y = y - 6, d = Math.hypot(X, Y); if (d > 6.4) return '.'; if (d > 5.2) return 'G'; if (d < 1.4) return 'W'; const a = ((Math.atan2(Y, X) / TAU * 4 + f / 4) % 1 + 1) % 1; return a < .45 ? 'L' : 'k'; }).join(''))), { k: '#000000', G: '#404040', L: '#7c7c7c', W: '#bcbcbc' }),
+    spark: () => film('spark', [['....W....', '....Y....', '..Y.W.Y..', '...YWY...', 'WYWWWWWYW', '...YWY...', '..Y.W.Y..', '....Y....', '....W....'], ['.Y.....Y.', '.........', '...W.W...', '....W....', '...W.W...', '.........', '.Y.....Y.', '.........', '.........'], ['.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........', '.........']], { W: '#bcbcbc', Y: '#6888fc' }),
     rat: () => film('rat', [['......GG.', '.GGGGGGRG', 'GGGGGGGGG', 'G.G...G.G'], ['......GG.', 'GGGGGGGRG', '.GGGGGGGG', '..G.G.G..']], { G: '#7c7c7c', R: '#f83800' }),
     wave: () => film('wave', [['..bb......', '.b..b.....', 'b....bbb..', '..........'], ['..........', '.....bb...', '....b..b..', 'bbbb....bb']], { b: '#3cbcfc' }),
-    fish: () => film('fish', [['...OO...', '..OOOO..', 'o.OOkO..', 'ooOOOO..', 'o.OOOO..', '...OO...'], ['.....W..', 'W.......', '..W..W..', '.WW.WW..', 'WWWWWWWW', '........']], { O: '#e45c10', o: '#fca044', k: '#000000', W: '#a4e4fc' }),
-    duck: () => film('duck', [['....YY..', '...YYkY.', '...YYYOO', 'Y..YYY..', 'YYYYYYY.', '.YYYYY..', 'bbbbbbbb'], ['....YY..', '...YYkY.', '...YYYOO', 'Y..YYY..', 'YYYYYYY.', '.YYYYY..', '.bbbbbb.']], { Y: '#f8b800', k: '#000000', O: '#e45c10', b: '#3cbcfc' }),
+    fish: () => film('fish', [['...OO...', '..OOOO..', 'o.OOkO..', 'ooOOOO..', 'o.OOOO..', '...OO...'], ['.....W..', 'W.......', '..W..W..', '.WW.WW..', 'WWWWWWWW', '........']], { O: '#00237c', o: '#0000bc', k: '#000000', W: '#6888fc' }),
+    duck: () => film('duck', [['....YY..', '...YYkY.', '...YYYOO', 'Y..YYY..', 'YYYYYYY.', '.YYYYY..', 'bbbbbbbb'], ['....YY..', '...YYkY.', '...YYYOO', 'Y..YYY..', 'YYYYYYY.', '.YYYYY..', '.bbbbbb.']], { Y: '#7c7c7c', k: '#000000', O: '#404040', b: '#0058f8' }),
     weed: () => film('weed', [['...yy.y..', '.y..yy.y.', 'yy.y..y.y', '.y.yy.yy.', 'y.y..y..y', '.yy.yy.y.', 'y..y..y.y', '.y.yy.y..', '..y..y...'], ['..y.yy...', '.yy.y..y.', 'y..yy.yy.', 'yy.y..y.y', '.y.yy.y.y', 'y..y.yy..', '.yy..y.yy', '..y.yy.y.', '...y..y..']], { y: '#ac7c00' }),
-    fire: () => film('fire', [['...R....', '..RR..R.', '..RYR...', '.RYYRR..', '.RYWYR..', 'RYWWYYR.', '.nnnnnn.', 'n..nn..n'], ['....R...', '.R.RR...', '...RYR..', '..RRYYR.', '..RYWYR.', '.RYYWWYR', '.nnnnnn.', 'n..nn..n'], ['........', '...RR...', '..RYR.R.', '.RRYYR..', 'RRYWYRR.', '.RYWWYR.', '.nnnnnn.', 'n..nn..n']], { R: '#f83800', Y: '#f8b800', W: '#fcfcfc', n: '#881400' }),
+    fire: () => film('fire', [['...R....', '..RR..R.', '..RYR...', '.RYYRR..', '.RYWYR..', 'RYWWYYR.', '.nnnnnn.', 'n..nn..n'], ['....R...', '.R.RR...', '...RYR..', '..RRYYR.', '..RYWYR.', '.RYYWWYR', '.nnnnnn.', 'n..nn..n'], ['........', '...RR...', '..RYR.R.', '.RRYYR..', 'RRYWYRR.', '.RYWWYR.', '.nnnnnn.', 'n..nn..n']], { R: '#5c0000', Y: '#881400', W: '#a81000', n: '#401c00' }),
     vulture: () => film('vulture', [['kk.........kk', '.kkk.....kkk.', '..kkkk.kkkk..', '....kkkkk....', '.....kRk.....', '......k......'], ['.............', '.............', 'kkkkkk.kkkkkk', '..kkkkkkkkk..', '.....kRk.....', '......k......']], { k: '#7c7c7c', R: '#f83800' }),
-    bird: () => film('bird', [['W.......W', 'WW.....WW', '.WWW.WWW.', '...WWW...', '....Y....'], ['.........', '.........', '...WWW...', 'WWWWWWWWW', 'W...Y...W']], { W: '#fcfcfc', Y: '#f8b800' }),
-    fly: () => film('fly', [['.J.', 'JWJ', '.J.'], ['...', '.J.', '...'], ['...', '...', '...']], { J: '#b8f818', W: '#fcfcfc' }),
-    flower: () => film('flower', [['.pp.pp.', 'ppYpYpp', '.pp.pp.', '..E.E..', '.EE.E..', '...EEE.', '...E...'], ['pp.pp..', 'pYpYpp.', 'pp.pp..', '.E.E...', '.E.EE..', '..EEE..', '...E...']], { p: '#f85898', Y: '#f8b800', E: '#00a800' }),
-    penguin: () => film('penguin', [['..kkkk..', '.kWkkWk.', '.kkOOkk.', 'kkWWWWkk', 'k.WWWW.k', '..WWWW..', '..kWWk..', '.OO..O..'], ['..kkkk..', '.kWkkWk.', '.kkOOkk.', '.kWWWWk.', 'kkWWWWkk', 'k.WWWW.k', '..kWWk..', '..O..OO.']], { k: '#4428bc', W: '#fcfcfc', O: '#e45c10' }),
-    twinkle: () => film('twinkle', [['.....', '.....', '..W..', '.....', '.....'], ['.....', '..b..', '.bWb.', '..b..', '.....'], ['..b..', '..W..', 'bWWWb', '..W..', '..b..']], { W: '#fcfcfc', b: '#3cbcfc' }),
-    bubble: () => film('bubble', [['......', '......', '..YY..', '..YY..', '......', '......'], ['......', '.RYYR.', '.YWYY.', '.YYYY.', '.RYYR.', '......'], ['.YYYY.', 'YW..RY', 'Y....Y', 'Y....Y', 'YR..RY', '.YYYY.'], ['Y.RR.Y', '......', 'R....R', 'R....R', '......', 'Y.RR.Y']], { Y: '#f8b800', W: '#fcfcfc', R: '#f83800' }),
+    bird: () => film('bird', [['W.......W', 'WW.....WW', '.WWW.WWW.', '...WWW...', '....Y....'], ['.........', '.........', '...WWW...', 'WWWWWWWWW', 'W...Y...W']], { W: '#bcbcbc', Y: '#7c7c7c' }),
+    fly: () => film('fly', [['.J.', 'JWJ', '.J.'], ['...', '.J.', '...'], ['...', '...', '...']], { J: '#006800', W: '#00a800' }),
+    flower: () => film('flower', [['.pp.pp.', 'ppYpYpp', '.pp.pp.', '..E.E..', '.EE.E..', '...EEE.', '...E...'], ['pp.pp..', 'pYpYpp.', 'pp.pp..', '.E.E...', '.E.EE..', '..EEE..', '...E...']], { p: '#2c0078', Y: '#510040', E: '#005800' }),
+    penguin: () => film('penguin', [['..kkkk..', '.kWkkWk.', '.kkOOkk.', 'kkWWWWkk', 'k.WWWW.k', '..WWWW..', '..kWWk..', '.OO..O..'], ['..kkkk..', '.kWkkWk.', '.kkOOkk.', '.kWWWWk.', 'kkWWWWkk', 'k.WWWW.k', '..kWWk..', '..O..OO.']], { k: '#4428bc', W: '#fcfcfc', O: '#881400' }),
+    twinkle: () => film('twinkle', [['.....', '.....', '..W..', '.....', '.....'], ['.....', '..b..', '.bWb.', '..b..', '.....'], ['..b..', '..W..', 'bWWWb', '..W..', '..b..']], { W: '#bcbcbc', b: '#00237c' }),
+    bubble: () => film('bubble', [['......', '......', '..YY..', '..YY..', '......', '......'], ['......', '.RYYR.', '.YWYY.', '.YYYY.', '.RYYR.', '......'], ['.YYYY.', 'YW..RY', 'Y....Y', 'Y....Y', 'YR..RY', '.YYYY.'], ['Y.RR.Y', '......', 'R....R', 'R....R', '......', 'Y.RR.Y']], { Y: '#a81000', W: '#e45c10', R: '#5c0000' }),
     smoke: () => film('smoke', [['.....', '.GG..', 'GLLG.', '.GG..', '.....'], ['..GG.', '.GLLG', 'GLLGG', '.GGG.', '.....'], ['.G..G', 'G.GG.', '.G..G', 'G.G..', '.G.G.'], ['G....', '...G.', '.....', 'G....', '...G.']], { G: '#404040', L: '#7c7c7c' }),
-    cloud: () => film('cloud', [['.........LLLL...........', '.......LLWWWWLL.........', '...LLL.LWWWWWWWL.LLL....', '..LWWWLWWWWWWWWWLWWWL...', '.LWWWWWWWWWWWWWWWWWWWLL.', 'LWWWWWWWWWWWWWWWWWWWWWWL', '.bbbbbbbbbbbbbbbbbbbbbb.', '...bb..bbbbbbbb..bbb....']], { W: '#a4e4fc', L: '#fcfcfc', b: '#6888fc' }),
-    flag: () => film('flag', [0, 1, 2].map(f => Array.from({ length: 16 }, (_, y) => Array.from({ length: 12 }, (_, x) => { if (x === 0) return y ? 'L' : 'Y'; const o = [0, 1, 0, -1][(Math.floor((x - 1) / 3) + f) % 4] + 1; return y >= o && y < o + 6 ? (y - o === 2 || y - o === 3 ? 'Y' : 'R') : '.'; }).join(''))), { L: '#bcbcbc', Y: '#f8b800', R: '#f83800' }),
-    sat: () => film('sat', [['BB.BB...BB.BB', 'BB.BB.L.BB.BB', 'BBbBBLWLBBbBB', 'BB.BB.L.BB.BB', 'BB.BB.R.BB.BB'], ['BB.BB...BB.BB', 'bB.Bb.L.bB.Bb', 'BBbBBLWLBBbBB', 'Bb.bB.L.Bb.bB', 'BB.BB.k.BB.BB']], { B: '#0058f8', b: '#3cbcfc', L: '#bcbcbc', W: '#fcfcfc', R: '#f83800', k: '#000000' }),
+    cloud: () => film('cloud', [['.........LLLL...........', '.......LLWWWWLL.........', '...LLL.LWWWWWWWL.LLL....', '..LWWWLWWWWWWWWWLWWWL...', '.LWWWWWWWWWWWWWWWWWWWLL.', 'LWWWWWWWWWWWWWWWWWWWWWWL', '.bbbbbbbbbbbbbbbbbbbbbb.', '...bb..bbbbbbbb..bbb....']], { W: '#6888fc', L: '#a4e4fc', b: '#0058f8' }),
+    flag: () => film('flag', [0, 1, 2].map(f => Array.from({ length: 16 }, (_, y) => Array.from({ length: 12 }, (_, x) => { if (x === 0) return y ? 'L' : 'Y'; const o = [0, 1, 0, -1][(Math.floor((x - 1) / 3) + f) % 4] + 1; return y >= o && y < o + 6 ? (y - o === 2 || y - o === 3 ? 'Y' : 'R') : '.'; }).join(''))), { L: '#7c7c7c', Y: '#7c7c7c', R: '#4428bc' }),
+    sat: () => film('sat', [['BB.BB...BB.BB', 'BB.BB.L.BB.BB', 'BBbBBLWLBBbBB', 'BB.BB.L.BB.BB', 'BB.BB.R.BB.BB'], ['BB.BB...BB.BB', 'bB.Bb.L.bB.Bb', 'BBbBBLWLBBbBB', 'Bb.bB.L.Bb.bB', 'BB.BB.k.BB.BB']], { B: '#0058f8', b: '#3cbcfc', L: '#bcbcbc', W: '#bcbcbc', R: '#00237c', k: '#000000' }),
     larva: () => film('larva', [['...GGG.GGG.....', 'JJJJGJJJGJJJGG.', 'JJJGJJJGJJJGGkG', '.GG.GGG.GGG.GG.'], ['...............', '...JJGGJJGG....', 'JJJJGJJJGJJJGGk', 'GGGGGGGGGGGGGG.']], { J: '#d8f878', G: '#00a800', k: '#000000' }),
-    pod: () => film('pod', [['...MMM...', '.MMmmMM..', '.MmJJmM..', 'MmJWJJmM.', 'MmJJJJmM.', 'MMmJJmMM.', '.MMmmMM..', '..MMMM...'], ['...MMM...', '.MMMMMM..', '.MMmmMM..', 'MMmJJmMM.', 'MMmJJmMM.', 'MMMmmMMM.', '.MMMMMM..', '..MMMM...'], ['...mmm...', '.mmJJmm..', '.mJWWJm..', 'mJWWWWJm.', 'mJWWWWJm.', 'mmJWWJmm.', '.mmJJmm..', '..mmmm...']], { M: '#940084', m: '#d800cc', J: '#b8f818', W: '#fcfcfc' }),
-    bee: () => film('bee', [['.WW.....', '.WWW....', '..WkYkY.', '.kYkYkYk', '.kYkYkY.', '..kYkY..'], ['........', '........', '.WWkYkY.', 'WWYkYkYk', '.kYkYkY.', '..kYkY..']], { W: '#a4e4fc', Y: '#f8b800', k: '#404040' }),
-    cube: () => film('cube', [['..CCCCCCC', '.C.....CC', 'CCCCCCC.C', 'C.....C.C', 'C.....C.C', 'C.....C.C', 'C.....CC.', 'CCCCCCC..'], ['....CC...', '..CC..CC.', 'CC......C', 'C.CC..CCC', 'C...CC..C', 'C...C...C', '.CC.C.CC.', '...CCC...'], ['CCCCCCC..', 'C.....CC.', 'CCCCCCC.C', '.C.....CC', '.C.....CC', '.C.....CC', '.C.....CC', '..CCCCCCC'], ['...CC....', '.CC..CC..', 'C......CC', 'CCC..CC.C', 'C..CC...C', 'C...C...C', '.CC.C.CC.', '...CCC...']], { C: '#00e8d8' })
+    pod: () => film('pod', [['...MMM...', '.MMmmMM..', '.MmJJmM..', 'MmJWJJmM.', 'MmJJJJmM.', 'MMmJJmMM.', '.MMmmMM..', '..MMMM...'], ['...MMM...', '.MMMMMM..', '.MMmmMM..', 'MMmJJmMM.', 'MMmJJmMM.', 'MMMmmMMM.', '.MMMMMM..', '..MMMM...'], ['...mmm...', '.mmJJmm..', '.mJWWJm..', 'mJWWWWJm.', 'mJWWWWJm.', 'mmJWWJmm.', '.mmJJmm..', '..mmmm...']], { M: '#510040', m: '#940084', J: '#005800', W: '#007800' }),
+    bee: () => film('bee', [['.WW.....', '.WWW....', '..WkYkY.', '.kYkYkYk', '.kYkYkY.', '..kYkY..'], ['........', '........', '.WWkYkY.', 'WWYkYkYk', '.kYkYkY.', '..kYkY..']], { W: '#7c7c7c', Y: '#503000', k: '#202020' }),
+    cube: () => film('cube', [['..CCCCCCC', '.C.....CC', 'CCCCCCC.C', 'C.....C.C', 'C.....C.C', 'C.....C.C', 'C.....CC.', 'CCCCCCC..'], ['....CC...', '..CC..CC.', 'CC......C', 'C.CC..CCC', 'C...CC..C', 'C...C...C', '.CC.C.CC.', '...CCC...'], ['CCCCCCC..', 'C.....CC.', 'CCCCCCC.C', '.C.....CC', '.C.....CC', '.C.....CC', '.C.....CC', '..CCCCCCC'], ['...CC....', '.CC..CC..', 'C......CC', 'CCC..CC.C', 'C..CC...C', 'C...C...C', '.CC.C.CC.', '...CCC...']], { C: '#004058' })
   };
   // texels of a finished map that match a test: where water, lava or wiring lives
   const texels = (i, test) => { const b = world(i).base, d = b.getContext('2d').getImageData(0, 0, TW * P, TH * P).data, out = new Uint8Array(TW * TH); for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const n = ((y * P + 1) * TW * P + x * P + 1) * 4; out[y * TW + x] = test(d[n], d[n + 1], d[n + 2]) ? 1 : 0; } return out; };
@@ -724,23 +727,23 @@
     if (id === 'harbour' || id === 'forest') {
       const water = texels(i, (r, g, b) => r < 20 && b > 80 && g < 100), wide = id === 'harbour';
       add('wave', spread(seed, wide ? 34 : 24, wide ? 40 : 26, block(water, wide ? 10 : 6, 4)));
-      if (wide) { add('fish', spread(seed + 1, 4, 180, block(water, 12, 8))); add('duck', spread(seed + 2, 3, 220, block(water, 12, 7), 40, 130)); add('lamp', spread(seed + 3, 6, 120, (x) => x < 30 || x > TW - 30), { col: '#f8b800' }); }
+      if (wide) { add('fish', spread(seed + 1, 4, 180, block(water, 12, 8))); add('duck', spread(seed + 2, 3, 220, block(water, 12, 7), 40, 130)); add('lamp', spread(seed + 3, 6, 120, (x) => x < 30 || x > TW - 30), { col: '#0000bc' }); }
       else { add('fly', spread(seed + 1, 26, 46)); add('flower', spread(seed + 2, 10, 70, (x, y) => !water[y * TW + x])); add('bird', spread(seed + 3, 3, 250), { drift: 26 }); }
     } else if (id === 'foundry') {
       const lava = texels(i, (r, g, b) => r > 150 && g < 210 && b < 40);
       // runs of lava texels that share a phase: [x, y, phase, width]
       cycle = []; for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (lava[y * TW + x]) { const c = ((y + (x >> 2)) >> 2) % 4; let n = 1; while (x + n < TW && lava[y * TW + x + n] && ((y + ((x + n) >> 2)) >> 2) % 4 === c) n++; cycle.push(x * P, y * P, c, n * P); x += n - 1; }
-      add('bubble', spread(seed, 16, 70, (x, y) => lava[y * TW + x])); add('smoke', spread(seed + 1, 7, 140)); add('lamp', spread(seed + 2, 5, 170), { col: '#f83800' });
-    } else if (id === 'scrapyard') { add('fan', spread(seed, 6, 150)); add('spark', spread(seed + 1, 8, 110)); add('lamp', spread(seed + 2, 7, 130), { col: '#f83800' }); add('rat', spread(seed + 3, 4, 200, null, 30, 120), { walk: 70 }); }
-    else if (id === 'canyon') { add('weed', spread(seed, 4, 200), { roll: 1 }); add('fire', spread(seed + 1, 5, 180, null, 34, 134)); add('vulture', spread(seed + 2, 3, 280, null, 50, 120), { circle: 44 }); add('lamp', spread(seed + 3, 3, 250, null, 30, 140), { col: '#f8b800' }); }
-    else if (id === 'ice') { add('lamp', spread(seed, 7, 130), { col: '#f83800' }); add('penguin', spread(seed + 1, 7, 110), { walk: 30 }); add('twinkle', spread(seed + 2, 30, 46)); }
+      add('bubble', spread(seed, 16, 70, (x, y) => lava[y * TW + x])); add('smoke', spread(seed + 1, 7, 140)); add('lamp', spread(seed + 2, 5, 170), { col: '#0000bc' });
+    } else if (id === 'scrapyard') { add('fan', spread(seed, 6, 150)); add('spark', spread(seed + 1, 8, 110)); add('lamp', spread(seed + 2, 7, 130), { col: '#0000bc' }); add('rat', spread(seed + 3, 4, 200, null, 30, 120), { walk: 70 }); }
+    else if (id === 'canyon') { add('weed', spread(seed, 4, 200), { roll: 1 }); add('fire', spread(seed + 1, 5, 180, null, 34, 134)); add('vulture', spread(seed + 2, 3, 280, null, 50, 120), { circle: 44 }); add('lamp', spread(seed + 3, 3, 250, null, 30, 140), { col: '#0000bc' }); }
+    else if (id === 'ice') { add('lamp', spread(seed, 7, 130), { col: '#0000bc' }); add('penguin', spread(seed + 1, 7, 110), { walk: 30 }); add('twinkle', spread(seed + 2, 30, 46)); }
     else if (id === 'clouds') { add('cloud', spread(seed, 7, 130), { par: 1.3, drift: 9 }); add('cloud', spread(seed + 1, 3, 260), { par: 1.7, drift: 18, z: 2 }); add('flag', spread(seed + 2, 6, 140)); add('bird', spread(seed + 3, 4, 200), { drift: 34 }); }
-    else if (id === 'orbit') { add('sat', spread(seed, 4, 230), { drift: 7 }); add('twinkle', spread(seed + 1, 22, 60)); add('lamp', spread(seed + 2, 4, 220), { col: '#f83800' }); }
+    else if (id === 'orbit') { add('sat', spread(seed, 4, 230), { drift: 7 }); add('twinkle', spread(seed + 1, 22, 60)); add('lamp', spread(seed + 2, 4, 220), { col: '#0000bc' }); }
     else if (id === 'hive') { add('larva', spread(seed, 8, 110), { walk: 24 }); add('pod', spread(seed + 1, 11, 90)); add('bee', spread(seed + 2, 8, 100), { circle: 26 }); }
     else {
       const wire = texels(i, (r, g, b) => b > 160 && r < 60 && g < 60 || r > 30 && r < 60 && g < 10 && b > 100);
       const runs = []; for (const x of spread(seed, 40, 30, (x, y) => wire[y * TW + x] && wire[((y + 6) % TH) * TW + x] && wire[((y + 12) % TH) * TW + x])) { let n = 0; while (n < 90 && wire[((x.y / P + n) % TH) * TW + x.x / P]) n++; runs.push({ ...x, len: n * P }); }
-      add('pulse', runs); add('cube', spread(seed + 1, 6, 150)); add('lamp', spread(seed + 2, 9, 100), { col: '#00e8d8' });
+      add('pulse', runs); add('cube', spread(seed + 1, 6, 150)); add('lamp', spread(seed + 2, 9, 100), { col: '#0000bc' });
     }
     items.sort((a, b) => (a.z || 0) - (b.z || 0)); scenes.set(i, v = { items, cycle }); return v;
   };
@@ -758,14 +761,14 @@
       let x = a.x + ox; const tt = t + a.ph, k = a.kind;
       if (a.drift) x = ((a.x + t * a.drift) % 620 + 620) % 620 - 70 + ox;
       if (k === 'wave') dr(FILM.wave()[Math.floor(t * 2.4 + a.s * 2) & 1], x + (Math.floor(t * 1.2 + a.ph) & 1) * P, y);
-      else if (k === 'lamp') { const f = FILM.lamp(a.col, a.col === '#00e8d8' ? '#fcfcfc' : '#f8d878'), u = (tt * 1.6) % 2; dr(f[u < .5 ? 0 : u < 1 ? 2 : u < 1.5 ? 0 : 1], x, y); }
+      else if (k === 'lamp') { const f = FILM.lamp(a.col), u = (tt * 1.6) % 2; dr(f[u < .5 ? 0 : u < 1 ? 2 : u < 1.5 ? 0 : 1], x, y); }
       else if (k === 'fan') dr(FILM.fan()[Math.floor(tt * 14) % 4], x, y);
-      else if (k === 'spark') { const u = (tt * .7) % 1; if (u < .45) { dr(FILM.spark()[Math.floor(t * 14) % 2], x, y); g.fillStyle = '#f8b800'; for (let n = 0; n < 4; n++) { const an = n * 1.7 + a.ph, d = u * 70; rc(g, x + Math.cos(an) * d, y + Math.sin(an) * d * .5 + u * u * 60, P, P); } } }
+      else if (k === 'spark') { const u = (tt * .7) % 1; if (u < .45) { dr(FILM.spark()[Math.floor(t * 14) % 2], x, y); g.fillStyle = '#6888fc'; for (let n = 0; n < 4; n++) { const an = n * 1.7 + a.ph, d = u * 70; rc(g, x + Math.cos(an) * d, y + Math.sin(an) * d * .5 + u * u * 60, P, P); } } }
       else if (k === 'rat' || k === 'penguin' || k === 'larva') { const u = tt * (k === 'larva' ? .35 : .55), s = Math.sin(u), sp = k === 'rat' ? 9 : k === 'larva' ? 2.5 : 5; dr(FILM[k]()[Math.floor(t * sp + a.ph) & 1], x + s * a.walk, y - (k === 'penguin' ? (Math.floor(t * sp + a.ph) & 1) * P : 0), Math.cos(u) < 0 && k !== 'penguin'); }
       else if (k === 'fish') { const u = (tt * .4) % 1; if (u < .4) { const v = u / .4; dr(FILM.fish()[0], x + v * 40 - 20, y - Math.sin(v * Math.PI) * 36); } else if (u < .55) dr(FILM.fish()[1], x + 20, y); }
       else if (k === 'duck') dr(FILM.duck()[Math.floor(tt * 2.5) & 1], x + Math.sin(tt * .4) * 30, y + (Math.floor(tt * 2.5) & 1) * P, Math.cos(tt * .4) < 0);
       else if (k === 'weed') { x = ((a.x + t * 62 + a.ph * 40) % 560) - 40 + ox; dr(FILM.weed()[Math.floor(tt * 10) & 1], x, y - Math.abs(Math.sin(tt * 5)) * 15); }
-      else if (k === 'fire') { dr(FILM.fire()[Math.floor(tt * 9) % 3], x, y); g.fillStyle = '#f8b800'; const u = (tt * 1.3) % 1; rc(g, x + Math.sin(tt * 3) * 6, y - 14 - u * 26, P, P); }
+      else if (k === 'fire') { dr(FILM.fire()[Math.floor(tt * 9) % 3], x, y); g.fillStyle = '#881400'; const u = (tt * 1.3) % 1; rc(g, x + Math.sin(tt * 3) * 6, y - 14 - u * 26, P, P); }
       else if (k === 'vulture' || k === 'bee') { const sp = k === 'bee' ? 2.6 : .9, c = Math.cos(tt * sp), s = Math.sin(tt * sp * (k === 'bee' ? 1.3 : 1)); dr(FILM[k]()[Math.floor(t * (k === 'bee' ? 14 : 3) + a.ph) & 1], x + c * a.circle, y + s * a.circle * .6, k === 'bee' && Math.sin(tt * sp) < 0); }
       else if (k === 'bird') dr(FILM.bird()[Math.floor(t * 6 + a.ph) & 1], x, y + Math.sin(tt * 2) * 8);
       else if (k === 'fly') { if (Math.sin(tt * 2.6) > -.3) dr(FILM.fly()[Math.floor(tt * 6) & 1], x + Math.sin(tt * .8) * 14, y + Math.cos(tt * 1.1) * 14); }
@@ -778,7 +781,7 @@
       else if (k === 'sat') dr(FILM.sat()[Math.floor(tt * 2) & 1], x, y + Math.sin(tt) * 6);
       else if (k === 'pod') dr(FILM.pod()[[0, 0, 1, 2, 1, 0][Math.floor(tt * 4) % 6]], x, y);
       else if (k === 'cube') dr(FILM.cube()[Math.floor(tt * 6) % 4], x, y);
-      else if (k === 'pulse') { const u = (tt * 110) % (a.len + 120); if (u < a.len) { g.fillStyle = '#00fcfc'; rc(g, x, y + u, 2 * P, P * 3); g.fillStyle = '#fcfcfc'; rc(g, x, y + u + 2 * P, 2 * P, P); g.fillStyle = '#008888'; rc(g, x, y + u - 3 * P, 2 * P, P * 2); } }
+      else if (k === 'pulse') { const u = (tt * 110) % (a.len + 120); if (u < a.len) { g.fillStyle = '#0058f8'; rc(g, x, y + u, 2 * P, P * 3); g.fillStyle = '#3cbcfc'; rc(g, x, y + u + 2 * P, 2 * P, P); g.fillStyle = '#00237c'; rc(g, x, y + u - 3 * P, 2 * P, P * 2); } }
     }
     // comet now and then
     if (id === 'orbit') { const u = (t % 6) / 1.4; if (u < 1) { const x = 500 - u * 560, y = 60 + u * 260; for (let n = 0; n < 14; n++) { g.fillStyle = n < 2 ? '#fcfcfc' : n < 6 ? '#3cbcfc' : '#0000bc'; rc(g, x + n * 7, y - n * 3.2, n < 2 ? 2 * P : P, n < 2 ? 2 * P : P); } } }
@@ -850,71 +853,45 @@
     for (const [o, t] of [[P, 1.5], [P * 2, 1.5]]) { g.fillRect(x + o + 1.5, y + o, w - 2 * o - 3, t); g.fillRect(x + o + 1.5, y + h - o - t, w - 2 * o - 3, t); g.fillRect(x + o, y + o + 1.5, t, h - 2 * o - 3); g.fillRect(x + w - o - t, y + o + 1.5, t, h - 2 * o - 3); }
   };
 
-  // ---------------- title screen ----------------
+  // ---------------- title screen: a cartridge's own, star field in a tile border, one small mech ----------------
+  // The logo and buttons are DOM, over the lower left (wide) or lower half (tall), so the picture keeps to the upper right / top.
   const titles = new Map();
+  const EDGE = ['kkkkkkkk', 'kBBBBBnk', 'kBWBBBnk', 'kBBnnBnk', 'kBBnnBnk', 'kBBBBBnk', 'knnnnnnk', 'kkkkkkkk'];
   const titleArt = (w, h) => {
     const key = w + 'x' + h; let art = titles.get(key); if (art) return art;
-    const S = Math.max(3, Math.round(Math.min(w / 190, h / 190))), W0 = Math.ceil(w / S), H0 = Math.ceil(h / S), wide = w > h * 1.05;
-    const c = mkCanvas(W0, H0), g = c.getContext('2d'), r = rng(12);
-    const R = (col, x, y, a = 1, b = 1) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, a, b); };
-    R('#000000', 0, 0, W0, H0);
-    for (let i = 0; i < W0 * H0 / 260; i++) R(['#404040', '#7c7c7c', '#2c0078', '#00237c', '#bcbcbc'][i % 5], r() * W0, r() * H0);
-    const hx = Math.round(W0 * (wide ? .69 : .5)), hy = Math.round(H0 * (wide ? .66 : .32));
-    // the last boss looming behind, in two night tones with burning eyes
-    const boss = MODELS.boss_omega, bw = Math.min(W0 * (wide ? .68 : 1.08), H0 * (wide ? 1.05 : .66)), T = (boss.box[2] - boss.box[0]) / bw;
-    const sil = raster(boss, T, { col: p => ({ a: '#2c0078', b: '#510040', c: '#510040', d: '#202020', w: '#4428bc', g: '#f83800' })[p.c] });
-    const bx = hx, by = Math.max(Math.round(sil.oy + 3), Math.round(H0 * (wide ? .3 : .15)));
-    sil.G.a = sil.G.a.map(v => v === '#f87858' || v === '#a81000' ? '#f83800' : v);
-    const bc = paint(outline(sil.G, '#000000'));
-    g.drawImage(bc, bx - sil.ox - 1, by - sil.oy - 1);
-    const eyes = sil.glow.map(([x, y]) => [bx - sil.ox + x, by - sil.oy + y]);
-    // skyline in tiles with lit windows, then the ground
-    const ground = H0 - Math.round(H0 * .07);
-    for (const [col, win, base, lo0, var0, seed] of [['#00237c', '#004058', ground - 6, .1, .2, 3], ['#202020', '#503000', ground, .04, .14, 8]]) {
-      const q0 = rng(seed);
-      for (let x = -4; x < W0;) {
-        const a = 10 + (q0() * 3 | 0) * 4, b = Math.round(H0 * (lo0 + q0() * var0) / 4) * 4, y = base - b;
-        R('#000000', x - 1, y - 1, a + 2, b + 8); R(col, x, y, a, b + 8);
-        for (let j = y + 3; j < base - 3; j += 5) for (let i = x + 2; i < x + a - 3; i += 4) if (q0() < .42) R(win, i, j, 2, 2);
-        if (q0() < .35) { R(col, x + a / 2, y - 6, 1, 6); R('#a81000', x + a / 2, y - 7); }
-        x += a + 2;
-      }
-    }
-    for (let x = 0; x < W0; x += 8) for (let y = ground; y < H0; y += 8) { R('#401c00', x, y, 8, 8); R('#881400', x, y, 7, 1); R('#000000', x + 7, y, 1, 8); R('#000000', x, y + 7, 8, 1); R('#000000', x + 3 + ((y - ground) & 8) / 4, y + 3, 2, 1); }
-    // the hero, rasterised large with plates, rivets and a little hand detail
-    const m = MODELS.mech, mh = Math.min(H0 * (wide ? .46 : .29), W0 * (wide ? .36 : .62)), Tm = (m.box[3] - m.box[1]) / mh;
-    const hero = raster(m, Tm, { lines: true, rivets: true });
-    const hc = paint(outline(outline(hero.G, '#000000'), '#3cbcfc'));
-    const mx = hx - hero.ox - 2, my = hy - hero.oy - 2;
-    art = { c, S, W0, H0, hx, hy, hc, mx, my, eyes, mh, Tm, bx, by, bT: T, stars: Array.from({ length: 26 }, () => [r() * W0 | 0, r() * H0 * .7 | 0, r() * 6]) };
+    const S = Math.max(3, Math.round(Math.min(w, h) / 220)), W0 = Math.ceil(w / S), H0 = Math.ceil(h / S), wide = w > h * 1.05;
+    const c = mkCanvas(W0, H0), g = c.getContext('2d'), tile = mkCanvas(8, 8), tg = tile.getContext('2d');
+    EDGE.forEach((row, y) => { for (let x = 0; x < 8; x++) { tg.fillStyle = { k: '#000000', B: '#0058f8', n: '#00237c', W: '#a4e4fc' }[row[x]]; tg.fillRect(x, y, 1, 1); } });
+    for (let x = 0; x < W0; x += 8) { g.drawImage(tile, x, 0); g.drawImage(tile, x, H0 - 8); }
+    for (let y = 8; y < H0 - 8; y += 8) { g.drawImage(tile, 0, y); g.drawImage(tile, W0 - 8, y); }
+    const cx = Math.round(W0 * (wide ? .73 : .5)), cy = Math.round(H0 * (wide ? .42 : .28));
+    const mh = Math.round(Math.max(34, Math.min(H0 * (wide ? .26 : .17), W0 * .4))), Tm = (MODELS.mech.box[3] - MODELS.mech.box[1]) / mh;
+    const hero = raster(MODELS.mech, Tm, { lines: false, rivets: false });
+    const r = rng(12), stars = Array.from({ length: Math.round(W0 * H0 / 420) }, (_, i) => [9 + r() * (W0 - 20) | 0, r() * (H0 - 18), i % 3]);
+    art = { c, S, W0, H0, cx, cy, mh, Tm, wide, stars, hc: paint(outline(hero.G, '#000000')), ox: hero.ox + 1, oy: hero.oy + 1 };
     if (titles.size > 4) titles.clear();
     titles.set(key, art); return art;
   };
   const title = (ctx, w, h, t) => {
-    const a = titleArt(w, h), S = a.S, sm = ctx.imageSmoothingEnabled;
+    const a = titleArt(w, h), S = a.S, sm = ctx.imageSmoothingEnabled, f = Math.floor(t * 8) & 1;
     ctx.save(); ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(a.c, 0, 0, a.W0 * S, a.H0 * S);
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, w, h);
     const R = (col, x, y, p = 1, q0 = 1) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x) * S, Math.round(y) * S, p * S, q0 * S); };
-    for (const [x, y, ph] of a.stars) { const k = Math.floor(t * 3 + ph) % 6; if (k === 0) { R('#fcfcfc', x - 1, y, 3, 1); R('#fcfcfc', x, y - 1, 1, 3); } else if (k < 3) R('#bcbcbc', x, y); }
-    const f = Math.floor(t * 8) & 1;
-    for (const [x, y] of a.eyes) R(f ? '#f83800' : '#a81000', x, y);
-    // the boss stares: two slanted eyes under the crest and a slit pupil in the core
-    const u = v => v / a.bT, open = Math.floor(t * 3) % 9;
-    for (const s of [-1, 1]) for (let i = 0; i < u(7); i++) { const x = a.bx + s * (u(2.5) + i), y = a.by + u(-49) - i * .4; R('#000000', x, y - 1, 1, u(4) + 2); if (open) { R('#f8b800', x, y, 1, u(4)); if (i < u(3)) R('#fcfcfc', x, y + 1, 1, u(2)); } }
-    R('#000000', a.bx - u(2), a.by + u(-11), u(4), u(14)); R('#f8d878', a.bx - u(6), a.by + u(-9), u(3), u(3));
-    // twin jets under the hero
+    // three depths of stars falling past
+    for (const [x, y, d] of a.stars) R(['#00237c', '#7c7c7c', '#fcfcfc'][d], x, 9 + (y + t * [4, 10, 22][d]) % (a.H0 - 18), 1, d === 2 ? 2 : 1);
+    const put = (s, x, y, fr = f) => { const c = s.frames[fr % s.frames.length], p = s.px; ctx.drawImage(c, Math.round((x * S - s.ox / p * S) / S) * S, Math.round((y * S - s.oy / p * S) / S) * S, c.width * S, c.height * S); };
+    const bob = Math.floor(t * 2) & 1, mx = a.cx, my = a.cy + bob, drone = sprite('drone'), dy = Math.max(9 + drone.h / P / 2 + 3, my - a.mh * 1.15);
+    // a little formation marching side to side, as the attract screen of its day
+    const sway = [0, 1, 2, 3, 4, 3, 2, 1][Math.floor(t * 3) % 8] * 2 - 4;
+    for (let i = -1; i <= 1; i++) put(drone, a.cx + sway + i * Math.round(drone.w / P * 1.35), dy + (i ? 0 : -5));
+    const pea = sprite('shot_pea'), top = my - a.mh * .7, run = Math.max(8, top - dy - 8);
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put(pea, mx + s * Math.round(19 / a.Tm), top - (t * 70 + i * run / 2) % run);
     for (const s of [-1, 1]) {
-      const x = Math.round(a.hx + s * 8.5 / a.Tm), y = Math.round(a.hy + 35 / a.Tm), len = Math.round(a.mh * .2) + f * 3, wd = Math.max(3, Math.round(6 / a.Tm));
-      for (let i = 0; i < len; i++) { const k = i / len, ww = Math.max(1, Math.round(wd * (1 - k))); R(k < .3 ? '#f8d878' : k < .65 ? '#e45c10' : '#a81000', x - ww / 2, y + i, ww, 1); if (k < .3) R('#fcfcfc', x - ww / 4, y + i, Math.max(1, ww >> 1), 1); }
+      const x = Math.round(mx + s * 8.5 / a.Tm), y = Math.round(my + 35 / a.Tm), len = Math.round(a.mh * .2) + f * 2;
+      for (let i = 0; i < len; i++) { const k = i / len, ww = k < .4 ? 3 : k < .7 ? 2 : 1; R(k < .35 ? '#f8d878' : k < .65 ? '#e45c10' : '#a81000', x - (ww >> 1), y + i, ww, 1); }
     }
-    ctx.drawImage(a.hc, a.mx * S, (a.my + (Math.floor(t * 2) & 1)) * S, a.hc.width * S, a.hc.height * S);
-    // incoming fire and our own, drawn with the game's bullets
-    const col = Object.values(BULLET_COLORS), place = (s, x, y) => ctx.drawImage(s.frames[f], Math.round(x / S) * S, Math.round(y / S) * S, s.frames[f].width * S, s.frames[f].height * S);
-    for (let i = 0; i < 11; i++) {
-      const ang = .15 + i * .29, d = a.mh * S * (.72 + ((i * .37 + t * .12) % .5));
-      place(bullet(i & 1 ? 'orb' : 'big', col[i % 3 ? 0 : 2]), a.hx * S + Math.cos(ang) * d * (i & 1 ? 1 : -1), a.hy * S - Math.sin(ang) * d * .7);
-    }
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const y = a.hy * S - a.mh * S * .5 - ((t * 260 + i * 70) % 280); place(sprite('shot_pea'), a.hx * S + s * 19 / a.Tm * S - 2 * S, y); }
+    ctx.drawImage(a.hc, (mx - a.ox) * S, (my - a.oy) * S, a.hc.width * S, a.hc.height * S);
+    ctx.drawImage(a.c, 0, 0, a.W0 * S, a.H0 * S);
     ctx.restore(); ctx.imageSmoothingEnabled = sm;
   };
 

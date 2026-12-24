@@ -1,795 +1,499 @@
-// Era 6: Remake. The same game as a 2020s blockbuster: physically based materials in real-time 3D, filmic light,
-// raymarched explosions, plasma bullets and a quiet glass HUD. Falls back to the HD pack where there is no WebGL2.
+// Era 6, "Open world": the current generation. Light does the work: every place is one bold field of colour under one low sun,
+// with cloud shadows, drifting mist, wind and long cast shadows below; the fighters above it are clean lacquered armour that mirrors the sky they fly through.
+// Three values, always: ground in the middle, enemies dark, the hero and every bullet heart bright.
 {
-  const DISP = '"Jost", "Century Gothic", "Segoe UI", system-ui, sans-serif';
-  const memoMap = new Map(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
-  const ctx2 = c => c.getContext('2d');
+  const DISP = '"Jost", "Century Gothic", "Segoe UI", system-ui, sans-serif', memoMap = new Map(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
+  const rgba = (h, a) => { const c = hexRgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+  const frame = (w, h, k) => { const c = mkCanvas(w * k, h * k), g = c.getContext('2d'); g.scale(k, k); return [c, g]; };
 
-  // =====================================================================
-  // 3D: materials, terrain, film
-  // =====================================================================
-  const GLSL = `
-float dGGX(float nh, float a){ float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.14159 * d * d + 1e-5); }
-float vSmith(float nv, float nl, float a){ float k = a * .5; return .25 / ((nv * (1. - k) + k) * (nl * (1. - k) + k) + 1e-4); }
-vec3 fresnel(float c, vec3 f0){ return f0 + (1. - f0) * pow(1. - clamp(c, 0., 1.), 5.); }
-vec3 spec(vec3 n, vec3 v, vec3 l, vec3 light, float rough, vec3 f0){ float nl = max(dot(n, l), 0.); if (nl <= 0.) return vec3(0); vec3 h = normalize(l + v); float a = rough * rough, nv = max(dot(n, v), 1e-3); return dGGX(max(dot(n, h), 0.), a) * vSmith(nv, nl, a) * fresnel(dot(v, h), f0) * light * nl; }
-// the studio around the game: a cool sky, warm floor bounce, a big warm softbox up left and a cold strip low right
-vec3 env(vec3 r, float rough){
-  float up = r.z * .75 - r.y * .55;
-  vec3 c = mix(vec3(.045,.035,.035), vec3(.20,.29,.47), smoothstep(-.35 - rough, .55 + rough, up));
-  c += vec3(.55,.62,.75) * exp(-pow((up - .08) * (5. - 3.5 * rough), 2.)) * (.55 - rough * .35);
-  float k = max(dot(r, normalize(vec3(-.55,-.62,.56))), 0.), c2 = max(dot(r, normalize(vec3(.82,.42,.38))), 0.);
-  c += vec3(3.2,2.55,1.9) * pow(k, mix(60., 4., rough)) * (1. - rough * .75) + vec3(.35,.95,1.7) * pow(c2, mix(34., 3., rough)) * (1. - rough * .7);
-  return c;
-}
-float paint_(int m){ return m < 3 ? 1. : 0.; }
+  // ================================================================== light and air, shared by ground and fighters
+  const LIGHT = `
+vec3 lin(vec3 c){ return pow(max(c, 0.), vec3(2.2)); }
+// one low sun per place: 0 scrapyard, 1 harbour, 2 canyon, 3 forest, 4 ice, 5 foundry, 6 clouds, 7 orbit, 8 hive, 9 core
+const vec3 SUNC[10] = vec3[10](vec3(4.6,2.6,1.35), vec3(3.8,3.2,2.3), vec3(3.9,2.75,1.9), vec3(4.3,3.1,1.75), vec3(4.1,2.35,1.95), vec3(2.2,2.25,2.7), vec3(4.6,2.7,1.9), vec3(3.2,2.9,2.8), vec3(3.4,2.4,1.25), vec3(4.2,3.4,1.8));
+const vec3 SKYC[10] = vec3[10](vec3(.20,.15,.36), vec3(.10,.26,.40), vec3(.22,.14,.30), vec3(.10,.24,.42), vec3(.14,.24,.52), vec3(.13,.19,.36), vec3(.20,.18,.46), vec3(.10,.10,.30), vec3(.30,.15,.12), vec3(.10,.24,.20));
+const vec3 HAZEC[10] = vec3[10](vec3(.62,.34,.30), vec3(.30,.52,.54), vec3(.56,.27,.22), vec3(.50,.48,.38), vec3(.46,.44,.62), vec3(.145,.185,.30), vec3(.80,.46,.42), vec3(.10,.07,.22), vec3(.62,.24,.03), vec3(.20,.42,.18));
+const vec3 BOUN[10] = vec3[10](vec3(.34,.18,.22), vec3(.06,.42,.46), vec3(.60,.20,.09), vec3(.16,.30,.26), vec3(.30,.38,.60), vec3(1.25,.30,.045), vec3(.70,.36,.36), vec3(.22,.14,.55), vec3(.95,.46,.07), vec3(.12,.42,.10));
+const vec2 MIST[10] = vec2[10](vec2(.08,.42), vec2(.05,.30), vec2(.10,.38), vec2(.10,.50), vec2(.10,.46), vec2(.12,.45), vec2(.0,.0), vec2(.0,.0), vec2(.06,.20), vec2(.05,.16));
+vec3 sunCol(){ return SUNC[uTheme]; } vec3 skyCol(){ return SKYC[uTheme]; } vec3 hazeCol(){ return HAZEC[uTheme]; } vec3 bounce(){ return BOUN[uTheme]; }
 float seg(float x, float w){ return 1. - smoothstep(w * .5, w, abs(x)); }
+vec2 grad(vec2 p){ float a = noise(p); return vec2(noise(p + vec2(.35, 0)) - a, noise(p + vec2(0, .35)) - a) / .35; }
+// clouds high above throw soft moving shade over the land
+float cloudShade(vec2 w){ return smoothstep(.36, .6, noise(w / 300. + vec2(uT * .05, uT * .02)) * .72 + noise(w / 105. + vec2(uT * .08, 4.)) * .28); }
+// mist: thin with height, gathers in the low places, drifts, glows where the sun reaches it
+vec3 air(vec3 c, float z, vec2 w, float sh){
+  float low = 1. - smoothstep(-275., -120., z), roll = noise(w / 150. + vec2(-uT * .11, uT * .03)) * .62 + noise(w / 57. + vec2(-uT * .2, uT * .06)) * .38;
+  float amt = low * MIST[uTheme].x + low * low * smoothstep(.45, .8, roll) * MIST[uTheme].y;
+  return mix(c, hazeCol() * (.32 + .85 * sh), clamp(amt, 0., .8));
+}
+`;
+
+  // ================================================================== fighters and scenery
+  const SHADE = `
+float ggx(float nh, float a){ float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.14159 * d * d + 1e-5); }
+// what the lacquer mirrors: deep sky overhead, a hard bright horizon, the lit land below, clouds sliding past as you fly
+vec3 env(vec3 r, float rough){
+  float up = r.z * .8 - r.y * .45, e = .04 + rough * .5;
+  vec3 zen = skyCol() * 1.25, hor = mix(vec3(.55), sunCol() * .34, .8);
+  vec3 c = mix(hor, zen, smoothstep(.0, .75, up)); c = mix(bounce() * .7, c, smoothstep(-e, e, up));
+  float cl = smoothstep(.5, .5 + .16 + rough * .3, noise(r.xy * 3.1 + vec2(uT * .1, uT * .55)));
+  return c + hor * cl * smoothstep(.05, .4, up) * .5 * (1. - rough * .6);
+}
+// the world under the wreck: day, dusk, cities, and storms that flicker through the cloud
+vec4 planet(Surf s){
+  vec3 n = normalize(s.n * vec3(330., 330., 80.)), L = normalize(vec3(-.62,-.5,.34)); vec2 m = s.m.xy + vec2(uT * 1.2, 0); float day = smoothstep(-.18, .55, dot(n, L)), land = smoothstep(.48, .56, fbm(m / 85. + 3.)), cl = smoothstep(.46, .74, fbm(vec2(m.x / 90., m.y / 42.) + fbm(m / 60.) * 2.));
+  vec3 a = mix(vec3(.015,.16,.24), mix(vec3(.26,.17,.09), vec3(.07,.17,.09), fbm(m / 30.)), land), c = mix(a, vec3(.62,.58,.66), cl * .8) * (day * 1.25 + .05);
+  c += vec3(1.3,.72,.25) * (1. - day) * land * (1. - cl * .85) * smoothstep(.6, .8, noise(m / 4.)) * smoothstep(.45, .68, fbm(m / 34. + 8.)) * 1.1;
+  vec2 g = floor(m / 62.), f = fract(m / 62.) - .5; float b = hash(g + floor(uT * 1.3 + hash(g) * 9.)), fl = step(.86, b) * pow(max(0., sin(uT * 31. + b * 50.)), 2.) * exp(-dot(f, f) * 26.); c += vec3(.75,.80,1.4) * fl * cl * (1.2 - day);
+  c += vec3(.95,.34,.10) * seg(dot(n, L) - .06, .20) * .20 + vec3(.10,.42,.75) * pow(1. - clamp(n.z, 0., 1.), 1.8) * (.12 + day);
+  return vec4(c * .56, 1);
+}
+vec4 scenery(Surf s){
+  vec2 w = vec2(s.p.x + uShift * 14., s.p.y - uScroll); vec3 n = s.n, L = sunDir(), base = lin(s.base); float up = clamp(s.p.z + 260., 0., 230.) / 230., trans = 0., glow = s.glow; vec3 extra = vec3(0);
+  float l = dot(base, vec3(.3,.55,.15)); bool pale = min(s.base.r, min(s.base.g, s.base.b)) > .82, glass = s.glow > .1 && s.glow < .25; bool leaf = !pale && !glass && (s.base.g > s.base.r + .04 || (s.base.b > .5 && s.base.b > s.base.r));
+  if (uTheme == 3) {
+    if (leaf || s.glow > .3) { // rose-quartz trees: light goes through them
+      float f = hash(vec2(s.seed * 91., 3.)); base = mix(vec3(.34,.035,.085), vec3(1.05,.50,.47), smoothstep(.05, .85, up) * .85 + f * .15); trans = 1.; glow *= .06;
+      vec3 R = reflect(-s.v, n); extra = env(R, .1) * pow(1. - max(dot(n, s.v), 0.), 3.) * 1.1 + sunCol() * pow(max(dot(R, L), 0.), 26.) * .5;
+    } else if (glass || pale) { vec3 R = reflect(-s.v, n); base = glass ? vec3(.20,.34,.36) : vec3(.62,.63,.60); glow = 0.; extra = env(R, .15) * (glass ? .28 : .08); trans = glass ? .4 : 0.; } else base = mix(vec3(l), base, .5) * vec3(.62,.55,.55);
+  } else if (uTheme == 5) { base = s.glow > .3 ? base : mix(vec3(l), base, .25) * vec3(.62,.72,1.) * .85; if (n.z > .7 && s.glow < .3) base = mix(base, vec3(.20,.23,.30), smoothstep(.35, .7, noise(w / 13.)) * .8); } // ash settles on everything flat
+  else if (uTheme == 8) { base = s.glow > .3 ? vec3(1.,.42,.05) : mix(vec3(l), base, .9) * vec3(.80,.42,.20); trans = .6; glow *= .4; }
+  else if (uTheme == 0) { base = mix(vec3(l), base, .85) * vec3(.80,.62,.72); if (n.z > .7) base = mix(base, vec3(.30,.17,.16), smoothstep(.4, .75, noise(w / 11.)) * .6); glow *= .5; }
+  else if (uTheme == 1) { base = min(mix(vec3(l), base, .85) * vec3(.86,.86,.82), vec3(.62)); glow *= .4; }
+  else if (uTheme == 2) { if (s.glow < .3) { float st = noise(vec2(s.p.z * .16 + noise(w / 40.) * 2., 4.)); base = mix(mix(vec3(.21,.045,.045), vec3(.46,.15,.095), st), base, .12) * mix(.85, .92, step(.7, n.z)); } glow *= .4; }
+  else if (uTheme == 4) { if (l > .3) base = vec3(.46,.54,.72) * (.8 + .35 * l); else base = mix(vec3(l), base, .8); glow *= .5; }
+  else if (uTheme == 6) { if (l > .6) { base = vec3(.62,.44,.50); trans = .35; } else base = mix(vec3(l), base, .85) * vec3(.92,.74,.72); glow *= .35; }
+  else if (uTheme == 7) { base = mix(vec3(l), base, .5) * vec3(.52,.50,.86); if (s.glow > .3) { base = vec3(.45,.22,.95); glow *= .5; } }
+  else if (uTheme == 9) { if (s.glow > .3) { base = s.base.r > s.base.g ? vec3(1.,.62,.16) : vec3(.75,1.,.45); glow *= .7; } else { base = mix(vec3(.045,.055,.050), vec3(.13,.15,.13), smoothstep(.02, .25, l)); if (n.z < .5) base = mix(base, vec3(.42,.38,.24), step(.45, fract(dot(s.m.xy, vec2(1.)) / 7.)) * step(up, .25)); vec3 R = reflect(-s.v, n); extra = env(R, .35) * .05; } }
+  if (uTheme == 7 && abs(s.seed - .3) < .001 && abs(s.edge - .8) < .001) return planet(s);
+  float sh = mix(trans > .9 ? .38 : .05, 1., s.shadow) * mix(.35, 1., cloudShade(w)), nl = max(dot(n, L), 0.), ao = mix(.45, 1., up) * mix(.5, 1., smoothstep(-.2, .8, n.z));
+  vec3 c = base * (sunCol() * nl * sh * .62 + skyCol() * (.6 + .4 * n.z) * ao + bounce() * .35 * max(0., -n.z * .5 + .35) * (1. - up));
+  c += base * base * sunCol() * trans * (.25 + .75 * max(0., -dot(n.xy, L.xy) * 1.4)) * .55 * mix(.5, 1., s.shadow);
+  c += extra * mix(.4, 1., sh); if (s.glow > .3) c += (uTheme == 5 ? vec3(1.9,.42,.05) : base) * glow * (uTheme == 5 ? .85 : .8);
+  c += lamps(s.p, n) * (base + .04) * .8;
+  return vec4(air(c, s.p.z, w, sh), 1);
+}
 vec4 shade(Surf s, float g){
-  bool prop = s.world, key = !s.world && uKind == 4; // key = the title picture's dramatic light
-  vec3 alb = pow(max(s.base, 0.), vec3(2.2)), v = s.v, n = s.n;
-  float metal = 0., rough = .46, coat = 1., ao = 1., line = 0., emis = 0.;
-  bool paint = s.mat < 3;
-  if (s.mat == 3) { metal = .85; rough = .36; coat = 0.; alb = alb * 1.9 + .012; }
-  else if (s.mat == 4) { metal = 1.; rough = .27; coat = 0.; alb = min(alb * 1.15 + .02, vec3(1)); }
-  else if (s.mat == 5) { emis = 1.; coat = 0.; }
-  vec2 m = s.m.xy;
-  float top = smoothstep(.35, .8, n.z);
-  // the whole body is gently curved, so flat plates still catch a moving gradient of light
-  n = normalize(n + vec3(clamp(m * vec2(.0075, .006), -.55, .55) * top, 0));
-  float zoom = key ? 3.5 : 1.; // close up in the title picture the wear and grime get finer
-  float grime = fbm(m * (key ? 2. : 1.) / 7. + s.seed * 40.), fine = noise(m * 1.3 * zoom + s.seed * 9.);
-  if (!prop && emis < .5) {
-    // panel seams: an inset line that follows each plate, and broken cuts across the big ones
-    float inner = top * smoothstep(.35, .5, s.edge);
-    line = seg(s.edge - .64, .06) * top;
-    vec2 q = m + vec2(s.seed * 53., s.seed * 29.); float row = floor(q.y / 13.); q.x += hash(vec2(row, 3.)) * 17.;
-    vec2 cell = floor(q / vec2(17., 13.)), f = q - cell * vec2(17., 13.); float h = hash(cell + 5.);
-    float cut = max(seg(f.x, key ? .4 : .95) * step(.45, h), seg(f.y, key ? .4 : .95) * step(.3, hash(vec2(row, floor(q.x / 34.)))));
-    line = max(line, cut * inner * (paint ? 1. : .5));
-    n = normalize(n + vec3((h - .5) * .12, (hash(cell + 9.) - .5) * .12, 0) * inner); // each panel sits a little differently
-    if (paint) {
-      // stencils and hazard marks, a few per machine
-      if (h > .86 && inner > .5) { vec2 d = f - vec2(8.5, 6.5); if (h > .95) { if (abs(d.x) < 5. && abs(d.y) < 2.2) alb = mix(vec3(.75,.5,.03), vec3(.015), step(.5, fract((d.x + d.y) * .28))); } else if (abs(d.x) < 4.2 && abs(d.y) < 1.8 && (abs(d.y) > .5) && fract(d.x * .42 + hash(cell) * 3.) > .34) alb = mix(alb, dot(alb, vec3(.33)) > .3 ? vec3(.04) : vec3(.75), .85); }
-      // rivets at the cut lines
-      vec2 rv = vec2(f.x - 2.2, mod(f.y, 4.4) - 2.2); if (h > .45 && inner > .5 && dot(rv, rv) < .55) { line = .65; }
-      // chipped rims and long scratches show the steel underneath
-      float sc = noise(vec2(dot(m, vec2(.22, .31)), dot(m, vec2(-.82, .57)) * 2.6) + s.seed * 31.);
-      float wear = max(smoothstep(.55, .66, fine * .5 + grime * .65) * (1. - smoothstep(.1, .5, s.edge)) * step(.4, n.z), smoothstep(.83, .9, sc) * smoothstep(.4, .65, grime) * .9);
-      wear *= key ? .55 : .5; // at playing size heavy chipping reads as white speckle
-      alb = mix(alb, vec3(.55,.57,.6), wear); metal = mix(metal, 1., wear); coat *= 1. - wear; rough = mix(rough, .3, wear);
-      alb *= .7 + .6 * grime;
-      alb *= 1. - .22 * smoothstep(.55, .8, noise(vec2(m.x * .55, m.y * .07) + s.seed * 7.)) * paint_(s.mat); // weather streaks
-    }
-    float dirt = smoothstep(.48, .78, grime) * (.3 + .5 * (1. - s.edge)); alb *= 1. - dirt * .45; rough = min(1., rough + dirt * .3); coat *= 1. - dirt * .6;
-    if (s.mat == 4) rough += (noise(vec2(m.x * 3.5, m.y * .3)) - .5) * .18;
-    // occlusion: walls, seams and the foot of each plate
-    ao = mix(.45, 1., smoothstep(-.1, .75, s.n.z)) * (1. - line * .72) * mix(.8, 1., smoothstep(0., .35, s.edge + (1. - top)));
-    n = normalize(n + vec3(fine - .5, noise(m * 1.3 + 41.) - .5, 0) * .07);
+  if (s.world) return scenery(s);
+  bool foe = uTint.g < .99, film_ = uTint.r < 0. && s.mat == 4; s.base = abs(s.base);
+  vec2 m = s.m.xy; vec3 n = s.n, v = s.v, L = sunDir(), alb = lin(s.base); bool paint = s.mat < 3, glows = s.mat == 5 || s.glow > .5;
+  float top = smoothstep(.35, .8, n.z), l0 = dot(alb, vec3(.3,.55,.15)), rough = .16, metal = 0., line = 0.;
+  if (paint) alb = max(mix(vec3(l0), alb, foe ? 1.62 : 1.18), 0.);
+  if (foe && uTheme == 2 && s.mat == 0) alb = mix(alb, l0 * vec3(1.30,.42,.95), .62) * .85;
+  if (foe && uTheme == 4) alb = mix(alb, alb * vec3(.30,.38,.62), smoothstep(.12, .45, l0));
+  if (foe && uTheme == 8 && s.mat == 0) alb = mix(alb, l0 * vec3(1.35,.35,1.75), .78); 
+  if (s.mat == 3) { metal = .9; rough = .3; alb = alb * 1.3 + .02; } else if (s.mat == 4) { metal = .25; rough = .2; }
+  // gentle crown over every plate, so the reflected horizon bends across it
+  n = normalize(n + vec3(clamp(m * vec2(.011, .009), -.6, .6) * top, 0) + vec3(s.seed - .5, fract(s.seed * 7.3) - .5, 0) * .16 * top);
+  if (!glows) { // panel work: one fine inset line, a few clean cuts
+    line = seg(s.edge - .6, .05) * top * .8; vec2 q = m + vec2(s.seed * 53., s.seed * 29.); float row = floor(q.y / 15.); q.x += hash(vec2(row, 3.)) * 17.; vec2 cell = floor(q / vec2(19., 15.)), f = q - cell * vec2(19., 15.); float h = hash(cell + 5.);
+    float inner = top * smoothstep(.4, .55, s.edge); line = max(line, max(seg(f.x, .8) * step(.6, h), seg(f.y, .8) * step(.5, hash(vec2(row, floor(q.x / 38.))))) * inner * .75);
+    alb *= 1. - .1 * step(.75, h) * inner;
   }
-  if (prop) { float l = dot(alb, vec3(.3,.55,.15)); alb = mix(vec3(l), alb, .62) * .42; rough = .62; coat *= .25; ao = mix(.35, 1., smoothstep(-.1, .8, s.n.z)) * (.7 + .5 * grime);
-    if (uTheme == 4) alb = mix(alb, vec3(.34,.44,.62), smoothstep(.75, .95, s.n.z) * smoothstep(.4, .65, grime));
-    if (uTheme == 8) alb *= vec3(.62,.42,.24);
-    if (uTheme == 6) alb = mix(alb, alb * vec3(.55,.62,.85), smoothstep(.22, .34, min(min(alb.r, alb.g), alb.b)));
-    if (uTheme == 9) { alb *= mix(vec3(.55,.62,.85), vec3(1), smoothstep(150., 210., abs(s.p.x - 240.))) * .8; coat = 0.; rough = .8; } }
-  // the dead world below: the world's own dome, lit as a solid sphere with air, a terminator and cities
-  if (prop && uTheme == 7 && abs(s.seed - .3) < .001 && abs(s.edge - .8) < .001) {
-    vec3 sn = normalize(s.n * vec3(330., 330., 80.)), Ls = normalize(vec3(-.42,-.8,.3));
-    float day = smoothstep(-.16, .5, dot(sn, Ls)), land = smoothstep(.5, .57, fbm(m / 85. + 3.)), cl = smoothstep(.5, .78, fbm(vec2(m.x / 90., m.y / 38.) + fbm(m / 60.) * 2.));
-    vec3 a = mix(vec3(.008,.035,.085), mix(vec3(.07,.05,.035), vec3(.035,.06,.04), fbm(m / 30.)), land);
-    vec3 c = mix(a, vec3(.2,.23,.28), cl * .65) * (day * 1.7 + .025);
-    c += vec3(1.1,.62,.2) * (1. - day) * land * (1. - cl * .8) * smoothstep(.6, .8, noise(m / 4.5)) * smoothstep(.45, .68, fbm(m / 34. + 8.)) * .8;
-    c += vec3(.07,.27,.75) * pow(1. - clamp(sn.z, 0., 1.), 1.7) * (.1 + day);
-    c += vec3(.5,.18,.05) * seg(dot(sn, Ls) - .04, .16) * .12;
-    return vec4(c, 1);
-  }
-  float nv = max(dot(n, v), 1e-3), sh = mix(.16, 1., s.shadow);
-  vec3 f0 = mix(vec3(.04), alb, metal), dif = alb * (1. - metal) * .84;
-  vec3 L = sunDir(), F = normalize(vec3(.75,.15,.35));
-  vec3 sun = key ? vec3(.62,.64,.72) : vec3(2.05,1.8,1.52);
-  vec3 c = dif * (sun * max(dot(n, L), 0.) * sh + vec3(.13,.21,.4) * max(dot(n, F), 0.) * ao + mix(vec3(.1,.065,.05), vec3(.17,.23,.34), clamp(n.z * .6 - n.y * .4 + .2, 0., 1.)) * ao);
-  c += min(spec(n, v, L, sun * sh, rough, f0), vec3(.8 + metal));
-  vec3 R = reflect(-v, n), Fe = fresnel(nv, f0);
-  c += env(R, rough) * mix(Fe, f0, rough * .5) * ao * mix(.55, .8, metal) * (key ? .5 : 1.);
-  if (coat > 0.) c += (key ? .5 : 1.) * (env(R, .06) * fresnel(nv, vec3(.04)) * .55 + spec(n, v, L, sun * sh, .36, vec3(.04)) * .45) * coat * ao;
-  // rim from behind, to cut the shape out of the ground
-  vec3 wall = s.n; float rim = pow(1. - max(dot(wall, v), 0.), 2.);
-  if (!prop) c += rim * vec3(.35,.68,1.1) * max(dot(normalize(wall.xy + vec2(1e-4)), normalize(vec2(.8,.55))), 0.) * .9 + rim * vec3(1.,.7,.4) * max(-dot(normalize(wall.xy + vec2(1e-4)), normalize(vec2(.55,.8))), 0.) * .25;
-  if (key) { float a = max(dot(normalize(wall.xy + vec2(1e-4)), normalize(vec2(.85,-.5))), 0.), b = max(-wall.x, 0.), e = pow(1. - max(dot(n, v), 0.), 1.4);
-    c += vec3(3.4,1.25,.3) * a * a * e + vec3(.12,.6,1.3) * b * e; }
-  c += lamps(s.p, n) * (dif + .08);
-  if (prop && uTheme == 9 && s.h < -250. && abs(s.p.x - 240.) < 160.) c *= .55; // flat circuitry under the fight stays quiet
-  if (emis > .5) { float core = smoothstep(.25, 1., s.edge) * top; vec3 e = max(alb, vec3(.01)); e /= max(max(e.r, e.g), e.b); c = mix(e * 1.6, vec3(1.3) + e * 1.3, core * .5) * (.92 + .08 * sin(uT * 5. + s.seed * 20.)); if (prop) { c *= uTheme == 9 ? (abs(s.p.x - 240.) < 160. ? .13 : .22) : .28; if (uTheme == 7 && s.base.b > s.base.g && s.p.z < -300.) c = mix(vec3(.02,.09,.3), vec3(.16,.42,.8), step(.8, s.base.g)); } }
-  else if (s.glow > .5 && !prop) c = alb * 2.;
-  // hold painted highlights short of white, so the blue and white keep their shape at playing size
-  if (!prop && !key && emis < .5) { float l = dot(c, vec3(.3,.55,.15)); if (l > .28) c *= (.28 + (l - .28) / (1. + (l - .28) * 2.4)) / l * vec3(.96, .99, 1.04); }
-  if (g > 0. && prop) c += (uTheme == 9 ? vec3(.02,.07,.22) : vec3(.3,.13,.03)) * g * .5; // scenery breathing, not an attack
-  else if (g > 0.) { float pulse = .8 + .2 * sin(uT * 22. - m.y * .25); c += vec3(3.4,.85,.16) * g * pulse * (.12 + line * 2.2 + rim * 1.4 + pow(1. - nv, 2.) + (emis > .5 ? .8 : 0.) + (1. - smoothstep(.0, .3, s.edge)) * .45); }
+  if (film_) { float ph = dot(m, vec2(.035, .05)) + n.x * 2.2 + n.y * 1.4 + uT * .35; alb = mix(alb * .55, .5 + .5 * cos(6.283 * (ph * .35 + vec3(0., .33, .62))), .42) * .62; }
+  float nv = max(dot(n, v), 1e-3), nl = max(dot(n, L), 0.), sh = mix(.12, 1., s.shadow), ao = mix(.4, 1., smoothstep(-.1, .75, s.n.z)) * (1. - line * .7);
+  vec3 f0 = mix(vec3(.042), alb, metal), dif = alb * (1. - metal), F = f0 + (1. - f0) * pow(1. - nv, 3.6), R = reflect(-v, n), H = normalize(L + v);
+  vec3 c = dif * (sunCol() * nl * sh * .44 + skyCol() * (.55 + .45 * n.z) * ao + bounce() * max(0., .45 - n.z * .6 + n.y * .35) * .55);
+  c += env(R, rough) * mix(F * 1.5, f0, metal * .5) * ao * (.55 + .45 * sh); 
+  c += sunCol() * min(ggx(max(dot(n, H), 0.), rough) * .03, 2.2) * mix(vec3(.6), alb, metal) * nl * sh * (1. - line);
+  // light caught by every bevel that faces the sun
+  float bev = (1. - smoothstep(.0, .34, abs(s.edge - .18))) * smoothstep(.25, .6, dot(normalize(s.n.xy + 1e-4), normalize(L.xy + 1e-4))) * (1. - top); c += sunCol() * bev * .85 * sh * (alb + .18);
+  // a thin cold edge all round keeps a dark machine clear of dark ground
+  if (foe) c += (skyCol() * 1.6 + bounce() * .5) * (1. - smoothstep(0., .22, s.edge)) * (1. - top) * .12;
+  c += lamps(s.p, n) * (dif + .06);
+  if (glows) { float core = smoothstep(.2, 1., s.edge) * top; vec3 e = alb / max(max(alb.r, max(alb.g, alb.b)), .01); c = mix(e * 1.05, vec3(1.) + e * .9, core * .7) * (.94 + .06 * sin(uT * 6. + s.seed * 20.)); }
+  if (!foe) g *= .2;
+  if (g > 0.) { float k = clamp(g, 0., 1.4), scan = smoothstep(.55, 1., sin(m.y * .16 - uT * 13.) * .5 + .5), hot = (1. - smoothstep(0., .45, s.edge)) + line * 1.6 + pow(1. - nv, 2.); // wind-up: heat rises from the edges and seams, the shape stays
+    float lb = dot(c, vec3(.3,.55,.15)); c *= 1. - k * .75 * smoothstep(.1, .7, lb); c += vec3(2.3,.46,.05) * k * (hot * .8 + scan * .32 + .07) + vec3(.5,.35,.1) * k * k * hot * .6; }
   return vec4(c, 1);
 }
-vec4 outline(Surf s){ return vec4(0,0,0,1); }
+vec4 outline(Surf s){ return vec4(0,0,0,1); }`;
 
-// ---------------------------------------------------------------- terrain
-vec3 cells(vec2 p){ vec2 i = floor(p), f = p - i; float d1 = 8., d2 = 8., id = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + vec2(hash(i + g), hash(i + g + vec2(71, 13))) - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = hash(i + g + vec2(5, 91)); } else if (d < d2) d2 = d; } return vec3(sqrt(d2) - sqrt(d1), id, sqrt(d1)); }
-vec2 grad(vec2 p){ float a = noise(p); return vec2(noise(p + vec2(.35, 0)) - a, noise(p + vec2(0, .35)) - a) / .35; }
-vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
-float cloudD(vec2 q){ return fbm(q / 245. + 3.) * .94 + fbm(q / 80. + 9.) * .15; }
-float floorZ(){ return uTheme == 2 ? -288. : uTheme == 3 ? -250. : uTheme == 4 ? -282. : uTheme == 5 ? -266. : uTheme == 6 ? -370. : uTheme == 9 ? -270. : -275.; }
+  // ================================================================== the land
+  const LAND = `
+vec3 cells(vec2 p){ vec2 i = floor(p), f = p - i; float d1 = 8., d2 = 8., id = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + vec2(hash(i + g), hash(i + g + vec2(71, 13))) - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; id = hash(i + g + 37.); } else if (d < d2) d2 = d; } return vec3(sqrt(d2) - sqrt(d1), id, sqrt(d1)); }
+// a meadow of real blades: rows of them overlap toward you, roots in shade, tips in the sun, all bending in the same gust
+vec4 blades(vec2 p, float gust){
+  vec3 c = vec3(0); float a = 0., lean = (noise(p / 31. + 3.) - .5) * 14.;
+  for (int j = 0; j < 5; j++) { float row = floor(p.y / 5.) + float(j), h = hash(vec2(row, 11.)), v0 = ((row + 1.) * 5. - p.y) / 21., x = (p.x + v0 * v0 * (gust * 15. - 3.) + v0 * lean + h * 37.) / 5.2, cx = floor(x), id = hash(vec2(cx, row)), i2 = fract(id * 17.3);
+    float v = v0 + (id - .5) * .62, tall = .5 + .5 * i2, off = fract(x) - .5 + (i2 - .5) * .7 * v, w = (1. - v / tall) * (.30 + .2 * i2), k = smoothstep(w, w - .2, abs(off)) * smoothstep(-.02, .08, v) * step(.02, w);
+    c = mix(c, vec3(v / tall, fract(id * 7.7), 1.), k); a = max(a, k); }
+  return vec4(c, a);
+}
 vec4 terrain(Surf s){
-  vec2 p = s.m.xy, sp = s.p.xy; float h = s.h, t = uT; vec3 v = s.v, n = s.n, L = normalize(vec3(-.62,-.52,.58));
-  vec3 sun = vec3(1.9,1.55,1.25), amb = vec3(.14,.21,.38), c = vec3(0), fog = lin(uRamp[2]) * .5 + vec3(.012,.02,.04);
-  float sh = mix(.22, 1., s.shadow);
-  if (uKind == 1) { // sea
-    float depth = clamp((level() - h) / 46., 0., 1.);
-    vec2 d = grad(p / 23. + vec2(t * .55, t * .2)) * .55 + grad(p / 9. - vec2(t * .5, -t * .75)) * .28 + grad(p / 61. + vec2(0, t * .2)) * .6;
-    if (h < level()) {
-      vec3 wn = normalize(vec3(-d * .3, 1)); vec3 R = reflect(-v, wn);
-      vec3 deep = vec3(.0035,.017,.038), shal = vec3(.012,.1,.11);
-      c = mix(shal, deep, smoothstep(0., .75, depth)) * (.65 + .5 * sh);
-      float fr = .03 + .97 * pow(1. - max(dot(wn, v), 0.), 4.);
-      vec3 sky = mix(vec3(.05,.1,.2), vec3(.3,.36,.5), smoothstep(.45, .85, fbm(R.xy * 3.2 + p / 260. + vec2(t * .02, 0))));
-      c += sky * fr * 1.5 + pow(max(dot(wn, normalize(L + v)), 0.), 420.) * vec3(.8,.62,.42) * sh;
-      float foam = (1. - smoothstep(0., .18, depth)) * smoothstep(.42, .72, fbm(p / 7. + d * .6 + vec2(0, t * .35)) + .2 * sin(depth * 38. - t * 2.6));
-      c = mix(c, vec3(.34,.42,.45) * sh, clamp(foam + seg(depth - .015, .05) * .6, 0., 1.));
+  vec2 p = s.m.xy; float h = s.h, t = uT, lv = level(); vec3 v = s.v, n = s.n, L = sunDir(), c;
+  float cs = cloudShade(p), sh = mix(.05, 1., s.shadow) * mix(.30, 1., cs), mid = 1. - smoothstep(60., 200., abs(p.x - 240.));
+  vec3 key = sunCol() * sh * max(dot(n, L), 0.);
+  if (uTheme == 3) {
+    if (h < lv) { // the stream is a strip of sky
+      vec2 d = grad(p / 23. + vec2(t * .15, t * .8)) * .5 + grad(p / 9. + vec2(-t * .3, t * 1.7)) * .16; vec3 wn = normalize(vec3(-d * .3, 1)); float dep = clamp((lv - h) / 26., 0., 1.);
+      vec3 R = reflect(-v, wn); float cl = smoothstep(.40, .72, noise(R.xy * 1.6 + p / 95. + vec2(t * .06, 0)) * .7 + noise(R.xy * 3. + p / 37.) * .3);
+      c = mix(vec3(.075,.22,.24), vec3(.02,.095,.15), dep) * (.5 + .6 * sh) + mix(vec3(.05,.13,.22), vec3(.42,.42,.44), cl) * .55 * mix(.55, 1., sh);
+      c += vec3(1.5,1.25,.95) * smoothstep(.62, .8, dot(d, vec2(-.5,-.6)) + noise(vec2(p.x / 11., p.y / 2.6 + t * 2.)) * .38) * s.shadow * .55; // glitter
+      c = mix(c, vec3(.55,.6,.58) * (.4 + .6 * sh), seg(dep - .02, .05) * smoothstep(.35, .7, noise(p / 5. + vec2(0, t))) * .7);
     } else {
-      vec3 k = cells(p / 8.); float wet = 1. - smoothstep(0., 9., h - level());
-      vec3 a = lin(mix(uRamp[1], uRamp[3], .25)) * .25 + vec3(.028,.022,.018); a *= .65 + .7 * k.y; a *= 1. - wet * .55;
-      vec3 bn = normalize(n + vec3(grad(p / 5.) * -.45, 0));
-      c = a * (sun * max(dot(bn, L), 0.) * sh + amb) + spec(bn, v, L, sun * sh, mix(.75, .2, wet), vec3(.04));
+      float gust = noise(p / 85. - vec2(t * .95, t * .55)) * .75 + noise(p / 30. - vec2(t * 1.5, t * .9)) * .25, band = smoothstep(.45, .8, gust);
+      vec4 b = blades(p, gust); float field = noise(p / 74. + 5.), tip = b.x * b.x * (.35 + .65 * b.y);
+      vec3 root = vec3(.012,.055,.055), stem = mix(vec3(.045,.20,.15), vec3(.09,.24,.10), field), sun = mix(vec3(.17,.34,.20), vec3(.42,.46,.24), b.y * .6 + field * .3);
+      c = mix(root, mix(stem * (.55 + .8 * b.y), sun, tip * (.4 + .8 * band)), b.a * smoothstep(-.15, .4, b.x));
+      float fl = step(.93 - .09 * smoothstep(.5, .7, field), b.y) * smoothstep(.45, .6, b.x) * b.a * step(.42, field); c = mix(c, vec3(.95,.62,.62), fl * .85); // flower heads
+      c *= key * .42 + skyCol() * .9; c += vec3(.50,.46,.22) * band * tip * sh * .5;
     }
-  } else if (uKind == 2) { // lava field
-    vec2 hz = vec2(noise(p / 14. + vec2(0, t * 1.7)), noise(p / 14. + vec2(9, t * 1.3))) - .5;
-    if (h < level()) {
-      vec2 q = p + hz * 5. + vec2(noise(p / 50. + t * .05), noise(p / 50. + 7.)) * 26. + vec2(0, t * 7.);
-      vec3 k = cells(q / 15.); float hot = fbm(q / 46. - vec2(t * .05, t * .16)), depth = smoothstep(0., 10., level() - h);
-      vec3 molten = mix(vec3(.16,.012,.0), vec3(1.15,.29,.012), smoothstep(.34, .7, hot));
-      vec3 crust = vec3(.022,.009,.008) * (.6 + 1.3 * noise(q / 3.5));
-      float plate = smoothstep(.05, .2, k.x) * step(.2, k.y) * smoothstep(.8, .52, hot);
-      c = mix(molten, crust, plate * .92);
-      c = mix(c, vec3(1.3,.4,.03), (1. - depth) * .5 * smoothstep(.3, .7, noise(q / 6. + t)));
-      c *= .86 + .14 * sin(t * 1.3 + k.y * 6.3);
-    } else {
-      vec3 k = cells(p / 17. + hz * .1); float near = 1. - smoothstep(0., 22., h - level());
-      vec3 a = vec3(.028,.019,.02) * (.5 + k.y); vec3 bn = normalize(n + vec3(grad(p / 6.) * -.6, 0));
-      c = a * (sun * max(dot(bn, L), 0.) * sh * .9 + amb) * smoothstep(0., .08, k.x) + spec(bn, v, L, sun * sh, .55, vec3(.04)) * .7;
-      c += vec3(.3,.045,.003) * near * near * (.6 + .4 * noise(p / 9. + t)) + vec3(.6,.11,.006) * (1. - smoothstep(0., .07, k.x)) * near;
+  } else if (uTheme == 5) {
+    vec3 k = cells(p / 30. + noise(p / 47.) * .5); float near = 1. - smoothstep(0., 17., h - lv);
+    if (h < lv) { // molten metal under a skin that tears as it moves
+      vec2 q = p + vec2(noise(p / 40. + t * .1), noise(p / 40. + 9. - t * .08)) * 34. + vec2(0, t * 9.); float skin = noise(q / 34.) * .72 + noise(q / 12.) * .28, dep = clamp((lv - h) / 10., 0., 1.), vein = 1. - smoothstep(0., .10, abs(skin - .5));
+      c = mix(vec3(.10,.018,.02), vec3(.42,.06,.01), smoothstep(.42, .62, skin)); c = mix(c, vec3(1.5,.52,.07), vein * (.5 + .4 * noise(q / 30. + t * .3)) * (1. - .5 * mid)); c = mix(vec3(1.35,.42,.05), c, smoothstep(0., .5, dep));
+    } else { // ash plain: hexagon basalt tops, dusted pale
+      float tone = .7 + .5 * k.y, dust = smoothstep(.3, .68, fbm(p / 62. + 3.) + (h - lv) * .004), ripple = noise(vec2(p.x * .05 + p.y * .02, p.y * .22 + noise(p / 23.) * 3.)), crack = smoothstep(.03, .13, k.x);
+      vec3 a = mix(vec3(.040,.046,.066) * tone, vec3(.215,.235,.30) * (.86 + .22 * ripple), dust); vec3 bn = normalize(n + vec3((k.y - .5) * .3 * (1. - dust), (fract(k.y * 9.) - .5) * .3 * (1. - dust), 0));
+      a *= mix(mix(.35, .8, dust), 1., crack);
+      c = a * (sunCol() * sh * max(dot(bn, L), 0.) * .62 + skyCol() * 1.15);
+      c += vec3(1.25,.26,.03) * near * near * (.32 + .3 * noise(p / 11. + t * .8)) * (.35 + .65 * (1. - crack)) + vec3(1.3,.34,.04) * (1. - smoothstep(0., .06, k.x)) * smoothstep(.25, .8, near);
     }
-    fog = vec3(.09,.022,.012);
-  } else if (uKind == 3) { // sea of clouds at golden hour
-    vec2 q = p + vec2(t * 3., 0), toSun = vec2(-.77, -.64);
-    q += (vec2(fbm(q / 130.), fbm(q / 130. + 31.)) - .5) * 55.;
-    float D = cloudD(q), Ds = cloudD(q + toSun * 26.), far = cloudD(q + toSun * 90.);
-    float d = smoothstep(.45, .6, D), thick = smoothstep(.5, .82, D);
-    float face = clamp(.5 + (D - Ds) * 4.2, 0., 1.); // slopes that look at the sun
-    float shade_ = smoothstep(.0, .14, far - D);     // long shadows of the towering masses
-    vec3 body = mix(vec3(.05,.095,.22), vec3(.22,.23,.31), face * (1. - shade_ * .8)) * (.82 + .3 * thick);
-    body += vec3(.1,.055,.035) * face * face * (1. - shade_);
-    vec3 deep = vec3(.006,.026,.105) * (.85 + .5 * smoothstep(.3, .75, fbm(p / 260. + vec2(t * .008, 5.))));
-    deep = mix(deep, vec3(.028,.065,.17), smoothstep(.3, .48, D) * .8); // thin haze below the edges
-    deep *= 1. - shade_ * .55;
-    c = mix(deep, body, d);
-    c += vec3(.62,.46,.3) * seg(D - .515, .055) * smoothstep(.02, .12, D - Ds) * (1. - shade_); // silver lining
-    fog = vec3(.03,.07,.2);
-  } else if (uKind == 4) { // open space
-    vec2 q = vec2(sp.x - uShift * 6., sp.y - uScroll * .35);
-    vec2 w = vec2(fbm(q / 210.), fbm(q / 210. + 31.));
-    float neb = fbm(q / 150. + w * 2.2), neb2 = fbm(q / 70. + w * 3. + 11.);
-    c = vec3(.0015,.002,.007) + lin(uRamp[3]) * pow(smoothstep(.34, .8, neb), 2.) * .8 + lin(vec3(.1,.45,.55)) * pow(smoothstep(.45, .8, neb2), 2.) * .55 * smoothstep(.3, .6, w.x) + lin(uRamp[4]) * pow(smoothstep(.62, .85, neb * neb2 * 2.), 2.) * .6;
-    c *= 1. - .75 * smoothstep(.45, .7, fbm(q / 44. + w * 4.)) * smoothstep(.3, .6, neb);
-    for (int i = 0; i < 2; i++) { float cs = i == 0 ? 9. : 23.; vec2 r = vec2(sp.x, sp.y - uScroll * (i == 0 ? .2 : .6)) / cs, id = floor(r); float k = hash(id + float(i) * 77.); if (k > .9) { vec2 d = fract(r) - .2 - .6 * vec2(hash(id + 3.), hash(id + 8.)); c += mix(vec3(.6,.75,1.), vec3(1,.82,.6), hash(id + 1.)) * exp(-dot(d, d) * cs * cs * (i == 0 ? 1.6 : .8)) * (k - .9) * (i == 0 ? 9. : 16.) * (.75 + .25 * sin(t * 2. + k * 99.)); } }
-    return vec4(c * .9, 1);
-  } else if (uKind == 5) { // the hive floor: large cells of dark amber wax, on the same comb as the ground
-    vec2 q = p / 104., hs = vec2(1., 1.732), a = q - hs * floor(q / hs) - hs * .5, b = q - hs * .5 - hs * floor((q - hs * .5) / hs) - hs * .5;
-    vec2 g = dot(a, a) < dot(b, b) ? a : b, id = floor((q - g) * vec2(2., 1.155) + .5), ag = abs(g);
-    float hx = max(ag.x, ag.x * .5 + ag.y * .866), wall = smoothstep(.35, .44, hx), r = hash(id + 7.);
-    float soft = fbm(p / 46.), inner = 1. - smoothstep(.0, .42, length(g));
-    vec3 wax = mix(vec3(.026,.011,.004), vec3(.05,.022,.005), r) * (.85 + .3 * soft);
-    wax += vec3(.045,.017,.002) * inner * (.5 + .5 * smoothstep(.35, .7, fbm(p / 70. + vec2(0, t * .04) + r * 9.))); // light glowing through
-    vec3 rim = vec3(.105,.05,.011) * (.8 + .4 * soft);
-    c = mix(wax * (1. - .35 * seg(hx - .34, .06)), rim, wall);
-    vec3 bn = normalize(vec3(g * (1. - wall) * -.5 + n.xy * .25 * wall, 1));
-    c *= .75 + .25 * max(dot(bn, L), 0.) * sh * 1.4;
-    c += vec3(.5,.3,.12) * pow(max(dot(bn, normalize(L + v)), 0.), 28.) * .06 * sh;
-    fog = vec3(.035,.016,.006);
-  } else if (uKind == 6) { // black glass circuitry
-    vec3 bn = normalize(n + vec3(grad(p / 70.) * -.12, 0));
-    float edge = smoothstep(.03, .35, 1. - n.z);
-    vec3 R = reflect(-v, bn);
-    c = vec3(.0025,.0035,.011) + lin(uRamp[2]) * .05 * floor((h + 270.) / 8.) + env(R, .12) * fresnel(dot(bn, v), vec3(.05)) * .5 + spec(bn, v, L, sun * sh, .16, vec3(.05)) * .5;
-    vec2 q = p / 30., id = floor(q), f = fract(q) - .5; float k = hash(id), lane;
-    float ax = k < .5 ? f.x : f.y, al = k < .5 ? p.y : p.x; lane = hash(vec2(k < .5 ? id.x : id.y, floor(k * 2.) + 3.));
-    float tr = seg(ax - (floor(k * 7.) / 7. - .4) * .5, .045) * step(.25, fract(k * 13.));
-    float run = pow(fract(al / 260. - t * (.35 + lane * .5) * (lane < .5 ? 1. : -1.) + lane * 7.), 14.);
-    vec3 col = lane > .72 ? lin(uAcc) : vec3(.03,.38,.85);
-    c += col * tr * (.16 + run * 2.6) + col * exp(-abs(ax) * 16.) * run * .12 * step(.25, fract(k * 13.));
-    float pad = seg(length(f - (vec2(hash(id + 4.), hash(id + 9.)) - .5) * .5) - .12, .045) * step(.7, fract(k * 31.)); c += col * pad * .35;
-    c += vec3(.05,.22,.6) * edge * (.5 + .3 * sin(t * 2. + p.y / 40.)) * sh;
-    c *= mix(.45, 1., smoothstep(80., 190., abs(p.x - 240.)));
-    fog = vec3(.008,.014,.05);
-  } else { // solid ground
-    float e = fbm(p / 13.), fine = noise(p / 2.6);
-    vec3 k = cells(p / (uTheme == 4 ? 34. : 21.) + vec2(e * .9, noise(p / 19.) * .9));
-    vec3 bn = normalize(n * vec3(1.4,1.4,1) + vec3(grad(p / 11.) * -.32 + grad(p / 3.4) * -.1, 0));
-    if (uTheme == 4) bn = normalize(mix(bn, n, .62));
-    float level01 = clamp((h - floorZ()) / (uTheme == 2 ? 165. : uTheme == 4 ? 90. : 52.), 0., 1.), rough = .8, f0 = .03; vec3 a, extra = vec3(0);
-    if (uTheme == 4) { // snow over blue ice
-      float ice = smoothstep(.3, .12, level01 + (e - .5) * .25);
-      a = mix(vec3(.13,.18,.3), vec3(.27,.32,.42), level01) * (.9 + .2 * e);
-      a = mix(a, vec3(.022,.1,.2) + vec3(.05,.2,.3) * (1. - smoothstep(0., .1, k.x)), ice);
-      bn = normalize(mix(bn, n + vec3(grad(p / 30.) * -.12, 0), ice));
-      amb = vec3(.07,.16,.38); sun = vec3(1.35,1.15,1.); rough = mix(.7, .12, ice); f0 = .04;
-      extra = vec3(.7,.85,1.) * step(.985, hash(floor(p / 1.6))) * (1. - ice) * sh * (.35 + .35 * sin(t * 3. + p.x));
-      extra += env(reflect(-v, bn), .1) * fresnel(dot(bn, v), vec3(.05)) * ice * .8;
-      fog = vec3(.05,.12,.25);
-    } else {
-      vec3 base = lin(ramp(level01 * .75 + e * .35 - .08));
-      a = base * (.3 + .16 * fine + .2 * e) * (uTheme == 2 ? .5 : uTheme == 3 ? .7 : 1.);
-      float pebble = smoothstep(.0, .16, k.x);
-      a *= mix(.72, 1., pebble) * (.9 + .2 * k.y);
-      if (uTheme == 2) { // canyon: shaded rock between the walls, darkening to wet stone at the water
-        float above = h - level(), wet = 1. - smoothstep(1., 11. + e * 8., above);
-        a = mix(vec3(.052,.036,.032), vec3(.12,.08,.056), smoothstep(.35, .7, fbm(p / 58. + 12.))) * (.75 + .35 * fine) * mix(.6, 1., pebble) * (.8 + .4 * k.y);
-        a *= mix(1., .36, wet); rough = mix(rough, .22, wet);
-        bn = normalize(vec3(n.xy * .6 + grad(p / 9.) * -.22, 1));
-      } else if (uTheme == 3) { // glass forest: moss, clumps and shards of glass
-        vec3 k2 = cells(p / 9. + e);
-        float moss = smoothstep(.4, .62, fbm(p / 47. + 4.));
-        a = mix(a, mix(vec3(.004,.03,.022), vec3(.05,.14,.025), smoothstep(.8, .1, k2.z) * (.4 + k2.y)), moss);
-        bn = normalize(bn + vec3(grad(p / 4.) * -.5 * moss, 0));
-        float shard = step(.86, k.y) * smoothstep(.05, .2, k.x) * (1. - moss);
-        a = mix(a, vec3(.02,.12,.13), shard); rough = mix(rough, .08, shard); f0 = mix(f0, .12, shard);
-        extra = vec3(.05,.45,.4) * shard * pow(.5 + .5 * sin(t * 1.4 + k.y * 40. + p.x / 30.), 6.) * .9 + env(reflect(-v, normalize(bn + vec3((k.y - .93) * 6., (k.y - .9) * -4., 0))), .1) * shard * .25;
-      } else if (uTheme == 0) { // scrapyard: oily dirt with sheets of rusted steel trodden in
-        vec2 g = p / vec2(58., 44.), id = floor(g); float r = hash(id + 3.);
-        if (r > .55) { float an = hash(id + 8.) * 3.1; vec2 d = (fract(g) - .5) * vec2(58., 44.); d = mat2(cos(an), -sin(an), sin(an), cos(an)) * d;
-          vec2 q = abs(d) - vec2(9. + 9. * hash(id + 1.), 5. + 6. * hash(id + 2.)); float sd = max(max(q.x, q.y), (abs(d.x) + abs(d.y)) * .7 - 17.);
-          if (sd < 0.) { float rust = smoothstep(.35, .65, fbm(d / 6. + id * 7.)); a = mix(vec3(.042,.055,.07), vec3(.085,.032,.012), rust) * (.6 + .6 * fine);
-            a *= 1. - .5 * seg(fract(d.y / 4.5) - .5, .16) * step(.72, r); vec2 rv = abs(d) - vec2(7., 3.5); a *= 1. - .6 * step(dot(rv, rv), 1.4);
-            f0 = mix(.3, .04, rust); rough = mix(.35, .8, rust); bn = normalize(vec3((hash(id) - .5) * .35, (hash(id + 4.) - .5) * .35, 1) + vec3(d, 0) * .012 * seg(sd + 1.2, 2.4)); }
-          else a *= mix(.4, 1., smoothstep(0., 4., sd)); }
-        float oil = smoothstep(.6, .68, fbm(p / 33. + 77.)); a *= 1. - oil * .7; rough = mix(rough, .14, oil); bn = normalize(mix(bn, n, oil));
-        extra = env(reflect(-v, bn), .1) * oil * .08;
-      }
-      float dust = smoothstep(.5, .8, fbm(p / 76. + 19.)) * smoothstep(.85, .98, n.z) * (uTheme == 2 ? 0. : 1.); a = mix(a, lin(uRamp[4]) * .2, dust * .4);
-    }
-    float ao = mix(.5, 1., level01) * mix(.75, 1., smoothstep(0., .22, k.x));
-    c = a * (sun * max(dot(bn, L), 0.) * sh + amb * ao) + spec(bn, v, L, sun * sh, rough, vec3(f0)) * .8 + extra;
-    if (h < level()) { // the streams in canyon and forest
-      float depth = clamp((level() - h) / 18., 0., 1.);
-      vec2 d = grad(p / 17. + vec2(t * .2, t * .9)) * .5 + grad(p / 7. + vec2(-t * .4, t * 1.6)) * .25;
-      vec3 wn = normalize(vec3(-d * .35, 1)), R = reflect(-v, wn);
-      vec3 water = uTheme == 2 ? mix(vec3(.05,.06,.04), vec3(.006,.04,.045), depth) : mix(vec3(.02,.11,.1), vec3(.002,.022,.035), depth);
-      c = water * (.55 + .6 * sh) + env(R, .08) * (.05 + .5 * pow(1. - max(dot(wn, v), 0.), 3.)) + pow(max(dot(wn, normalize(L + v)), 0.), 160.) * vec3(1.7,1.35,.9) * sh;
-      c = mix(c, vec3(.14,.17,.17) * sh, (1. - smoothstep(0., .14, depth)) * smoothstep(.5, .75, fbm(p / 6. + vec2(0, t))));
-    }
+  } else if (uTheme == 8) { // backlit wax: the sun is under the floor, and things sleep in it
+    vec2 q = p / 104., hs = vec2(1., 1.732), a = q - hs * floor(q / hs) - hs * .5, b = q - hs * .5 - hs * floor((q - hs * .5) / hs) - hs * .5, g = dot(a, a) < dot(b, b) ? a : b, id = floor((q - g) * vec2(2., 1.155) + .5), ag = abs(g);
+    float hx = max(ag.x, ag.x * .5 + ag.y * .866), wall = smoothstep(.36, .43, hx), r = hash(id + 7.), r2 = hash(id + 19.), soft = fbm(p / 40.);
+    // one great light wanders under the whole floor and shows what is inside as it goes by
+    float wave = smoothstep(.34, .78, noise(p / 170. + vec2(t * .22, -t * .13))), lit = (.10 + .42 * wave + .30 * r2 * r2) * (1.25 - 1.5 * length(g)) * (.7 + .6 * soft);
+    vec3 wax = mix(vec3(.13,.020,.010), vec3(1.15,.46,.045), clamp(lit * 1.5, 0., 1.)) + vec3(.5,.3,.08) * smoothstep(.55, 1., lit);
+    if (r > .5) { // a sleeper: a curled grub behind the wax, twitching now and then
+      float an = r2 * 6.28 + sin(t * .8 + r * 30.) * .2 + .35 * smoothstep(.93, 1., sin(t * .9 + r * 50.)) * sin(t * 25.), ca = cos(an), sa = sin(an); vec2 e = mat2(ca, -sa, sa, ca) * g;
+      float th = clamp(atan(e.y, e.x), -2.2, 1.7), d = length(e - vec2(cos(th), sin(th)) * .165) - mix(.022, .082, smoothstep(-2.2, .9, th)); d = min(d, length(e - vec2(-.05, .19)) - .068);
+      float in_ = 1. - smoothstep(-.03, .02, d); wax = mix(wax, wax * vec3(.30,.12,.14) * (1. + .5 * sin(th * 12.)), in_ * .92); wax += vec3(.75,.26,.03) * seg(d - .012, .025) * (.15 + .6 * wave);
+    } else if (r < .16) { // open honey: a mirror with a slow skin
+      vec3 bn = normalize(vec3(grad(p / 25. + t * .12) * .25, 1)), R = reflect(-v, bn); wax = mix(vec3(.34,.075,.006), vec3(.95,.42,.05), smoothstep(.3, .7, noise(p / 33. + t * .1))) + vec3(1.2,.95,.55) * smoothstep(.55, .72, noise(R.xy * 5. + p / 60.)) * .4 * s.shadow; }
+    c = mix(wax * .62, vec3(.36,.115,.022) * (.55 + .5 * soft) * (.7 + .7 * wave), wall); c *= mix(.62, 1., smoothstep(.0, .05, abs(hx - .355)));
+    c *= .5 + .62 * sh; c += sunCol() * wall * pow(max(dot(normalize(n + vec3(g * .3, 0)), normalize(L + v)), 0.), 24.) * .10 * sh;
+  } else if (uTheme == 0) { // scrapyard: mauve earth at sundown, puddles full of sky, weeds taking the yard back
+    float e = fbm(p / 46.), pud = noise(p / 74. + 7.) * .74 + noise(p / 21.) * .14 + e * .10, road = 240. + 46. * sin(p.y / 260.); vec3 k = cells(p / 8.5);
+    vec3 a = mix(vec3(.105,.062,.120), vec3(.30,.175,.205), smoothstep(.3, .68, e)) * (.72 + .4 * k.y * smoothstep(.02, .2, k.x) + .2 * noise(p / 3.));
+    a *= 1. - .42 * seg(abs(p.x - road) - 19., 6.) * (.55 + .45 * smoothstep(.2, .5, abs(fract(p.y / 6.) - .5)));
+    c = a * (key * .52 + skyCol() * 1.2);
+    float weed = smoothstep(.52, .64, noise(p / 58. + 40.)) * (1. - smoothstep(.61, .64, pud)); if (weed > .01) { vec4 b = blades(p, noise(p / 70. - vec2(t * .7, t * .4))); c = mix(c, mix(vec3(.05,.045,.05), mix(vec3(.17,.13,.05), vec3(.52,.36,.13), b.y), b.x) * (key * .42 + skyCol()), b.a * weed); }
+    float wet = smoothstep(.635, .655, pud); if (wet > 0.) { vec2 wv = vec2(noise(p / 9. + t * .5), noise(p / 9. + 20. - t * .4)) - .5; float cl = smoothstep(.36, .70, noise(p / 78. + wv * .16 + vec2(t * .05, 0)) * .75 + noise(p / 33. + wv * .3) * .25); c = mix(c * .7, mix(vec3(.075,.070,.21), vec3(.60,.255,.20), cl) * (.55 + .35 * sh), wet * .92); c = mix(c, vec3(.03,.02,.04), seg(pud - .632, .012) * .5); }
+  } else if (uTheme == 1) { // harbour: one great sheet of turquoise with something alive in it
+    if (h < lv) {
+      float dep = clamp((lv - h) / 44., 0., 1.); vec2 d = grad(p / 27. + vec2(t * .35, t * .55)) * .5 + grad(p / 10. + vec2(-t * .6, t * .8)) * .2; vec3 wn = normalize(vec3(-d * .32, 1)), R = reflect(-v, wn);
+      c = mix(vec3(.055,.50,.47), vec3(.012,.185,.27), smoothstep(.1, .9, dep + (noise(p / 120.) - .5) * .5)); c *= .62 + .34 * noise(p / 46. + d * .3);
+      // a whale and her calf, down in the green
+      for (int i = 0; i < 2; i++) { float z = i == 0 ? 1. : .46, an = .55 + .18 * sin(t * .11); vec2 cc = vec2(-190. + mod(t * 21., 900.) + (i == 0 ? 0. : 34.), 560. - mod(t * 21., 900.) * .62 + (i == 0 ? 0. : 86.)), q = s.p.xy - cc + d * 5.; q = mat2(cos(an), sin(an), -sin(an), cos(an)) * q / z; q.y += sin(q.x * .022 + t * 1.5) * 7. * smoothstep(20., -110., q.x);
+        float u = (q.x + 105.) / 190., bw = u > 0. && u < 1. ? 27. * pow(u, .62) * pow(1. - u, .30) * 1.35 : 0., bd = abs(q.y) - bw; if (u < 0. || u > 1.) bd = 30.;
+        vec2 fl = vec2(q.x - 34. + abs(q.y) * .55, abs(q.y) - 34.); bd = min(bd, max(abs(fl.x) - 8. * (1. - abs(fl.y) / 30.), abs(fl.y) - 24.)); vec2 tl = vec2(q.x + 112. - abs(q.y) * .10 + abs(q.y) * .35, abs(q.y)); bd = min(bd, max(abs(tl.x) - 9. * (1. - tl.y / 36.), tl.y - 32.));
+        float in_ = 1. - smoothstep(-5., 5., bd); c = mix(c, vec3(.010,.085,.125) + vec3(.05,.13,.13) * smoothstep(12., -4., abs(q.y + 4.)) * .6, in_ * .86);
+        float br = fract(t * .13 + float(i) * .4); c += vec3(.62,.74,.72) * (1. - smoothstep(0., 3., abs(length(q - vec2(62., 0.)) - br * 70.) - 1.)) * (1. - br) * .45 * step(br, .8); }
+      c *= .55 + .55 * sh; c += vec3(.10,.22,.28) * smoothstep(.45, .75, noise(R.xy * 2. + p / 110. + t * .03)) * .30;
+      c += vec3(1.5,1.3,1.) * smoothstep(.60, .78, dot(d, vec2(-.6,-.6)) + noise(vec2(p.x / 12., p.y / 2.8 + t * 2.)) * .40) * s.shadow * .42;
+      float foam = (1. - smoothstep(0., .22, dep)) * smoothstep(.35, .7, noise(p / 7. + d) + .25 * sin(dep * 34. - t * 2.4)); c = mix(c, vec3(.60,.70,.68) * (.35 + .6 * sh), foam * .8);
+    } else c = vec3(.25,.25,.23) * (.7 + .5 * fbm(p / 26.)) * (1. - .35 * max(seg(mod(p.x, 44.) - 22., 1.2), seg(mod(p.y, 44.) - 22., 1.2))) * (key * .42 + skyCol());
+  } else if (uTheme == 2) { // canyon: terracotta, combed by the wind, a green thread of water
+    if (h < lv) { vec2 d = grad(p / 17. + vec2(0, t * 1.1)) * .5 + grad(p / 7. + vec2(0, t * 1.9)) * .2; vec3 wn = normalize(vec3(-d * .3, 1)); c = mix(vec3(.10,.42,.36), vec3(.02,.17,.19), clamp((lv - h) / 24., 0., 1.)) * (.4 + .6 * sh) + vec3(1.3,1.,.7) * smoothstep(.62, .82, dot(d, vec2(-.5,-.6)) + noise(vec2(p.x / 9., p.y / 2.6 + t * 2.)) * .38) * sh * .5; }
+    else { float rip = noise(vec2(p.x / 60. + noise(p / 50.) * 2., p.y / 5.5 + noise(p / 26.) * 3.4)), e = fbm(p / 60.); vec3 a = mix(vec3(.27,.070,.045), vec3(.56,.21,.10), smoothstep(.25, .75, e)) * (.8 + .32 * rip); a = mix(a, vec3(.30,.27,.13), smoothstep(9., 0., h - lv) * .6);
+      vec3 bn = normalize(n + vec3(.12 * (rip - .5), .5 * (rip - .5), 0)); c = a * (sunCol() * sh * max(dot(bn, L), 0.) * .46 + skyCol() * 1.1); }
+  } else if (uTheme == 4) { // ice: blue snow with rose light lying along every ridge, clear black-green ice in the hollows
+    float l1 = clamp((h + 282.) / 90., 0., 1.), rip = noise(vec2(p.x / 34. + p.y / 90. + noise(p / 60.) * 1.6, p.y / 7. - p.x / 22.)), e = fbm(p / 52.), ice = smoothstep(.30, .16, l1 + (e - .5) * .3);
+    vec3 bn = normalize(n * vec3(1.6,1.6,1.) + vec3(.25, .6, 0) * (rip - .5)); c = vec3(.40,.47,.63) * (.86 + .2 * rip) * (sunCol() * sh * pow(max(dot(bn, L), 0.), 1.5) * .40 + skyCol() * 1.05);
+    c += vec3(1.2,.9,.9) * step(.985, hash(floor(p / 1.7))) * (.5 + .5 * sin(t * 2.5 + p.x)) * sh * .35;
+    if (ice > 0.) { vec2 q = p + v.xy * 34.; vec3 k = cells(p / 52. + noise(p / 30.) * .5), k2 = cells(q / 33. + 9.); vec3 R = reflect(-v, normalize(n + vec3(grad(p / 40.) * .08, 0))); vec3 g = mix(vec3(.012,.105,.165), vec3(.05,.30,.37), smoothstep(.3, .7, fbm(q / 58. + 4.)));
+      g += vec3(.20,.42,.48) * ((1. - smoothstep(0., .03, k.x)) * .5 + (1. - smoothstep(0., .06, k2.x)) * .14); g += vec3(.5,.34,.36) * smoothstep(.5, .72, noise(R.xy * 3. + p / 90.)) * .30; c = mix(c, g * (.45 + .6 * sh), ice); }
+  } else if (uTheme == 6) { // a sea of cloud at sundown, open in places down to the real sea
+    vec2 q = p + vec2(t * 4., t * 1.5); q += (vec2(noise(q / 120.), noise(q / 120. + 31.)) - .5) * 80.; vec2 S = vec2(-.72,-.69); float D = fbm(q / 175. + 3.) + noise(q / 34.) * .07, D1 = fbm((q + S * 16.) / 175. + 3.) + noise((q + S * 16.) / 34.) * .07, D2 = fbm((q + S * 62.) / 175. + 3.);
+    float face = clamp(.46 + (D - D1) * 6.5, 0., 1.), deep = smoothstep(.36, .47, D), self_ = 1. - smoothstep(.02, .16, D2 - D);
+    vec3 cl = mix(vec3(.17,.125,.30), vec3(.80,.36,.30), face * (.35 + .65 * self_)) * (.82 + .35 * smoothstep(.4, .7, D)); cl += vec3(.55,.28,.10) * pow(face, 4.) * self_ * .5; cl *= .62 + .42 * s.shadow;
+    vec3 sea = mix(vec3(.020,.060,.150), vec3(.045,.12,.22), noise(p / 90.)) + vec3(.9,.45,.25) * smoothstep(.45, .95, noise(vec2(p.x / 13., p.y / 3.4 + t * .4)) * smoothstep(.3, .8, noise(p / 60. + 5.))) * .5; c = mix(sea, cl, deep); return vec4(c, 1);
+  } else if (uTheme == 7) { // orbit: a violet cloud between the stars, lit from inside
+    vec2 q = vec2(s.p.x - uShift * 6., s.p.y - uScroll * .35), w = vec2(fbm(q / 230.), fbm(q / 230. + 31.)); float ne = fbm(q / 170. + w * 2.4), dk = fbm(q / 60. + w * 3.);
+    c = mix(vec3(.012,.012,.055), vec3(.135,.050,.34), smoothstep(.34, .66, ne)); c += vec3(.42,.10,.40) * pow(smoothstep(.50, .74, ne), 2.) * .55 + vec3(.02,.20,.34) * smoothstep(.50, .72, w.x) * .5; c *= 1. - .6 * smoothstep(.48, .66, dk) * smoothstep(.35, .55, ne);
+    for (int i = 0; i < 2; i++) { float cs_ = i == 0 ? 11. : 29.; vec2 r = vec2(s.p.x, s.p.y - uScroll * (i == 0 ? .2 : .55)) / cs_, id = floor(r); float k = hash(id + float(i) * 77.); if (k > .82) { vec2 d = fract(r) - .2 - .6 * vec2(hash(id + 3.), hash(id + 8.)); c += mix(vec3(.6,.7,1.), vec3(1.,.8,.6), fract(k * 91.)) * exp(-dot(d, d) * cs_ * cs_ * (i == 0 ? 1.6 : .55)) * (.35 + .25 * sin(t * 2. + k * 90.)); } }
+    return vec4(c, 1);
+  } else { // core: the board itself, green lacquer in evening sun, gold under it, signals on their way
+    vec2 q = p / 22., id = floor(q), f = fract(q) - .5; float k = hash(floor(p / 110.) + 5.), dir = step(.5, k), run = dir > .5 ? p.y : p.x, acr = dir > .5 ? p.x : p.y, lane = floor(acr / 11.), lh = hash(vec2(lane, floor(run / 330.) + 40. * dir)), jog = lh > .5 ? 0. : clamp(mod(run, 330.) - 160., 0., 11.);
+    float tr = seg(mod(acr + jog, 11.) - 5.5, 3.1) * step(.28, lh), via = length(f - (vec2(hash(id + 4.), hash(id + 9.)) - .5) * .4), pad = step(.86, hash(id + 2.));
+    vec3 a = mix(vec3(.016,.090,.052), vec3(.030,.150,.066), smoothstep(.35, .65, fbm(p / 90.))) * (.94 + .1 * hash(floor(p / 1.5))); a = mix(a, vec3(.075,.235,.085), tr * .72); a = mix(a, vec3(.62,.44,.13), pad * seg(via - .20, .10)); a *= 1. - .8 * pad * (1. - smoothstep(.10, .14, via));
+    vec2 sk = abs(fract(p / vec2(220., 176.)) - .5) * vec2(220., 176.); a = mix(a, vec3(.50,.56,.46), .55 * max(seg(sk.x - 88., .9) * step(sk.y, 62.), seg(sk.y - 62., .9) * step(sk.x, 88.)) * (1. - mid)); // silk screen
+    vec3 bn = normalize(n + vec3((tr - .5) * .06 * dir, (tr - .5) * .06 * (1. - dir), 0)), R = reflect(-v, bn), H = normalize(L + v);
+    c = a * (key * .46 + skyCol() * 1.2) + env(R, .22) * (.022 + .25 * pow(1. - max(dot(bn, v), 0.), 4.)) * mix(.3, 1., sh) + sunCol() * pow(max(dot(bn, H), 0.), 70.) * .16 * sh;
+    float go = fract(run / 330. * (lh > .64 ? 1. : -1.) - t * (.25 + lh * .4) + lh * 9.); c += vec3(.95,1.,.35) * tr * step(.52, lh) * pow(go, 22.) * 1.1 * (1. - .4 * mid);
   }
-  c += a_lamp(s.p, n);
-  // low mist in the hollows and slanting shafts of light
-  float mist = smoothstep(floorZ() + 30., floorZ() - 22., h) * smoothstep(.35, .7, fbm(p / 120. + vec2(t * .05, t * .02)));
-  if (uKind != 1 && uKind != 2) c = mix(c, fog, mist * .55);
-  vec2 q = vec2(sp.x * .8 - sp.y * .66, t * 3.);
-  float shaft = smoothstep(.52, .8, noise(vec2(q.x / 62. + t * .06, 1.))) * (.6 + .4 * noise(vec2(q.x / 17. - t * .1, 5.))) * smoothstep(780., 60., sp.y);
-  c += (uKind == 2 ? vec3(.05,.012,.003) : uKind == 6 ? vec3(.004,.012,.04) : vec3(.05,.042,.03)) * shaft * (.5 + mist);
-  return vec4(c, 1);
+  c = mix(c, vec3(dot(c, vec3(.3,.55,.15))), .12 * mid); c += min(lamps(s.p, n), 1.6) * (c * .5 + .015);
+  return vec4(air(c, s.p.z, p, sh), 1);
 }`;
-  // lamps on the ground, kept apart so the terrain can call it (explosions and beams light the floor)
-  const GLSL_ALL = 'vec3 a_lamp(vec3 p, vec3 n){ return lamps(p, n) * .09; }\n' + GLSL;
 
   const POST = `
-vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
-vec3 film(vec3 x){ return pow(aces(x), vec3(1. / 2.2)); }
-vec4 cin(vec2 q){ return col(clamp(q, uPx * .6, uMax - uPx * .6)); }
-vec3 bin(vec2 q){ return bloom(clamp(q, uPx * 2.5, uMax - uPx * 4.5)).rgb; }
-vec4 post(vec2 u, vec4 c){
-  vec2 px = uPx;
-  vec3 b = bin(u);
-  vec3 w = bin(u + px * vec2(9, 3)) + bin(u + px * vec2(-9, -3)) + bin(u + px * vec2(-3, 9)) + bin(u + px * vec2(3, -9));
-  vec3 w2 = bin(u + px * vec2(17, 17)) + bin(u + px * vec2(-17, 17)) + bin(u + px * vec2(17, -17)) + bin(u + px * vec2(-17, -17));
-  vec3 glow = (b * .34 + w * .06 + w2 * .03);
-  vec2 eg = min(u, uMax - u) / (uPx * 22.); if (uOpaque < .5) glow *= clamp(min(eg.x, eg.y), 0., 1.);
+float vn(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+vec3 film(vec3 x){ x *= .92; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return pow(clamp(x, 0., 1.), vec3(1. / 2.2)); }
+const vec3 SHAFTS[10] = vec3[10](vec3(.34,.17,.09), vec3(.22,.22,.15), vec3(.26,.14,.08), vec3(.34,.24,.11), vec3(.26,.15,.15), vec3(.13,.14,.19), vec3(.20,.10,.05), vec3(0.), vec3(.30,.17,.05), vec3(.26,.26,.08));
+vec4 post(vec2 uv, vec4 c){
+  vec2 f = uv / uMax, lp = uView.xy + vec2(f.x, 1. - f.y) * uView.zw; float S = uMax.y / uPx.y / uView.w;
+  vec3 bl = bloom(uv).rgb;
   if (uOpaque > .5) {
-    vec2 f = u / uMax, d = f - .5;
-    vec3 l = c.rgb + glow * .7;
-    l *= 1. - .5 * smoothstep(.12, .52, dot(d * vec2(1, .8), d));
-    // teal shadows, warm highlights
-    float lum = dot(l, vec3(.3, .55, .15)); l *= mix(vec3(.88, 1., 1.14), vec3(1.07, 1., .92), smoothstep(.01, .35, lum));
-    vec3 o = film(l * 1.05);
-    o += (hash(u / px + fract(uT) * 431.) - .5) * .024;
-    return vec4(o, 1);
+    vec3 k = c.rgb + bl * .5;
+    // shafts of low sun falling through broken cloud
+    vec2 d = lp - vec2(uSun.x > 0. ? -150. : 630., -330.); float an = atan(d.x, d.y), sh = vn(vec2(an * 8. + uT * .06, uT * .05)) * .6 + vn(vec2(an * 19. - uT * .05, 7.)) * .4, fade = 1. - smoothstep(330., 1020., length(d));
+    k += SHAFTS[uTheme] * pow(smoothstep(.42, .82, sh), 1.6) * fade;
+    // thin cloud streaming past between you and the land
+    float wi = vn(lp / vec2(170., 260.) + vec2(uT * .12, -uT * .62)) * .6 + vn(lp / vec2(60., 110.) + vec2(uT * .2, -uT * 1.45)) * .4; k = mix(k, k * .62 + dot(k, vec3(.33)) * .3 + vec3(.075,.07,.06), smoothstep(.56, .92, wi) * (uTheme == 7 ? 0. : .6));
+    k = max(mix(vec3(dot(k, vec3(.3,.55,.15))), k, 1.14), 0.); k *= 1. - .28 * smoothstep(.55, 1.15, length((f - .5) * vec2(1.05, 1.1)) * 1.45);
+    return vec4(film(k), 1);
   }
-  float a = c.a;
-  float near = max(max(cin(u + px * vec2(1.6, 0)).a, cin(u - px * vec2(1.6, 0)).a), max(cin(u + px * vec2(0, 1.6)).a, cin(u - px * vec2(0, 1.6)).a));
-  float far = max(max(cin(u + px * vec2(3.2, 3.2)).a, cin(u - px * vec2(3.2, 3.2)).a), max(cin(u + px * vec2(3.2, -3.2)).a, cin(u + px * vec2(-3.2, 3.2)).a));
-  vec3 rgb = a > 0. ? film(c.rgb / a * 1.08) : vec3(0);
-  float lum = dot(rgb, vec3(.3, .55, .15)); rgb = clamp(mix(vec3(lum), rgb, 1.22), 0., 1.);
-  rgb = mix(rgb, rgb * rgb * (3. - 2. * rgb), .3); // a touch more contrast on the actors
-  // a fine dark edge and soft contact shade, so actors lift off any ground
-  float edge = max(near * .8, far * .28) * (1. - a);
-  vec3 out3 = rgb * a + vec3(.008, .012, .022) * edge; float oa = a + edge;
-  vec3 gl2 = film(glow * .6);
-  out3 += gl2 * (1. - out3 * .6); oa = min(1., oa + max(gl2.r, max(gl2.g, gl2.b)) * (1. - oa) * .55);
-  return vec4(min(out3, vec3(oa)), oa);
+  vec3 k = c.a > .001 ? c.rgb / c.a : vec3(0); k = film(k + bl * .28) * c.a; float a = c.a;
+  // a soft pool of shade under every fighter lifts it clear of the land
+  float near = 0.; for (int i = 0; i < 8; i++) { float q = float(i) * .7854; near += col(uv + (vec2(cos(q), sin(q)) * 4.2 + vec2(1.4, -2.)) * S * uPx).a; }
+  float halo = smoothstep(0., 7., near) * .62 * (1. - a); a += halo; k += vec3(.010,.012,.035) * halo;
+  float m = max(bl.r, max(bl.g, bl.b)); vec3 add = film(bl * .55) * smoothstep(.01, .12, m) * (1. - c.a); k += add; a = max(a, max(add.r, max(add.g, add.b)) * .6);
+  return vec4(k, min(a, 1.));
 }`;
-  const style = { name: 'remake', glsl: GLSL_ALL, post: POST, bloom: true, bloomFrom: 1.6, selfShadow: true, sun: [.42, .5], margin: 40 };
-  const has = () => GL3.ok();
 
-  // ---------- sprites: shots, pickups, icons (drawn once by the renderer) ----------
-  const spins = new Map();
-  function sprite(n) {
-    if (!has()) return ERAS[4].sprite(n);
-    let s = spins.get(n); if (s) return s;
-    const m = MODELS[n], o = { pad: 16 };
-    if (n === 'bolt' || n === 'bigbolt') Object.assign(o, { frames: 16, fps: 16, tilt: a => [.35, Math.sin(a * TAU) * .95, 0] });
-    else if (n === 'pixel') Object.assign(o, { frames: 16, fps: 12, tilt: a => [Math.sin(a * TAU) * .5, Math.cos(a * TAU) * .55, Math.sin(a * TAU) * .25], glow: a => .06 + .06 * Math.sin(a * TAU) });
-    else if (n === 'capsule' || n === 'repair') Object.assign(o, { frames: 16, fps: 12, tilt: a => [.15 + Math.sin(a * TAU) * .22, Math.cos(a * TAU) * .5, 0], glow: a => .04 + .05 * Math.sin(a * TAU * 2) });
-    else if (n === 'shot_missile' || n === 'shot_shieldmis' || n === 'shot_mortar' || n === 'shot_fist') Object.assign(o, { frames: 8, fps: 16, pad: 12, tilt: a => [.1, Math.sin(a * TAU) * .6, 0] });
-    else if (n === 'shot_saw' || n === 'shot_ball') Object.assign(o, { frames: 8, fps: 16, tilt: a => [.28 * Math.sin(a * TAU), .28 * Math.cos(a * TAU), 0] });
-    else if (n.startsWith('shot_')) Object.assign(o, { frames: 4, fps: 18, pad: 14, glow: a => .0 });
-    else if (n.startsWith('ico_')) Object.assign(o, { pad: 10, tilt: () => [.28, -.3, 0] });
-    else if (n === 'mech') o.tilt = () => [.12, 0, 0];
-    else if (m.boss) Object.assign(o, { res: 1.6 });
-    s = GL3.snap(style, n, o); spins.set(n, s); return s;
-  }
+  const style = { name: 'open world', glsl: LIGHT + SHADE + LAND, post: POST, bloom: true, bloomFrom: 1.25, selfShadow: true, sun: [.54, .5], margin: 34, theme: 3 };
+  const ok = () => GL3.ok(), SUNS = [[.52, .46], [.40, .56], [-.40, .48], [.54, .5], [.54, .40], [-.42, .54], [.50, .52], [.42, .44], [.34, .56], [-.40, .50]];
 
-  // =====================================================================
-  // ENEMY BULLETS: plasma with a white-hot core, saturated shell, hard dark edge
-  // =====================================================================
-  function shape(g, type, r, a) {
-    if (type !== 'big') r *= type === 'orb' ? 1.08 : 1.18;
-    g.beginPath();
-    if (type === 'needle') { g.moveTo(0, -r * 2); g.bezierCurveTo(r * .6, -r * 1.1, r * .95, -r * .2, r * .78, r * .75); g.bezierCurveTo(r * .55, r * 1.55, -r * .55, r * 1.55, -r * .78, r * .75); g.bezierCurveTo(-r * .95, -r * .2, -r * .6, -r * 1.1, 0, -r * 2); }
-    else if (type === 'shard') { g.moveTo(0, -r * 1.65); g.lineTo(r * .95, -r * .1); g.lineTo(0, r * 1.5); g.lineTo(-r * .95, -r * .1); }
-    else if (type === 'star') { for (let i = 0; i < 10; i++) { const q = i % 2 ? r * .62 : r * 1.28, an = a + i / 10 * TAU - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(an) * q, Math.sin(an) * q); } }
-    else g.arc(0, 0, r, 0, TAU);
-    g.closePath();
-  }
-  function bullet(type, color) {
-    return memo('b' + type + color, () => {
-      const r = BULLET_TYPES[type], h = Math.ceil(r * (type === 'needle' ? 2.3 : 1.7) + 6), size = h * 2, frames = [], light = mixHex(color, '#ffffff', .45), deep = mixHex(color, '#16002a', .32);
-      for (let f = 0; f < 6; f++) {
-        const c = mkCanvas(size * 3, size * 3), g = ctx2(c), ph = f / 6 * TAU, pulse = Math.sin(ph); g.scale(3, 3); g.translate(h, h); g.lineJoin = 'round';
-        // thin glow
-        const gr = g.createRadialGradient(0, 0, r * .8, 0, 0, r + 5); gr.addColorStop(0, rgba(color, .55 + .12 * pulse)); gr.addColorStop(1, rgba(color, 0));
-        g.fillStyle = gr; if (type === 'needle' || type === 'shard') { g.save(); g.scale(1, 1.55); g.beginPath(); g.arc(0, 0, r + 4, 0, TAU); g.fill(); g.restore(); } else { g.beginPath(); g.arc(0, 0, r + 5, 0, TAU); g.fill(); }
-        const rot = type === 'star' ? f / 6 * TAU / 5 : 0;
-        if (type === 'ring') {
-          const ring = (w, col) => { g.beginPath(); g.arc(0, 0, r - 1.4, 0, TAU); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
-          ring(6.4, '#0c0418'); ring(4.4, color); ring(2.4, light); ring(1.1, '#ffffff');
-          for (let i = 0; i < 2; i++) { const an = ph / 2 + i * Math.PI; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(Math.cos(an) * (r - 1.4), Math.sin(an) * (r - 1.4), 1.35, 0, TAU); g.fill(); }
-        } else {
-          shape(g, type, r, rot); g.lineWidth = 3; g.strokeStyle = '#0c0418'; g.stroke(); g.fillStyle = deep; g.fill();
-          g.save(); shape(g, type, r, rot); g.clip();
-          const long = type === 'needle' || type === 'shard' ? 1.6 : 1;
-          g.scale(1, long);
-          const b = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.05); b.addColorStop(0, '#ffffff'); b.addColorStop(.36 + .05 * pulse, '#ffffff'); b.addColorStop(.54, light); b.addColorStop(.74, color); b.addColorStop(1, deep);
-          g.fillStyle = b; g.beginPath(); g.arc(0, 0, r * 1.3, 0, TAU); g.fill();
-          if (type === 'big') { g.strokeStyle = rgba(color, .95); g.lineWidth = 1.5; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0, 0, r * .66, ph / 3 + i * TAU / 3, ph / 3 + i * TAU / 3 + 1.15); g.stroke(); } }
-          g.restore();
-          g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, r * .4, r * .4 * (long > 1 ? 1.9 : 1), 0, 0, TAU); g.fill();
-        }
-        frames.push(c);
-      }
-      return { frames, fps: 14, px: .5, smooth: true, w: size, h: size, ox: h, oy: h };
-    });
-  }
+  // ================================================================== life below: every place has one creature that has nothing to do with the fight
+  const M4 = () => GL3.M4, C = (h, o) => GL3.col(h, o), make = (k, f) => GL3.make('ow:' + k, f);
+  let L_ = null; // the list being filled: place, scroll, time
+  const at = (x, y, z, o = {}) => M4().trs(x, y, z - WORLD3.height(L_.i, x, y - L_.scroll), o.r || 0, o.rx || 0, o.ry || 0, o.s || 1, (o.s || 1) * (o.sy || 1), o.s || 1);
+  const add = (mesh, m) => L_.out.push({ mesh, m, stick: true }), part = (mesh, m, x, y, z, r, rx, ry, mirror) => add(mesh, M4().mul(m, M4().trs(x, y, z, r || 0, rx || 0, ry || 0, mirror ? -1 : 1)));
+  const ground = (x, y) => WORLD3.height(L_.i, x, y - L_.scroll), wrap = (v, n) => ((v % n) + n) % n;
+  const beast = (k, col, dark, o = {}) => [make(k, m => { const c = C(col), d = C(dark); m.tube([0, 11, 13], [0, -9, 14], 5.4 * (o.fat || 1), c, 7, 4.8 * (o.fat || 1)); m.tube([0, -8, 15], [0, -17, 23], 3.4, c, 6, 2.2); m.tube([0, -16, 23], [0, -24, 20], 2.5, c, 6, 1.5); m.tube([0, 11, 15], [0, 21, 11], 1.5, d, 5, .5); if (o.mane) m.tube([0, -7, 19], [0, -17, 26], 1.5, d, 5, 1); if (o.ears) for (const q of [-1, 1]) m.tube([q * 1.6, -16, 24], [q * 2.6, -15, 29], 1.2, d, 4, .2); }),
+    make(k + 'leg', m => { const d = C(dark); m.tube([-3.6, 0, 0], [-3.6, 1.5, -13], 1.7, d, 5, .9); m.tube([3.6, 0, 0], [3.6, -1.5, -13], 1.7, d, 5, .9); })];
+  const walk = ([body, leg], x, y, r, s, ph, reach) => { const m = at(x, y, ground(x, y) + Math.abs(Math.sin(ph)) * 2.2 * reach * s, { r, s, rx: Math.sin(ph * 2) * .06 * reach }); add(body, m); part(leg, m, 0, -7, 13, 0, Math.sin(ph) * reach, 0); part(leg, m, 0, 9, 13, 0, Math.sin(ph + 2.2) * reach, 0); };
+  const wings = (body, wing, m, a) => { add(body, m); part(wing, m, 0, 0, 0, 0, 0, a); part(wing, m, 0, 0, 0, 0, 0, -a, true); };
+  const LIFE = {
+    0(t) { // two yard dogs trotting down the track
+      const d = beast('dog', '#5a3a2c', '#241a20', { ears: true }), u = wrap(t * 36, 1150); for (let k = 0; k < 2; k++) { const y = 850 - u + k * 52, wy = y - L_.scroll, f = v => 240 + 46 * Math.sin(v / 260) + (k ? 26 : -4) + Math.sin(t * .7 + k * 2) * 7, x = f(wy); walk(d, x, y, Math.atan2(f(wy - 6) - f(wy), 6), k ? .78 : .95, t * 9 + k * 2, .62); } },
+    2(t) { // wild horses at a gallop beside the river
+      const kind = [beast('horse', '#1e0f12', '#0c070a', { mane: true }), beast('mare', '#e0c49a', '#6a4632', { mane: true }), beast('grey', '#f2ece2', '#8a7c74', { mane: true })], u = wrap(t * 74, 1300), river = v => 240 + 62 * Math.sin(v / 330) + 30 * Math.sin(v / 139 + 2);
+      for (let k = 0; k < 8; k++) { const y = 860 - u + [0, 26, 44, 66, 82, 104, 128, 150][k], wy = y - L_.scroll, f = v => river(v) + [44, 62, 40, 58, 36, 52, 45, 60][k] + Math.sin(t * .9 + k * 2) * 4; walk(kind[k * 5 % 3], f(wy), y, Math.atan2(f(wy - 8) - f(wy), 8), 1.22 - (k % 3) * .1, t * 13 + k * 1.7, .95); } },
+    3(t) { // cranes crossing under the fight
+      const body = make('crane', m => { const o = C('#f6f4ee', { mat: 4 }); m.tube([0, 9, 0], [0, -7, 0], 1.2, o, 5, 2.4); m.tube([0, -7, 0], [0, -17, 1], 1.6, o, 5, .7); m.tube([0, 9, 0], [0, 19, 0], .7, C('#2b2730'), 4, .4); }), wing = make('cranewing', m => { const o = C('#f6f4ee', { mat: 4 }), d = C('#2b2730'); m.quad([0, -5, 0], [15, -7, 0], [15, 4, 0], [0, 5, 0], o); m.quad([15, -7, 0], [29, -1, 0], [25, 6, 0], [15, 4, 0], d); }), u = wrap(t * 34 + 160, 1100) - 160;
+      for (let k = 0; k < 7; k++) { const rank = k + 1 >> 1, q = k % 2 ? 1 : -1; wings(body, wing, at(u - rank * 24 + q * rank * 13, 640 - u * .62 + rank * 24 + q * rank * 17 + Math.sin(t * .8 + k) * 5, -112 + Math.sin(t * .7 + k * 2) * 6, { r: .98, s: .85 }), Math.sin(t * 4.2 - k * .8) * .55); } },
+    4(t) { // penguins in single file, rocking from foot to foot; every few steps one gives up and slides
+      const up = make('peng', m => { const k = C('#141824'), w = C('#e8e4dc', { mat: 4 }); m.dome(0, 0, 5, 4.6, 0, 15, k, 9); m.dome(0, -2.6, 3.6, 2.8, 1, 11, w, 8); m.dome(0, -.5, 3.2, 3.2, 12, 19, k, 8); m.tube([0, -3, 16], [0, -7, 15.4], 1, C('#e8842a'), 4, .3); for (const q of [-1, 1]) m.tube([q * 4.6, 0, 11], [q * 7.4, 1.5, 4], 1.3, k, 4, .6); });
+      const per = 1500, top = wrap(L_.scroll + 500, per) - 320; for (let k = 0; k < 11; k++) { const x = wrap(t * 13 + 300 - k * 22, 640) - 80, y = top + 40 * Math.sin(x / 90) + (k % 3) * 3, sl = k === 6; add(up, at(x, y, ground(x, y) + (sl ? 4 : 0), { r: Math.PI / 2 + (sl ? 0 : .05), s: 1.15, ry: sl ? 0 : Math.sin(t * 6 + k * 1.3) * .22, rx: sl ? -1.35 : 0 })); } },
+    6(t) { // rays that swim in cloud
+      const body = make('ray', m => { const c = C('#2c3a62'); m.tube([0, 16, 0], [0, -14, 0], 3, c, 7, 6); m.tube([0, 16, 0], [0, 62, 2], 1.6, c, 5, .2); for (const q of [-1, 1]) m.tube([q * 5, -15, 0], [q * 7, -25, -2], 1.8, c, 5, .8); }), wing = make('raywing', m => { const c = C('#2c3a62'), e = C('#5b6da0'); m.quad([0, -14, 2], [24, -7, 2], [22, 8, 0], [0, 18, 1], c); m.flat([24, -7, 2], [54, 8, 0], [22, 8, 0], c); m.quad([24, -7, 2.4], [54, 8, .4], [52, 9, .4], [23, -4, 2.4], e); });
+      for (let k = 0; k < 3; k++) { const u = wrap(t * 26 + k * 78, 1240) - 200, x = 420 - u * .42 + k * 46 + Math.sin(t * .5 + k) * 14, y = 800 - u, fl = Math.sin(t * 1.7 - k * .9); wings(body, wing, at(x, y, -118 - k * 16 + fl * 5, { r: -.40 + Math.cos(t * .5 + k) * .1, s: [1, .72, .58][k], ry: Math.sin(t * .5 + k) * .2 }), .12 + fl * .42); } },
+    9(t) { // the first bug anyone found in a computer: a moth
+      const body = make('moth', m => { const c = C('#d8c8a0', { mat: 4 }); m.tube([0, 13, 0], [0, -2, 1], 1.6, C('#a88c62'), 7, 3.6); m.tube([0, -2, 1], [0, -11, 1], 4, c, 7, 2.6); for (const q of [-1, 1]) { m.tube([q, -11, 2], [q * 9, -21, 3], .8, C('#6a5638'), 4, .3); } }), wing = make('mothwing', m => { const a = C('#cbb88c'), b = C('#8a7048'), d = C('#3a2c20'); m.quad([1, -9, 1], [30, -19, 0], [33, -4, 0], [1, 1, 1], a); m.quad([30, -19, .3], [35, -16, .3], [36, -3, .3], [33, -4, .3], b); m.quad([1, 0, .5], [28, 0, -.3], [20, 17, -.3], [2, 9, .5], b); for (const [x, y] of [[21, -10], [15, 6]]) { m.quad([x - 3.4, y, 1.4], [x, y - 3.4, 1.4], [x + 3.4, y, 1.4], [x, y + 3.4, 1.4], d); } });
+      const x = 240 + Math.sin(t * .31) * 150 + Math.sin(t * 1.9) * 16, y = 380 + Math.sin(t * .23 + 1) * 250 + Math.cos(t * 2.3) * 14, rest = smooth(.75, .9, Math.sin(t * .4)); wings(body, wing, at(x, y, -108, { r: Math.sin(t * .43) * 1.2, s: 1.25 }), rest * .1 + (1 - rest) * (.25 + Math.sin(t * 15) * .75)); }
+  };
+  const flock = (i, scroll, t) => { if (!LIFE[i]) return []; L_ = { i, scroll, out: [] }; LIFE[i](t); return L_.out; };
+  const setPlace = (i, t) => { const s = SUNS[i]; style.theme = i; style.sun = [s[0] + Math.sin(t * .05) * .05, s[1] + Math.cos(t * .04) * .05]; };
+  const shoot = (i, scroll, shift, t, view, scale, scene = {}) => { setPlace(i, t); return GL3.render({ style, items: [...WORLD3.items(i, scroll, t), ...flock(i, scroll, t)], casters: scene.casters, lights: scene.lights, world: { theme: i, scroll, shift }, view, scale, t, clear: [.1, .1, .1, 1] }); };
+  const liveWorld = (ctx, i, scroll, shift, t, scene) => { if (!ok()) return false; const r = shoot(i, scroll, shift, t, [0, 0, W, H], GL3.scale(ctx), scene); if (!r) return false; ctx.imageSmoothingEnabled = true; ctx.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, W, H); return true; };
+  const worldShot = i => !ok() ? ERAS[4].world(i).base : memo('w' + i, () => { const c = mkCanvas(512, 960), r = shoot(i, 660, 0, 1.2, [13, -8, 454, 851], 512 / 454); if (r) c.getContext('2d').drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, 512, 960); return c; });
 
-  // =====================================================================
-  // EXPLOSIONS: raymarched fire and smoke, baked into many frames
-  // =====================================================================
+  // enemies sit a step darker than the land, the hero and his bots a step brighter
+  const foeTint = n => { const k = (n.startsWith('boss') ? .56 : n.startsWith('mini') ? .66 : .8) * (style.theme === 7 ? 1.25 : 1); return [WING.has(n) ? -k : k, k * .95, Math.min(.98, k * 1.05)]; };
+  const stage = GL3.live(style), WING = new Set(['boss_mantis', 'boss_hive', 'wasp', 'jelly', 'mini_eye', 'courier', 'moth', 'ant', 'guard']), OWN = n => n === 'mech' || n.startsWith('bot_');
+  const live = { ...stage, add: (n, x, y, p, o = {}) => stage.add(n, x, y, p, { ...o, tint: OWN(n) ? [1.06, 1.06, 1.08] : foeTint(n), flash: o.flash ? [o.flash[0], o.flash[1], o.flash[2], o.flash[3] * o.flash[3] * .8 + o.flash[3] * .1] : null }) };
+  const SPIN = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 };
+  const sprite = n => !ok() ? ERAS[4].sprite(n) : memo('s' + n, () => { setPlace(3, 0); return SPIN[n] ? GL3.snap(style, n, { frames: 20, fps: 18, res: 3, tilt: a => [-.25, Math.sin(a * TAU) * .8, 0] }) : MODELS[n].group === 'icons' ? crisp(GL3.snap(style, n, { res: 7 })) : GL3.snap(style, n, { res: MODELS[n].boss ? 2 : 3 }); });
+  // icons are printed large in the hangar: drop the pool of shade that fighters carry
+  function clean(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 3; i < a.length; i += 4) a[i] = clamp((a[i] / 255 - .66) / .3) * 255; g.putImageData(d, 0, 0); return c; }
+  function crisp(s) { for (const k in s) if (s[k] && s[k].getContext) clean(s[k]); else if (Array.isArray(s[k])) for (const c of s[k]) if (c && c.getContext) clean(c); return s; }
+
+  // ================================================================== enemy bullets: a hard white heart in a coloured lens with a night-dark rim
+  const outline = (g, type, r, a = 0) => { g.beginPath();
+    if (type === 'needle') { const l = r * 2.1, w = r * .74; g.moveTo(0, -l); g.bezierCurveTo(w * .5, -l * .5, w * 1.2, l * .05, w, l * .42); g.quadraticCurveTo(w * .5, l * .8, 0, l * .8); g.quadraticCurveTo(-w * .5, l * .8, -w, l * .42); g.bezierCurveTo(-w * 1.2, l * .05, -w * .5, -l * .5, 0, -l); }
+    else if (type === 'shard') { g.moveTo(0, -r * 1.8); g.lineTo(r * .95, -r * .1); g.lineTo(0, r * 1.4); g.lineTo(-r * .95, -r * .1); g.closePath(); }
+    else if (type === 'star') { for (let i = 0; i < 12; i++) { const q = -TAU / 4 + a + i / 12 * TAU, k = i % 2 ? r * .74 : r * 1.35; g.lineTo(Math.cos(q) * k, Math.sin(q) * k); } g.closePath(); }
+    else g.arc(0, 0, r, 0, TAU); };
+  const bullet = (type, color) => memo('b' + type + color, () => {
+    const r = BULLET_TYPES[type], h = Math.ceil(r * (type === 'needle' ? 2.2 : 1.8) + 8), frames = [], n = 8, long = type === 'needle' || type === 'shard' ? 1.7 : 1;
+    for (let f = 0; f < n; f++) { const [c, g] = frame(h * 2, h * 2, 3), ph = f / n * TAU, rot = type === 'star' ? f / n * TAU / 6 : 0; g.translate(h, h); g.lineJoin = 'round';
+      g.save(); g.scale(1, long > 1 ? 1.5 : 1); let q = g.createRadialGradient(0, 0, r * .6, 0, 0, r + 6.5); q.addColorStop(0, 'rgba(10,4,24,.75)'); q.addColorStop(.45, 'rgba(10,4,24,.42)'); q.addColorStop(1, 'rgba(10,4,24,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r + 6.5, 0, TAU); g.fill(); g.restore();
+      outline(g, type, r + .4, rot); g.lineWidth = 2.8; g.strokeStyle = '#0d0418'; g.stroke(); g.fillStyle = color; g.fill();
+      g.save(); outline(g, type, r + .4, rot); g.clip();
+      q = g.createLinearGradient(0, -r * long, 0, r * long); q.addColorStop(0, mixHex(color, '#ffffff', .5)); q.addColorStop(.5, color); q.addColorStop(1, mixHex(color, '#1a0030', .35)); g.fillStyle = q; g.fillRect(-h, -h, h * 2, h * 2);
+      g.strokeStyle = rgba(mixHex(color, '#ffffff', .75), .9); g.lineWidth = Math.max(.9, r * .13); g.beginPath(); g.ellipse(0, 0, r * .82, r * .82 * long, 0, ph, ph + 1.5); g.stroke(); g.restore();
+      if (type === 'ring') { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * .72, 0, TAU); g.arc(0, 0, r * .42, 0, TAU, true); g.fill(); g.fillStyle = '#0d0418'; g.beginPath(); g.arc(0, 0, r * .4, 0, TAU); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(0, 0, r * .2 + .5 * Math.sin(ph), 0, TAU); g.fill(); }
+      else { g.save(); g.shadowColor = '#fff'; g.shadowBlur = 5; g.fillStyle = '#ffffff'; const k = .5 + .04 * Math.sin(ph); if (type === 'star') { outline(g, type, r * k, rot); } else { g.beginPath(); g.ellipse(0, 0, r * k * (long > 1 ? .8 : 1), r * k * long, 0, 0, TAU); } g.fill(); g.restore(); }
+      frames.push(c); }
+    return { frames, fps: 18, px: .5, smooth: true, w: h * 2, h: h * 2, ox: h, oy: h };
+  });
+
+  // the shield is a thin lens: only its rim and one highlight show, so the hero stays clear inside
+  const lens = r => memo('l' + r, () => { const [c, g] = frame(r * 2 + 12, r * 2 + 12, 3); g.translate(r + 6, r + 6); const q = g.createRadialGradient(0, 0, r * .74, 0, 0, r + 1); q.addColorStop(0, 'rgba(120,220,255,0)'); q.addColorStop(.8, 'rgba(120,220,255,.22)'); q.addColorStop(1, 'rgba(210,246,255,.75)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.strokeStyle = 'rgba(8,20,48,.5)'; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, r + 1.2, 0, TAU); g.stroke(); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.2; g.beginPath(); g.arc(0, 0, r - 3.5, Math.PI * 1.1, Math.PI * 1.38); g.stroke(); g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, r - 3.5, Math.PI * .12, Math.PI * .3); g.stroke(); return c; });
+  const shield = (g, x, y, r, k, t) => { if (k <= 0) return; const R = Math.round(r), a = g.globalAlpha, s = 1 + .012 * Math.sin(t * 5); g.save(); g.globalAlpha = a * (.35 + .6 * k); g.translate(x, y); g.rotate(Math.sin(t * .7) * .12); g.scale(s, s); g.drawImage(lens(R), -R - 6, -R - 6, R * 2 + 12, R * 2 + 12); g.restore(); };
+
+  // ================================================================== blasts: sunlit cloud over a white-hot heart, raymarched once and kept as film
   let BG = null;
   function baker() {
-    if (BG !== null) return BG;
+    if (BG !== null) return BG; BG = false;
     try {
-      const cv = mkCanvas(8, 8), gl = cv.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) return BG = false;
-      const vs = `#version 300 es
-out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * 2. - 1.; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
+      const cv = mkCanvas(8, 8), gl = cv.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) return BG;
       const fs = `#version 300 es
 precision highp float; precision highp sampler3D; in vec2 uv; out vec4 o; uniform sampler3D uN; uniform float uK, uSeed;
 float n3(vec3 p){ return texture(uN, p / 32.).r; }
-float fbm(vec3 p){ return n3(p) * .52 + n3(p * 2.1 + 7.) * .27 + n3(p * 4.3 + 19.) * .14 + n3(p * 8.7) * .07; }
+float fbm(vec3 p){ return n3(p) * .5 + n3(p * 2.1 + 7.) * .27 + n3(p * 4.3 + 19.) * .15 + n3(p * 8.7) * .08; }
+float body(vec3 p, float grow){ float l = length(p); vec3 dir = p / max(l, .01); return grow * (.6 + .6 * n3(dir * 2.4 + uSeed * 3.)) - l + (fbm(p * (4.6 - 1.8 * uK) + uSeed - dir * uK * 3.) - .5) * .95 - max(0., uK - .4) * 1.2 * n3(p * 3.4 + 31.); }
 void main(){
-  vec2 q = uv * 1.08; q.y += uK * .07;
-  float r2 = dot(q, q); if (r2 >= 1.) { o = vec4(0); return; }
-  float grow = .34 + .62 * (1. - pow(1. - min(uK * 1.45, 1.), 3.)), zz = sqrt(1. - r2);
-  vec3 col = vec3(0); float acc = 0.; const int N = 28; float st = 2. * zz / float(N);
-  float jit = fract(sin(dot(uv, vec2(12.99, 78.23))) * 43758.5);
-  for (int i = 0; i < N; i++) {
-    vec3 p = vec3(q, zz - (float(i) + jit * .8) * st);
-    float l = length(p); vec3 dir = p / max(l, .01);
-    vec3 w = p * (4.2 - 1.6 * uK) + uSeed - dir * uK * 3.5;
-    float nz = fbm(w), bulge = n3(dir * 2.6 + uSeed * 3.);
-    float d = grow * (.62 + .55 * bulge) - l + (nz - .5) * .95 - max(0., uK - .45) * 1.15 * n3(w * .8 + 31.);
-    if (d <= 0.) continue;
-    float a = 1. - exp(-d * st * mix(26., 11., uK));
-    float heat = clamp(1.3 - uK * 2.1 + d * 1.5 - l * .3 + (nz - .55) * 2.6, 0., 1.4);
-    float lit = clamp(.5 + (d - max(0., grow * (.62 + .55 * bulge) - length(p + vec3(-.11, .13, .09)) + (fbm(w + vec3(-.45, .55, .35)) - .5) * .95)) * 3.4, 0., 1.);
-    vec3 smoke = mix(vec3(.045,.042,.05), vec3(.34,.31,.3), lit) + vec3(.5,.17,.03) * max(0., heat) * 1.4 * (1. - lit * .5);
-    vec3 fire = heat < .55 ? mix(vec3(.5,.04,.0), vec3(1.,.36,.02), (heat - .22) / .33) : heat < .85 ? mix(vec3(1.,.36,.02), vec3(1.,.8,.2), (heat - .55) / .3) : mix(vec3(1.,.8,.2), vec3(1.,.98,.86), (heat - .85) / .4);
-    vec3 c = mix(smoke, fire, smoothstep(.2, .5, heat));
-    col += c * a * (1. - acc); acc += a * (1. - acc); if (acc > .985) break;
-  }
-  float fade = 1. - smoothstep(.6, 1., uK);
-  col *= fade; acc *= fade;
-  // hot halo and the first flash
-  float halo = pow(max(0., 1. - sqrt(r2) / min(1., grow * 1.25)), 1.6) * max(0., 1. - uK * 1.7);
-  col += vec3(1.,.55,.16) * halo * .75 * (1. - acc * .4); acc += halo * .7 * (1. - acc);
-  float flash = max(0., 1. - uK * 7.) * smoothstep(.75, 0., sqrt(r2));
-  col = mix(col, vec3(1.,.97,.9), min(1., flash * 1.6)); acc = max(acc, min(1., flash * 1.6));
+  vec2 q = uv * 1.08; float r2 = dot(q, q); if (r2 >= 1.) { o = vec4(0); return; }
+  float grow = .30 + .66 * (1. - pow(1. - min(uK * 1.5, 1.), 3.)), zz = sqrt(1. - r2), acc = 0.; vec3 col = vec3(0); const int N = 26; float st = 2. * zz / float(N), jit = fract(sin(dot(uv, vec2(12.99, 78.23))) * 43758.5);
+  for (int i = 0; i < N; i++) { vec3 p = vec3(q, zz - (float(i) + jit * .8) * st); float d = body(p, grow); if (d <= 0.) continue;
+    float a = 1. - exp(-d * st * mix(30., 10., uK)), heat = clamp(1.35 - uK * 2.5 + d * 1.3 - length(p) * .5, 0., 1.4), lit = clamp(.5 + (d - max(0., body(p + vec3(-.13, .15, .09), grow))) * 3.6, 0., 1.);
+    vec3 smoke = mix(vec3(.12,.15,.30), vec3(1.,.93,.82), smoothstep(.05, .9, lit)) + vec3(.9,.25,.03) * heat * .8;
+    vec3 fire = heat < .6 ? mix(vec3(.95,.20,.03), vec3(1.,.52,.08), heat / .6) : mix(vec3(1.,.52,.08), vec3(1.,.98,.86), (heat - .6) / .4);
+    col += mix(smoke, fire, smoothstep(.16, .5, heat)) * a * (1. - acc); acc += a * (1. - acc); if (acc > .985) break; }
+  float fade = 1. - smoothstep(.42, .97, uK); col *= fade; acc *= fade;
+  float flash = min(1., max(0., 1. - uK * 8.) * smoothstep(.8, 0., sqrt(r2)) * 1.8); col = mix(col, vec3(1.,.98,.92), flash); acc = max(acc, flash);
   o = vec4(min(col, vec3(acc)), acc);
-}`;
-      const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('era6 boom: ' + gl.getShaderInfoLog(q)); return BG = false; } gl.attachShader(p, q); }
-      gl.linkProgram(p); gl.useProgram(p);
-      const tx = gl.createTexture(), data = new Uint8Array(32 * 32 * 32), r = rng(606); for (let i = 0; i < data.length; i++) data[i] = r() * 256 | 0;
-      gl.bindTexture(gl.TEXTURE_3D, tx); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 32, 32, 32, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+}`, vs = `#version 300 es
+out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * 2. - 1.; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
+      const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('era6 boom: ' + gl.getShaderInfoLog(q)); return BG; } gl.attachShader(p, q); }
+      gl.linkProgram(p); gl.useProgram(p); const data = new Uint8Array(32768), r = rng(77); for (let i = 0; i < data.length; i++) data[i] = r() * 256 | 0;
+      gl.bindTexture(gl.TEXTURE_3D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 32, 32, 32, 0, gl.RED, gl.UNSIGNED_BYTE, data);
       for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.REPEAT); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       BG = { cv, gl, k: gl.getUniformLocation(p, 'uK'), seed: gl.getUniformLocation(p, 'uSeed') };
-    } catch (e) { BG = false; }
-    return BG;
+    } catch { BG = false; } return BG;
   }
-  function boom(size) {
-    if (memoMap.has('x' + size)) return memoMap.get('x' + size);
-    const B = baker(); if (!B || B.gl.isContextLost()) return ERAS[4].boom(size);
-    return memo('x' + size, () => {
-      const d = [44, 90, 190][size], res = [2, 1.5, 1.1][size], n = [18, 24, 30][size], px = Math.round(d * res), { cv, gl } = B, rand = rng(61 + size);
-      cv.width = cv.height = px; gl.viewport(0, 0, px, px);
-      const bits = []; for (let i = 0; i < [10, 22, 46][size]; i++) bits.push([rand() * TAU, .4 + rand() * .62, rand(), rand()]);
-      const frames = [];
-      for (let f = 0; f < n; f++) {
-        const k = f / (n - 1), c = mkCanvas(px, px), g = ctx2(c);
-        gl.uniform1f(B.k, k * .97); gl.uniform1f(B.seed, 3.7 + size * 5.1); gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(cv, 0, 0);
-        const R = px / 2; g.lineCap = 'round';
-        // thin pressure wave
-        if (k < .4) { g.strokeStyle = `rgba(255,236,210,${(1 - k / .4) * .5})`; g.lineWidth = Math.max(1, px * .018 * (1 - k * 2)); g.beginPath(); g.arc(R, R, R * (.25 + Math.pow(k / .4, .6) * .72), 0, TAU); g.stroke(); }
-        for (const e of bits) {
-          const u = clamp(k * (1.05 + e[2] * .6)), q = (1 - Math.pow(1 - u, 2.4)) * e[1] * .93, al = clamp((1 - u) * 1.9); if (al <= .02) continue;
-          const x = R + Math.cos(e[0]) * q * R, y = R + Math.sin(e[0]) * q * R + u * u * R * .16, len = px * .12 * (1 - u) * e[1] + 1.5;
-          if (e[3] > .72) { g.save(); g.translate(x, y); g.rotate(e[0] + k * 14 * (e[2] - .5)); const s = px * (.014 + e[2] * .016); g.fillStyle = `rgba(30,26,30,${al})`; g.fillRect(-s, -s * .6, s * 2, s * 1.2); g.fillStyle = `rgba(255,150,60,${al * (1 - u)})`; g.fillRect(-s, -s * .6, s * 2, s * .4); g.restore(); continue; }
-          const grd = g.createLinearGradient(x, y, x - Math.cos(e[0]) * len, y - Math.sin(e[0]) * len); grd.addColorStop(0, `rgba(255,246,205,${al})`); grd.addColorStop(.35, `rgba(255,150,40,${al * .85})`); grd.addColorStop(1, 'rgba(255,80,20,0)');
-          g.strokeStyle = grd; g.lineWidth = Math.max(1.2, px * .012); g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(e[0]) * len, y - Math.sin(e[0]) * len); g.stroke();
-        }
-        // anamorphic flare on the first frames
-        if (size && k < .2) { const a = 1 - k / .2, l = R * .98; const grd = g.createLinearGradient(R - l, 0, R + l, 0); grd.addColorStop(0, 'rgba(120,200,255,0)'); grd.addColorStop(.5, `rgba(235,246,255,${a})`); grd.addColorStop(1, 'rgba(120,200,255,0)'); g.fillStyle = grd; g.fillRect(R - l, R - px * .007, l * 2, px * .014); }
-        frames.push(c);
-      }
-      return { frames, fps: [n / .36, n / .52, n / .92][size], px: 1 / res, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 };
-    });
-  }
+  const boom = size => { const B = baker(); if (!B || B.gl.isContextLost()) return ERAS[4].boom(size); return memo('x' + size, () => {
+    const d = [48, 100, 210][size], res = [2, 1.6, 1.2][size], n = [18, 24, 30][size], px = Math.round(d * res), { cv, gl } = B, r = rng(40 + size), frames = [], R = px / 2; cv.width = cv.height = px; gl.viewport(0, 0, px, px);
+    const bits = Array.from({ length: [9, 18, 40][size] }, () => [r() * TAU, .45 + r() * .55, r(), r()]);
+    for (let f = 0; f < n; f++) { const k = f / (n - 1), c = mkCanvas(px, px), g = c.getContext('2d'); gl.uniform1f(B.k, k * .97); gl.uniform1f(B.seed, 2.3 + size * 4.7); gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(cv, R * .08, R * .08, px * .92, px * .92); g.lineCap = 'round';
+      if (k < .45) { const u = Math.pow(k / .45, .55); g.strokeStyle = `rgba(20,24,50,${(1 - u) * .5})`; g.lineWidth = px * .035 * (1 - u) + 1; g.beginPath(); g.arc(R, R, R * (.2 + u * .74) + 1, 0, TAU); g.stroke(); g.strokeStyle = `rgba(255,250,236,${(1 - u) * .95})`; g.lineWidth = px * .02 * (1 - u) + .8; g.beginPath(); g.arc(R, R, R * (.2 + u * .74), 0, TAU); g.stroke(); }
+      if (k > .05) for (const e of bits) { const u = clamp(k * (1 + e[2] * .7)), q = .12 + (1 - Math.pow(1 - u, 2.6)) * e[1] * .84, al = clamp((1 - u) * 2), len = px * .13 * (1 - u) * (1 - u) + 1.5; if (al < .03) continue; const cx = Math.cos(e[0]), sy = Math.sin(e[0]), x = R + cx * q * R, y = R + sy * q * R + u * u * R * .12; g.lineWidth = Math.max(1.3, px * (.008 + .010 * e[3]) * (1 - u * .5)); g.strokeStyle = `rgba(255,${120 + 90 * (1 - u) | 0},40,${al * .85})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x - cx * len, y - sy * len); g.stroke(); g.strokeStyle = `rgba(255,252,235,${al})`; g.lineWidth *= .55; g.beginPath(); g.moveTo(x, y); g.lineTo(x - cx * len * .5, y - sy * len * .5); g.stroke(); }
+      frames.push(c); }
+    return { frames, fps: [n / .36, n / .55, n / .98][size], px: 1 / res, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 }; }); };
 
-  // =====================================================================
-  // LIVE EFFECTS
-  // =====================================================================
-  const soft = color => memo('g' + color, () => {
-    const c = mkCanvas(64, 64), g = ctx2(c), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, rgba(color, 1)); r.addColorStop(.25, rgba(color, .55)); r.addColorStop(.6, rgba(color, .14)); r.addColorStop(1, rgba(color, 0));
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c;
-  });
-  const glow = (g, x, y, rx, ry, col, a) => { const k = g.globalAlpha; g.globalAlpha = k * a; g.drawImage(soft(col), x - rx, y - ry, rx * 2, ry * 2); g.globalAlpha = k; };
-  const streakImg = color => memo('s' + color, () => {
-    const c = mkCanvas(96, 24), g = ctx2(c), tail = g.createLinearGradient(0, 0, 96, 0);
-    tail.addColorStop(0, rgba(color, 0)); tail.addColorStop(.7, rgba(color, .95)); tail.addColorStop(1, rgba(color, .4));
-    g.fillStyle = tail; g.beginPath(); g.moveTo(0, 12); g.quadraticCurveTo(70, 4, 88, 6); g.quadraticCurveTo(96, 12, 88, 18); g.quadraticCurveTo(70, 20, 0, 12); g.fill();
-    g.drawImage(soft(color), 52, -8, 44, 40);
-    const hot = g.createLinearGradient(30, 0, 92, 0); hot.addColorStop(0, 'rgba(255,255,255,0)'); hot.addColorStop(.7, 'rgba(255,255,255,1)'); hot.addColorStop(1, 'rgba(255,255,255,.9)');
-    g.fillStyle = hot; g.beginPath(); g.ellipse(64, 12, 26, 3.4, 0, 0, TAU); g.fill();
-    return c;
-  });
-  function spark(g, x, y, size, color, life, rot = 0) {
-    if (life <= 0) return;
-    const s = size * (.45 + life * .75), c = Math.cos(rot), n = Math.sin(rot), a = g.globalAlpha;
-    g.globalAlpha = a * Math.min(1, life * 1.9);
-    g.transform(c, n, -n, c, x, y);
-    g.drawImage(streakImg(color), -s * 4.2, -s * .75, s * 5.4, s * 1.5);
-    g.transform(c, -n, n, c, -(c * x + n * y), n * x - c * y);
+  // ================================================================== things in the air: petals, ash, pollen; a few large ones pass close to the lens, out of focus
+  const mote = (kind, col, soft) => memo('m' + kind + col + soft, () => { const [c, g] = frame(32, 32, 2); g.translate(16, 16); if (soft) { const q = g.createRadialGradient(0, 0, 0, 0, 0, 15); q.addColorStop(0, rgba(col, .55)); q.addColorStop(.72, rgba(col, .42)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fill(); }
+    else if (kind === 'petal') { const q = g.createLinearGradient(-10, -10, 10, 10); q.addColorStop(0, mixHex(col, '#ffffff', .6)); q.addColorStop(1, mixHex(col, '#7a2040', .25)); g.fillStyle = q; g.beginPath(); g.moveTo(0, 13); g.bezierCurveTo(-13, 3, -9, -12, -2, -11); g.lineTo(0, -8); g.lineTo(2, -11); g.bezierCurveTo(9, -12, 13, 3, 0, 13); g.fill(); }
+    else { const q = g.createRadialGradient(0, 0, 0, 0, 0, 13); q.addColorStop(0, '#fffaf0'); q.addColorStop(.25, col); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 13, 0, TAU); g.fill(); } return c; });
+  const HX = Array.from({ length: 200 }, (_, i) => { const v = Math.sin(i * 127.1 + 3.3) * 43758.5; return v - Math.floor(v); }), AIR = [['ember', '#ffcf9a', 20, 16, 14], ['ember', '#e8fbf6', 14, 40, 30], ['ember', '#ffb27a', 24, 14, 46], ['petal', '#f4b6bd', 26, 70, 22], ['flake', '#eef4ff', 34, 60, 34], ['ember', '#ff7a24', 26, -38, 14], ['ember', '#ffd9c4', 14, 60, 20], null, ['ember', '#ffd27a', 24, 24, 10], ['ember', '#e8ffb0', 18, -10, 8]];
+  function weather(g, i, t, scroll = 0) {
+    const A = AIR[i]; if (!A) return; const [kind, col, n, vy, vx] = A, a = g.globalAlpha;
+    for (let k = 0; k < n; k++) { const near = k % 9 === 0, dep = .45 + HX[k] * .8 + (near ? 1.1 : 0), y = (((HX[k + 40] * 860 + t * (vy + (kind === 'petal' ? 40 : 0)) * dep + scroll * .25 * dep) % 860) + 860) % 860 - 70, x = (((HX[k + 80] * 620 + t * vx * dep + Math.sin(t * (.6 + HX[k]) + k) * 22) % 620) + 620) % 620 - 70, s = (kind === 'petal' ? 5 : 3.4) * dep * (near ? 2.6 : 1);
+      g.globalAlpha = a * (near ? .4 : kind === 'petal' ? .85 : .5 + .3 * Math.sin(t * 3 + k)); g.save(); g.translate(x, y); g.rotate(t * (HX[k + 120] - .5) * 3 + k); if (kind === 'petal' && !near) g.scale(1, .35 + .65 * Math.abs(Math.sin(t * 2.2 * (.6 + HX[k]) + k))); g.drawImage(mote(kind, col, near), -s, -s, s * 2, s * 2); g.restore(); }
     g.globalAlpha = a;
   }
-  const line = (g, x1, y1, x2, y2, w, col, a) => { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+
+  // ================================================================== light in the air: beams, sparks, warnings. Thin, exact, no neon haze.
+  const DARK = '#0a1016';
+  const softDot = col => memo('g' + col, () => { const [c, g] = frame(32, 32, 2), q = g.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, rgba(col, 1)); q.addColorStop(.3, rgba(col, .5)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.fillRect(0, 0, 32, 32); return c; });
+  const glow = (g, x, y, rx, ry, col, a) => { const k = g.globalAlpha; g.globalAlpha = k * a; g.drawImage(softDot(col), x - rx, y - ry, rx * 2, ry * 2); g.globalAlpha = k; };
+  const sparkImg = col => memo('s' + col, () => { const [c, g] = frame(48, 10, 2), q = g.createLinearGradient(0, 0, 46, 0); q.addColorStop(0, rgba(col, 0)); q.addColorStop(.75, col); q.addColorStop(1, mixHex(col, '#ffffff', .6)); g.fillStyle = q; g.beginPath(); g.moveTo(0, 5); g.quadraticCurveTo(34, 1.5, 44, 2.6); g.quadraticCurveTo(48, 5, 44, 7.4); g.quadraticCurveTo(34, 8.5, 0, 5); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(37, 5, 8, 1.4, 0, 0, TAU); g.fill(); return c; });
+  function spark(g, x, y, size, color, life, rot = 0) { if (life <= 0) return; const s = size * (.4 + life * .8), c = Math.cos(rot), n = Math.sin(rot), a = g.globalAlpha; g.globalAlpha = a * Math.min(1, life * 2.2); g.transform(c, n, -n, c, x, y); g.drawImage(sparkImg(color), -s * 3.6, -s * .42, s * 4.4, s * .9); g.transform(c, -n, n, c, -(c * x + n * y), n * x - c * y); g.globalAlpha = a; }
   function beam(g, x1, y1, x2, y2, width, color, t = 0) {
-    if (width <= .3) return;
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return;
-    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx));
-    const flick = 1 + .07 * Math.sin(t * 47) + .05 * Math.sin(t * 91), w = width * flick;
-    const band = memo('bm' + color, () => {
-      const c = mkCanvas(4, 128), q = ctx2(c), l = q.createLinearGradient(0, 0, 0, 128), lt = mixHex(color, '#ffffff', .6);
-      for (const [at, col] of [[0, rgba(color, 0)], [.2, rgba(color, .2)], [.3, rgba('#12051f', .55)], [.335, color], [.4, lt], [.45, '#ffffff'], [.55, '#ffffff'], [.6, lt], [.665, color], [.7, rgba('#12051f', .55)], [.8, rgba(color, .2)], [1, rgba(color, 0)]]) l.addColorStop(at, col);
-      q.fillStyle = l; q.fillRect(0, 0, 4, 128); return c;
-    });
-    g.drawImage(band, 0, -w * 1.15, len, w * 2.3);
-    // two filaments twisting round the core, and knots of light running down it
-    g.lineWidth = Math.max(.7, w * .06); g.strokeStyle = '#ffffff'; g.lineCap = 'round';
-    for (const s of [1, -1]) { g.globalAlpha = .6; g.beginPath(); for (let x = 0; x <= len; x += 12) { const y = s * Math.sin(x * .07 - t * 26) * w * .46; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-    for (let i = 0; i < 5; i++) { const x = ((t * 620 + i * len / 5) % len + len) % len; glow(g, x, 0, w * 1.1, w * .75, '#ffffff', .55); }
-    g.globalAlpha = 1;
-    for (const x of [0, len]) { glow(g, x, 0, w * 1.7, w * 1.7, color, .9); glow(g, x, 0, w * .8, w * .8, '#ffffff', .95); glow(g, x, 0, w * 3.2, w * .18, mixHex(color, '#ffffff', .5), .8); }
-    g.restore();
+    if (width <= .3) return; const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return; const w = width * (1 + .04 * Math.sin(t * 60));
+    const band = memo('bm' + color, () => { const c = mkCanvas(4, 128), q = c.getContext('2d'), l = q.createLinearGradient(0, 0, 0, 128); for (const [p, col] of [[0, rgba(color, 0)], [.17, rgba(color, .22)], [.26, rgba(DARK, .7)], [.29, color], [.37, mixHex(color, '#ffffff', .35)], [.42, '#ffffff'], [.58, '#ffffff'], [.63, mixHex(color, '#ffffff', .35)], [.71, color], [.74, rgba(DARK, .7)], [.83, rgba(color, .22)], [1, rgba(color, 0)]]) l.addColorStop(p, col); q.fillStyle = l; q.fillRect(0, 0, 4, 128); return c; });
+    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx)); g.drawImage(band, 0, -w * 1.05, len, w * 2.1);
+    g.fillStyle = rgba(color, .55); for (let i = 0; i < 6; i++) { const x = (((t * 760 + i * 173) % len) + len) % len, l = Math.min(46, len - x); g.fillRect(x, -w * .07, l, w * .14); } // density running down the core
+    for (const x of [0, len]) { glow(g, x, 0, w * 1.3, w * 1.3, mixHex(color, '#ffffff', .4), .9); glow(g, x, 0, w * .6, w * .6, '#ffffff', 1); }
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < 7; i++) { const a = Math.PI / 2 + (i - 3) * .42 + Math.sin(t * 40 + i * 9) * .2, u = (t * 5 + i * .37) % 1, d = w * (.6 + u * 1.5); g.moveTo(len + Math.sin(a - Math.PI / 2) * 0 - Math.sin(a) * d, Math.cos(a) * d * 1.3); g.lineTo(len - Math.sin(a) * (d + w * .4 * (1 - u)), Math.cos(a) * (d + w * .4 * (1 - u)) * 1.3); } g.stroke(); g.restore();
   }
-  function bolt(g, pts, color, t = 0) {
-    if (pts.length < 4) return;
-    const path = jit => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) { const ax = pts[i - 2], ay = pts[i - 1], bx = pts[i], by = pts[i + 1], l = Math.hypot(bx - ax, by - ay) || 1; for (let k = 1; k <= 3; k++) { const u = k / 3, o = k < 3 ? Math.sin(i * 7.3 + k * 4.1 + Math.floor(t * 30) * 2.7) * jit : 0; g.lineTo(ax + (bx - ax) * u - (by - ay) / l * o, ay + (by - ay) * u + (bx - ax) / l * o); } } };
-    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
-    for (const [w, col, a] of [[11, color, .18], [5.5, '#12051f', .4], [3.6, color, .95], [1.5, '#ffffff', 1]]) { path(4.5); g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
-    path(11); g.globalAlpha = .55; g.strokeStyle = color; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1;
-    for (let i = 2; i < pts.length; i += 2) { glow(g, pts[i], pts[i + 1], 14, 14, color, .9); glow(g, pts[i], pts[i + 1], 6, 6, '#ffffff', 1); }
-    g.restore();
+  function bolt(g, p, color, t = 0) {
+    if (p.length < 4) return; const tick = Math.floor(t * 30), path = (j, s) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) { const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], l = Math.hypot(bx - ax, by - ay) || 1; for (let k = 1; k <= 3; k++) { const u = k / 3, o = k < 3 ? Math.sin(i * 7.3 + k * 4.1 + tick * 2.7 + s) * j : 0; g.lineTo(ax + (bx - ax) * u - (by - ay) / l * o, ay + (by - ay) * u + (bx - ax) / l * o); } } };
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; for (const [w, c, a] of [[5, DARK, .45], [3, color, 1], [1.3, '#ffffff', 1]]) { path(4, 0); g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = w; g.stroke(); } path(10, 5); g.globalAlpha = .6; g.lineWidth = .8; g.strokeStyle = mixHex(color, '#ffffff', .5); g.stroke(); g.globalAlpha = 1; glow(g, p[p.length - 2], p[p.length - 1], 11, 11, '#ffffff', .9); g.restore();
   }
+  const WARN = '#ff3b30';
   function telegraph(g, x1, y1, x2, y2, width, k) {
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return;
-    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx));
-    const w = width * (.55 + .6 * k), h = w / 2;
-    g.globalAlpha = .12 + .2 * k; g.fillStyle = '#ff1f4b'; g.fillRect(0, -h, len, w);
-    for (const s of [-1, 1]) { line(g, 0, s * h, len, s * h, 3, '#14020a', .55); line(g, 0, s * h, len, s * h, 1.3, '#ff5a72', .55 + .45 * k); }
-    line(g, 0, 0, len, 0, 3.4, '#14020a', .6); line(g, 0, 0, len, 0, 1.1 + 1.6 * k * k, k > .8 ? '#ffffff' : '#ff8a9a', 1);
-    // chevrons running toward the target, faster as the shot nears
-    g.globalAlpha = .45 + .5 * k; g.strokeStyle = '#ffe3e8'; g.lineWidth = 1.5; const off = (k * k * 260) % 34, a = Math.min(h * .65, 9);
-    g.beginPath(); for (let x = off; x < len; x += 34) { g.moveTo(x, -a); g.lineTo(x + a * .7, 0); g.lineTo(x, a); } g.stroke();
-    g.globalAlpha = 1; glow(g, 0, 0, 8 + 12 * k, 8 + 12 * k, '#ff3c5e', 1); glow(g, 0, 0, 3 + 5 * k, 3 + 5 * k, '#ffffff', 1);
-    g.restore();
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return; const h = width / 2, m = 1 - Math.pow(1 - k, 2);
+    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx)); g.fillStyle = WARN; g.globalAlpha = .16 + .1 * k; g.fillRect(0, -h, len, h * 2); g.globalAlpha = .22 + .3 * k; g.fillRect(0, -h * m, len, h * 2 * m); g.globalAlpha = 1;
+    for (const s of [-1, 1]) { g.fillStyle = DARK; g.globalAlpha = .6; g.fillRect(0, s * h - 1.8, len, 3.6); g.globalAlpha = 1; g.fillStyle = k > .82 ? '#ffffff' : WARN; g.fillRect(0, s * h - .9, len, 1.8); }
+    g.fillStyle = '#ffffff'; for (let x = (k * 160) % 40; x < len; x += 40) for (const s of [-1, 1]) g.fillRect(x, s * h - .9, 9, 1.8); g.restore();
   }
   function charge(g, x, y, r, color, k, t) {
-    g.save();
-    g.globalAlpha = .35 * k; g.fillStyle = '#0a0414'; g.beginPath(); g.arc(x, y, r * (1.1 + .3 * k), 0, TAU); g.fill(); g.globalAlpha = 1;
-    glow(g, x, y, r * (1.5 + 2 * k), r * (1.5 + 2 * k), color, .5 + .4 * k);
-    for (let i = 0; i < 14; i++) {
-      const a = i * 2.39996 + t * .7, u = ((i * .618 + t * (1.3 + k * 1.4)) % 1 + 1) % 1, d = r * (.5 + 3.2 * (1 - u)), rot = a + Math.PI;
-      spark(g, x + Math.cos(a) * d, y + Math.sin(a) * d, 2 + 2.4 * u * k, color, u * (.45 + .55 * k), rot);
-    }
-    g.strokeStyle = '#ffffff'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { const u = (t * 2.2 + i * .5) % 1; g.globalAlpha = u * k * .8; g.beginPath(); g.arc(x, y, r * (2.6 - 2.1 * u), 0, TAU); g.stroke(); } g.globalAlpha = 1;
-    const q = r * (.2 + .65 * k) * (1 + .09 * Math.sin(t * 43));
-    glow(g, x, y, q * 2.1, q * 2.1, color, 1); glow(g, x, y, q * 1.4, q * 1.4, '#ffffff', 1);
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, q * .55, 0, TAU); g.fill();
-    if (k > .45) { const f = (k - .45) / .55; glow(g, x, y, r * (2 + 5 * f), Math.max(1.5, r * .13), mixHex(color, '#ffffff', .55), f); }
-    g.restore();
+    g.save(); g.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = i * 2.39996 + Math.floor(t * 2) * .3, u = (((i * .37 - t * 1.5) % 1) + 1) % 1, d0 = r * (.8 + u * 2.6), d1 = d0 + r * (.35 + .5 * k), c = Math.cos(a), s = Math.sin(a); g.globalAlpha = (1 - u) * (.4 + .6 * k); g.strokeStyle = DARK; g.lineWidth = 3; g.beginPath(); g.moveTo(x + c * d0, y + s * d0); g.lineTo(x + c * d1, y + s * d1); g.stroke(); g.strokeStyle = i % 3 ? '#ffffff' : color; g.lineWidth = 1.3; g.stroke(); }
+    const q = r * (.25 + .7 * k); g.globalAlpha = 1; g.fillStyle = rgba(DARK, .5); g.beginPath(); g.arc(x, y, q + 2, 0, TAU); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, q * (.5 + .08 * Math.sin(t * 50)), 0, TAU); g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, r * 1.5, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.restore(); // the thin circle closes when it fires
   }
   function danger(g, m, k, t, hit) {
-    g.save();
-    const trace = (grow = 1) => {
-      g.beginPath();
-      if (m.shape === 'circle') g.arc(m.x, m.y, m.r * grow, 0, TAU);
-      else if (m.shape === 'cone') { g.moveTo(m.x, m.y); g.arc(m.x, m.y, m.r * grow, m.ang - m.spread / 2, m.ang + m.spread / 2); g.closePath(); }
-      else { const a = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), nx = -Math.sin(a) * m.w / 2 * grow, ny = Math.cos(a) * m.w / 2 * grow; g.moveTo(m.x1 + nx, m.y1 + ny); g.lineTo(m.x2 + nx, m.y2 + ny); g.lineTo(m.x2 - nx, m.y2 - ny); g.lineTo(m.x1 - nx, m.y1 - ny); g.closePath(); }
-    };
-    g.lineJoin = 'round';
-    if (hit) { trace(); g.globalAlpha = .75; g.fillStyle = '#fff4ee'; g.fill(); g.globalAlpha = 1; g.strokeStyle = '#ff2448'; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke(); g.restore(); return; }
-    trace(); g.globalAlpha = .2 + .14 * k; g.fillStyle = '#d8002e'; g.fill();
-    // scan lines sweeping inside the zone
-    g.save(); trace(); g.clip(); g.globalAlpha = .22 + .2 * k; g.strokeStyle = '#ff6478'; g.lineWidth = 3; const off = (t * 34) % 14; g.beginPath(); for (let v = -740 + off; v < 1200; v += 14) { g.moveTo(-20, v); g.lineTo(500, v + 520); } g.stroke(); g.restore();
-    // the countdown: a solid fill that meets the edge on impact
-    g.beginPath(); if (m.shape === 'circle') g.arc(m.x, m.y, m.r * k, 0, TAU); else if (m.shape === 'cone') { g.moveTo(m.x, m.y); g.arc(m.x, m.y, m.r * k, m.ang - m.spread / 2, m.ang + m.spread / 2); } else { const a = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), nx = -Math.sin(a) * m.w / 2, ny = Math.cos(a) * m.w / 2, ex = lerp(m.x1, m.x2, k), ey = lerp(m.y1, m.y2, k); g.moveTo(m.x1 + nx, m.y1 + ny); g.lineTo(ex + nx, ey + ny); g.lineTo(ex - nx, ey - ny); g.lineTo(m.x1 - nx, m.y1 - ny); g.closePath(); }
-    g.globalAlpha = .22 + .2 * k; g.fillStyle = '#ff3a4e'; g.fill(); g.globalAlpha = .9; g.strokeStyle = '#ffd0d6'; g.lineWidth = 1.2; g.stroke();
-    trace(); g.globalAlpha = .75; g.strokeStyle = '#14010a'; g.lineWidth = 6; g.stroke(); g.globalAlpha = 1; g.strokeStyle = '#ff2448'; g.lineWidth = 3; g.stroke();
-    g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.setLineDash([14, 10]); g.lineDashOffset = -t * (30 + 90 * k); g.globalAlpha = .5 + .5 * k; g.stroke(); g.setLineDash([]);
-    g.restore();
+    const shape = f => { g.beginPath(); if (m.shape === 'circle') g.arc(m.x, m.y, Math.max(0, m.r * f), 0, TAU); else if (m.shape === 'cone') { g.moveTo(m.x, m.y); g.arc(m.x, m.y, m.r * f, m.ang - m.spread / 2, m.ang + m.spread / 2); g.closePath(); } else { const a = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), n = -Math.sin(a) * m.w / 2 * f, o = Math.cos(a) * m.w / 2 * f; g.moveTo(m.x1 + n, m.y1 + o); g.lineTo(m.x2 + n, m.y2 + o); g.lineTo(m.x2 - n, m.y2 - o); g.lineTo(m.x1 - n, m.y1 - o); g.closePath(); } };
+    g.save(); g.lineJoin = 'round';
+    if (hit) { shape(1); g.globalAlpha = .75; g.fillStyle = '#fff4e6'; g.fill(); g.globalAlpha = 1; g.strokeStyle = WARN; g.lineWidth = 4; g.stroke(); g.restore(); return; }
+    shape(1); g.globalAlpha = .2 + .1 * k; g.fillStyle = WARN; g.fill(); g.globalAlpha = .34 + .16 * k; shape(k); g.fill(); g.globalAlpha = 1; // the inner shape grows until it fills the outer one
+    shape(k); g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.globalAlpha = .8; g.stroke(); g.globalAlpha = 1; shape(1); g.strokeStyle = rgba(DARK, .65); g.lineWidth = 5; g.stroke(); g.strokeStyle = k > .8 && Math.floor(t * 16) % 2 ? '#ffffff' : WARN; g.lineWidth = 2.4; g.stroke();
+    g.setLineDash([10, 22]); g.lineDashOffset = -t * 40; g.strokeStyle = '#ffffff'; g.lineWidth = 1.4; g.stroke(); g.restore();
   }
-  function ring(g, x, y, r, color, k) {
-    if (k <= 0 || r <= 1) return;
-    g.save(); const a = Math.min(1, k * 1.3), w = 2 + 13 * k;
-    const inner = Math.max(0, r - w * 2), grd = g.createRadialGradient(x, y, inner, x, y, r + 3);
-    grd.addColorStop(0, rgba(color, 0)); grd.addColorStop(.45, rgba(color, .16 * a)); grd.addColorStop(.72, `rgba(8,12,24,${.3 * a})`); grd.addColorStop(.86, rgba(mixHex(color, '#ffffff', .65), .85 * a)); grd.addColorStop(.93, rgba(color, .5 * a)); grd.addColorStop(1, rgba(color, 0));
-    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.arc(x, y, inner, 0, TAU, true); g.fill();
-    g.lineWidth = 1; g.globalAlpha = a * .7; g.strokeStyle = '#7fe4ff'; g.beginPath(); g.arc(x - 1.6, y, r, 0, TAU); g.stroke(); g.strokeStyle = '#ff9a8a'; g.beginPath(); g.arc(x + 1.6, y, r, 0, TAU); g.stroke();
-    g.restore();
-  }
-  const jet = f => memo('j' + f, () => {
-    const c = mkCanvas(48, 160), g = ctx2(c), r = rng(70 + f);
-    const plume = (w, len, stops) => { const l = g.createLinearGradient(0, 8, 0, 8 + len); for (const [at, col] of stops) l.addColorStop(at, col); g.fillStyle = l; g.beginPath(); g.moveTo(24 - w, 8); g.bezierCurveTo(24 - w * 1.25, len * .3, 24 - w * .35, len * .75, 24, 8 + len); g.bezierCurveTo(24 + w * .35, len * .75, 24 + w * 1.25, len * .3, 24 + w, 8); g.closePath(); g.fill(); };
-    g.drawImage(soft('#2f8cff'), 0, -6, 48, 96);
-    plume(13, 140 + r() * 10, [[0, 'rgba(70,170,255,.95)'], [.4, 'rgba(50,110,255,.6)'], [1, 'rgba(80,60,255,0)']]);
-    plume(8, 104 + r() * 10, [[0, 'rgba(240,252,255,1)'], [.5, 'rgba(120,220,255,.85)'], [1, 'rgba(60,140,255,0)']]);
-    for (let i = 0; i < 4; i++) { const y = 30 + i * 22 + (f % 3) * 2, s = 1 - i * .18; g.fillStyle = `rgba(255,255,255,${.95 - i * .18})`; g.beginPath(); g.moveTo(24, y - 9 * s); g.lineTo(24 + 6.5 * s, y); g.lineTo(24, y + 9 * s); g.lineTo(24 - 6.5 * s, y); g.closePath(); g.fill(); }
-    g.drawImage(soft('#ffffff'), 10, -6, 28, 28);
-    return c;
-  });
-  function flame(g, x, y, size, t) {
-    const f = Math.floor(Math.abs(t) * 28) % 6, l = size * (1.7 + .14 * Math.sin(t * 63) + .08 * Math.sin(t * 101)), w = Math.max(5, size * .7);
-    g.drawImage(jet(f), x - w / 2, y - l * .05, w, l);
-  }
-  const bubble = r => memo('sh' + r, () => {
-    const s = Math.ceil(r + 6) * 2, c = mkCanvas(s * 2, s * 2), g = ctx2(c); g.scale(2, 2); g.translate(s / 2, s / 2);
-    const hex = g.createRadialGradient(0, 0, r * .35, 0, 0, r); hex.addColorStop(0, 'rgba(110,220,255,0)'); hex.addColorStop(.62, 'rgba(110,220,255,.16)'); hex.addColorStop(1, 'rgba(190,245,255,.95)');
-    g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip(); g.strokeStyle = hex; g.lineWidth = .9;
-    const a = 7; g.beginPath(); for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const x = i * a * 1.5, y = (j + (i & 1) * .5) * a * Math.sqrt(3); if (Math.hypot(x, y) > r + a) continue; const d = Math.hypot(x, y) / r, q = 1 + .12 * d * d; for (let k = 0; k <= 6; k++) { const an = k / 6 * TAU; g[k ? 'lineTo' : 'moveTo']((x + Math.cos(an) * a) * q, (y + Math.sin(an) * a) * q); } } g.stroke(); g.restore();
-    const fr = g.createRadialGradient(0, 0, r * .6, 0, 0, r + 4); fr.addColorStop(0, 'rgba(60,170,255,0)'); fr.addColorStop(.68, 'rgba(70,190,255,.2)'); fr.addColorStop(.82, 'rgba(170,240,255,.75)'); fr.addColorStop(1, 'rgba(60,160,255,0)');
-    g.fillStyle = fr; g.beginPath(); g.arc(0, 0, r + 4, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r - 4, 3.5, 4.5); g.stroke(); g.beginPath(); g.arc(0, 0, r - 4, .5, .9); g.stroke();
-    return { c, s };
-  });
-  function shield(g, x, y, r, k, t) {
-    const b = bubble(Math.round(r)), a = g.globalAlpha, q = 1 + Math.sin(t * 5) * .015;
-    g.globalAlpha = a * (.25 + .7 * clamp(k)); g.drawImage(b.c, x - b.s * q / 2, y - b.s * q / 2, b.s * q, b.s * q); g.globalAlpha = a;
-    const u = (t * .7) % 1, yy = y - r + u * r * 2, hw = Math.sqrt(Math.max(0, r * r - (yy - y) * (yy - y)));
-    if (hw > 3) glow(g, x, yy, hw, 2.2, '#c8f6ff', .7 * clamp(k));
-  }
+  function ring(g, x, y, r, color, k) { if (r <= 0 || k <= 0) return; g.save(); const a = g.globalAlpha * Math.min(1, k * 1.5); g.globalAlpha = a * .5; g.strokeStyle = DARK; g.lineWidth = 2 + 5 * k; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.globalAlpha = a; g.strokeStyle = color; g.lineWidth = .8 + 3 * k; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = .5 + 1.2 * k; g.beginPath(); g.arc(x, y, Math.max(0, r - 1.2 * k), 0, TAU); g.stroke(); g.restore(); }
+  const jet = f => memo('j' + f, () => { const [c, g] = frame(24, 80, 2), r = rng(50 + f), cone = (w, l, a) => { const q = g.createLinearGradient(0, 2, 0, l); for (const [p, col] of a) q.addColorStop(p, col); g.fillStyle = q; g.beginPath(); g.moveTo(12 - w, 2); g.bezierCurveTo(12 - w * 1.2, l * .3, 12 - w * .3, l * .7, 12, l); g.bezierCurveTo(12 + w * .3, l * .7, 12 + w * 1.2, l * .3, 12 + w, 2); g.fill(); };
+    cone(7.5, 72 + r() * 6, [[0, 'rgba(255,190,120,.9)'], [.25, 'rgba(255,130,60,.55)'], [1, 'rgba(255,110,50,0)']]); cone(5, 52 + r() * 6, [[0, '#ffffff'], [.35, 'rgba(190,232,255,.95)'], [1, 'rgba(120,190,255,0)']]); g.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { g.globalAlpha = .9 - i * .25; g.beginPath(); g.ellipse(12, 12 + i * 12 + f % 2, 2.6 - i * .6, 4.4 - i, 0, 0, TAU); g.fill(); } return c; });
+  const flame = (g, x, y, size, t) => { const l = size * (1.8 + .12 * Math.sin(t * 70) + .06 * Math.sin(t * 113)), w = Math.max(5, size * .56); g.drawImage(jet(Math.floor(Math.abs(t) * 30) % 6), x - w / 2, y - l * .03, w, l); };
 
-  // =====================================================================
-  // WEATHER: dust motes, spray, embers, snow, ash, in three depths
-  // =====================================================================
-  const RAND = (() => { const r = rng(2024); return Array.from({ length: 600 }, () => r()); })();
-  const flake = color => memo('f' + color, () => { const c = mkCanvas(32, 32), g = ctx2(c), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, rgba(color, 1)); r.addColorStop(.35, rgba(color, .9)); r.addColorStop(1, rgba(color, 0)); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return c; });
-  function weather(g, i, t) {
-    const [kind, col, n] = [['dust', '#d8b890', 30], ['rain', '#bfe0ff', 38], ['dust', '#ffb080', 34], ['mote', '#9dffd8', 26], ['snow', '#eaf6ff', 40], ['ember', '#ff8a2a', 36], ['mote', '#ffe2c0', 22], ['star', '#bfe0ff', 24], ['mote', '#ffc860', 30], ['data', '#5fe0ff', 22]][i];
-    const img = flake(col), alpha = g.globalAlpha;
-    for (let k = 0; k < n; k++) {
-      const a = RAND[k * 5 + i * 3], b = RAND[k * 7 + 100 + i], c = RAND[k * 11 + 200], near = k % 9 === 0, z = near ? 2.6 : .5 + c; // a few large soft ones close to the lens
-      let x = a * 540 - 30, y, s = (1 + c * 1.6) * (near ? 3.2 : 1);
-      const fall = v => (b * 780 + t * v * z) % 780 - 30;
-      if (kind === 'rain') { y = fall(520); x = ((x - t * 60 * z) % 540 + 540) % 540 - 30; g.globalAlpha = near ? .14 : .1 + c * .2; g.drawImage(img, x, y, 1.6 * (near ? 2 : 1), 18 * z); continue; }
-      if (kind === 'data') { y = fall(110); g.globalAlpha = .18 + .3 * c; g.drawImage(img, Math.round(x / 30) * 30 - 1.5, y, 3, 20 * z); continue; }
-      if (kind === 'ember') { y = 750 - fall(48) - 30; x += Math.sin(t * (1 + c) + k) * 20; g.globalAlpha = (near ? .3 : .55 + .4 * Math.abs(Math.sin(t * 3 + k * 2))); g.drawImage(img, x - s * 1.6, y - s * 2.4, s * 3.2, s * 4.8); continue; }
-      if (kind === 'snow') { y = fall(48); x += Math.sin(t * .8 + k) * 20; g.globalAlpha = near ? .3 : .4 + c * .4; }
-      else if (kind === 'star') { y = fall(60); g.globalAlpha = .25 + c * .4; s *= .7; }
-      else if (kind === 'dust') { y = fall(70); x = ((x + t * 26 * z) % 540 + 540) % 540 - 30; g.globalAlpha = near ? .14 : .14 + c * .2; g.drawImage(img, x - s * 2, y - s, s * 4, s * 2); continue; }
-      else { y = fall(22); x += Math.sin(t * .6 + k * 3) * 26; g.globalAlpha = (near ? .16 : .2 + c * .35) * (.65 + .35 * Math.sin(t * 2 + k)); }
-      g.drawImage(img, x - s * 1.5, y - s * 1.5, s * 3, s * 3);
-    }
-    g.globalAlpha = alpha;
-  }
-
-  // =====================================================================
-  // HUD: thin type on dark glass
-  // =====================================================================
-  const rrect = (g, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  const PIPS = { hull: '#ff5a5f', bomb: '#ffb347', shield: '#6fd8ff', bolt: '#ffcf6a', pixel: '#ff6fae' };
-  const pipIcon = (kind, size, full) => memo('p' + kind + size + full, () => {
-    const d = size * 1.7, c = mkCanvas(d * 3, d * 3), g = ctx2(c); g.scale(3, 3); g.translate(d / 2, d / 2); g.scale(size / 20, size / 20); g.lineJoin = 'round';
-    const col = PIPS[kind] || '#ffffff';
-    const P = a => { for (let i = 0; i < a.length; i += 2) g[i ? 'lineTo' : 'moveTo'](a[i], a[i + 1]); g.closePath(); };
-    const path = () => {
-      g.beginPath();
-      if (kind === 'hull') P([-7, -8.5, 7, -8.5, 9, -2, 0, 9.5, -9, -2]);
-      else if (kind === 'bomb') { g.arc(0, 0, 7, 0, TAU); }
-      else if (kind === 'shield') P([0, -10, 8.5, -5, 8.5, 5, 0, 10, -8.5, 5, -8.5, -5]);
-      else if (kind === 'bolt') { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 9, Math.sin(a) * 9); } g.closePath(); g.moveTo(3.4, 0); g.arc(0, 0, 3.4, 0, TAU, true); }
-      else { P([-8, -8, -1, -8, -1, -1, -8, -1]); P([1, -8, 8, -8, 8, -1, 1, -1]); P([-8, 1, -1, 1, -1, 8, -8, 8]); P([1, 1, 8, 1, 8, 8, 1, 8]); }
-    };
-    path(); g.strokeStyle = 'rgba(4,7,12,.85)'; g.lineWidth = 3.6; g.stroke();
-    path();
-    if (full) { const l = g.createLinearGradient(0, -10, 0, 10); l.addColorStop(0, mixHex(col, '#ffffff', .65)); l.addColorStop(1, col); g.shadowColor = col; g.shadowBlur = 12; g.fillStyle = l; g.fill(); g.shadowBlur = 0; if (kind === 'bomb') { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 9.6, 0, TAU); g.stroke(); } }
-    else { g.fillStyle = 'rgba(14,20,30,.6)'; g.fill(); g.strokeStyle = 'rgba(214,226,240,.5)'; g.lineWidth = 1.3; g.stroke(); }
-    return { c, d };
-  });
+  // ================================================================== HUD: white type straight on the picture, a soft shade behind it, no boxes
+  const ICON = { hull: '#ffffff', bomb: '#ffb14a', shield: '#7fd6f2', bolt: '#ffd37a', pixel: '#ff8fa8' };
+  const pipImg = (kind, size, full) => memo('p' + kind + size + full, () => {
+    const s = size + 8, [c, g] = frame(s, s, 3), q = size * .42; g.translate(s / 2, s / 2); g.lineJoin = 'round'; g.beginPath();
+    if (kind === 'hull') { g.moveTo(0, -q * 1.05); g.lineTo(q * .72, 0); g.lineTo(0, q * 1.05); g.lineTo(-q * .72, 0); } else if (kind === 'bomb') g.arc(0, 0, q * .8, 0, TAU); else if (kind === 'shield') { g.moveTo(-q * .8, -q * .8); g.lineTo(q * .8, -q * .8); g.lineTo(q * .8, q * .15); g.lineTo(0, q); g.lineTo(-q * .8, q * .15); } else if (kind === 'bolt') { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } } else g.rect(-q * .75, -q * .75, q * 1.5, q * 1.5);
+    g.closePath(); if (kind === 'bolt') { g.moveTo(q * .38, 0); g.arc(0, 0, q * .38, 0, TAU, true); } g.save(); g.shadowColor = 'rgba(4,10,14,.9)'; g.shadowBlur = 9; g.fillStyle = full ? ICON[kind] : 'rgba(10,16,22,.55)'; g.fill(); if (full) g.fill(); g.restore(); g.lineWidth = full ? .8 : 1.1; g.strokeStyle = full ? 'rgba(8,14,20,.7)' : 'rgba(255,255,255,.75)'; g.stroke(); return c; });
   const hud = {
-    text(g, str, x, y, size, align = 'left', color = '#fff') {
-      g.save(); g.font = `${size < 14 ? 600 : size < 22 ? 500 : 400} ${size * 1.04}px ${DISP}`; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      if ('letterSpacing' in g) g.letterSpacing = (size * (size < 22 ? .045 : .08)) + 'px';
-      g.strokeStyle = 'rgba(3,6,12,.3)'; g.lineWidth = Math.max(5.5, size * .34); g.strokeText(str, x, y + .8);
-      g.strokeStyle = 'rgba(4,7,14,.86)'; g.lineWidth = Math.max(2.6, size * .15); g.strokeText(str, x, y);
-      g.fillStyle = color; g.fillText(str, x, y); g.restore();
-    },
-    bar(g, x, y, w, h, frac, color) {
-      const f = clamp(frac);
-      g.save(); g.fillStyle = 'rgba(4,8,15,.72)'; rrect(g, x - 1.5, y - 1.5, w + 3, h + 3, 2.5); g.fill(); g.fillStyle = 'rgba(210,226,245,.16)'; g.fillRect(x, y, w, h);
-      if (f > 0) {
-        const fw = Math.max(1.5, w * f), l = g.createLinearGradient(x, 0, x + fw, 0); l.addColorStop(0, mixHex(color, '#080c18', .25)); l.addColorStop(1, mixHex(color, '#ffffff', .25));
-        g.fillStyle = l; g.fillRect(x, y, fw, h); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x, y, fw, Math.max(.7, h * .18));
-        glow(g, x + fw, y + h / 2, h * 1.6 + 2, h * 1.4 + 1, mixHex(color, '#ffffff', .4), .9); g.fillStyle = '#ffffff'; g.fillRect(x + fw - 1.2, y - 1.5, 1.6, h + 3);
-      }
-      g.restore();
-    },
-    pip(g, x, y, size, kind, full) { const p = pipIcon(kind, size, !!full); g.imageSmoothingEnabled = true; g.drawImage(p.c, x - p.d / 2, y - p.d / 2, p.d, p.d); },
-    panel(g, x, y, w, h) {
-      g.save(); const l = g.createLinearGradient(x, y, x, y + h); l.addColorStop(0, 'rgba(20,28,42,.72)'); l.addColorStop(1, 'rgba(6,9,16,.8)');
-      rrect(g, x, y, w, h, 4); g.fillStyle = l; g.fill(); g.strokeStyle = 'rgba(215,230,250,.16)'; g.lineWidth = 1; g.stroke();
-      const e = g.createLinearGradient(x, 0, x + w, 0); e.addColorStop(0, 'rgba(255,255,255,0)'); e.addColorStop(.5, 'rgba(255,240,220,.55)'); e.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = e; g.fillRect(x + 3, y, w - 6, 1);
-      g.restore();
-    }
+    text(g, s, x, y, size, align = 'left', col = '#ffffff') { g.save(); g.font = `${size > 15 ? 400 : 500} ${size * 1.04}px ${DISP}`; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round'; if ('letterSpacing' in g) g.letterSpacing = (size * (size > 15 ? .07 : .035)).toFixed(1) + 'px'; g.strokeStyle = 'rgba(6,12,16,.62)'; g.lineWidth = Math.max(2.4, size * .16); g.shadowColor = 'rgba(4,10,14,.85)'; g.shadowBlur = 8; g.strokeText(s, x, y); g.shadowBlur = 0; g.fillStyle = col; g.fillText(s, x, y); g.restore(); },
+    bar(g, x, y, w, h, f, col) { h = Math.min(h, 5); const q = w * clamp(f); g.fillStyle = 'rgba(6,12,16,.6)'; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x, y, w, h); g.fillStyle = col; g.fillRect(x, y, q, h); if (q > 1) { g.fillStyle = '#ffffff'; g.fillRect(x + q - 1.2, y - 1, 1.6, h + 2); } },
+    pip(g, x, y, size, kind, full) { const s = size + 8; g.drawImage(pipImg(kind in ICON ? kind : 'pixel', size, !!full), x - s / 2, y - s / 2, s, s); },
+    panel(g, x, y, w, h) { if (w < 90) { g.fillStyle = 'rgba(8,14,18,.55)'; g.beginPath(); g.roundRect(x, y, w, h, 3); g.fill(); return; } const q = g.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, 'rgba(8,14,18,0)'); q.addColorStop(.2, 'rgba(8,14,18,.62)'); q.addColorStop(.8, 'rgba(8,14,18,.62)'); q.addColorStop(1, 'rgba(8,14,18,0)'); g.fillStyle = q; g.fillRect(x, y, w, h); }
   };
 
-  // =====================================================================
-  // WORLD: the live ground does the work; this is the still for the shop
-  // =====================================================================
-  const shots = new Map();
-  function worldShot(i) {
-    if (!has()) return ERAS[4].world(i).base;
-    let c = shots.get(i); if (c) return c;
-    const scroll = 620, r = GL3.render({ style, items: WORLD3.items(i, scroll, 1), world: { theme: i, scroll, shift: 0 }, view: [8, 4, 448, 840], scale: .75, t: 1.3, clear: [0, 0, 0, 1] });
-    if (!r) return ERAS[4].world(i).base;
-    c = mkCanvas(r.w, r.h); ctx2(c).drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, r.w, r.h); shots.set(i, c); return c;
+  // ================================================================== title: the whole valley, and a small figure looking at it
+  const VALE = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform vec2 uR; uniform vec2 uC;
+float hs(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float ns(vec2 p){ vec2 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return mix(mix(hs(i), hs(i+vec2(1,0)), f.x), mix(hs(i+vec2(0,1)), hs(i+vec2(1,1)), f.x), f.y); }
+float fb(vec2 p, int n){ float a = .5, s = 0.; for (int i = 0; i < 6; i++) { if (i >= n) break; s += a * ns(p); p = mat2(.8,.6,-.6,.8) * p * 2.04 + 7.; a *= .5; } return s; }
+float rid(vec2 p, int n){ float a = .5, s = 0., w = 1.; for (int i = 0; i < 6; i++) { if (i >= n) break; float v = 1. - abs(ns(p) * 2. - 1.); v *= v * w; w = clamp(v * 1.6, 0., 1.); s += v * a; p = mat2(.8,.6,-.6,.8) * p * 2.07 + 3.; a *= .5; } return s; }
+float river(float z){ return sin(z * .33) * 1.7 + sin(z * .13 + 1.) * 2.4 + uC.y; }
+float H(vec2 p, int n){ float d = abs(p.x - river(p.y)), side = smoothstep(1.4, 9., d + max(0., p.y - 17.) * .55); float h = .10 + fb(p * .55, n) * .55 * smoothstep(.1, 2.4, d); h += rid(p * .125 + 2.3, n) * 5.2 * side * smoothstep(3., 15., p.y); return h - (1. - smoothstep(.10, .34, d)) * .26; }
+const vec3 SUN = vec3(.40,.235,.885);
+vec3 sky(vec3 d){ float u = max(d.y, 0.); vec3 c = mix(vec3(1.10,.80,.52), vec3(.42,.60,.68), smoothstep(0., .20, u)); c = mix(c, vec3(.10,.28,.42), smoothstep(.14, .62, u)); float s = max(dot(d, normalize(SUN)), 0.); c += vec3(1.3,.75,.32) * pow(s, 22.) * .55 + vec3(1.6,1.2,.8) * pow(s, 900.) * 3.;
+  vec2 q = d.xz / (d.y + .10) * vec2(.55, 1.1); float cl = smoothstep(.46, .78, fb(q * .9 + 3., 6)) * smoothstep(.015, .16, d.y); c = mix(c, mix(vec3(.50,.52,.58), vec3(1.25,1.02,.80), pow(s, 3.) * .7 + .35), cl * .78); return c; }
+void main(){
+  vec2 q = (uv * uR - .5 * uR) / uR.y; vec3 ro = vec3(0., 2.35, -2.), rd = normalize(vec3(q.x, q.y + uC.x, 1.18)); vec3 L = normalize(SUN), c = sky(rd); float t = .6, lt = .6; bool hit = false;
+  for (int i = 0; i < 130; i++) { vec3 p = ro + rd * t; float d = p.y - H(p.xz, 5); if (d < .0010 * t) { float a = lt, b = t; for (int j = 0; j < 7; j++) { float m = (a + b) * .5; vec3 e = ro + rd * m; if (e.y < H(e.xz, 5)) b = m; else a = m; } t = b; hit = true; break; } lt = t; t += max(.010 * t, d * .38); if (t > 62. || p.y > 7.5) break; }
+  if (hit) { vec3 p = ro + rd * t; float e = .0022 * t + .004; vec3 n = normalize(vec3(H(p.xz - vec2(e,0), 6) - H(p.xz + vec2(e,0), 6), 2. * e, H(p.xz - vec2(0,e), 6) - H(p.xz + vec2(0,e), 6)));
+    float sh = 1.; for (int i = 1; i < 16; i++) { vec3 s = p + L * (.09 * float(i) * float(i) * .34 + .05); sh = min(sh, clamp((s.y - H(s.xz, 3)) * 5. + 1., 0., 1.)); } float cs = smoothstep(.38, .60, fb(p.xz * .16 + 9., 3)); sh *= mix(.22, 1., cs);
+    float dr = abs(p.x - river(p.z)), fo = smoothstep(.44, .58, fb(p.xz * .7 + 20., 4)) * smoothstep(.55, 1.2, dr) * smoothstep(.55, .8, n.y) * smoothstep(2.4, 1.3, p.y), tx = fb(p.xz * 9., 3);
+    vec3 a = mix(vec3(.15,.23,.075), vec3(.36,.34,.12), smoothstep(.35, .68, fb(p.xz * 1.1, 4))) * (.75 + .5 * tx); a = mix(a, vec3(.030,.082,.062) * (.6 + .9 * ns(p.xz * 22.)), fo); a = mix(a, vec3(.27,.235,.215) * (.7 + .6 * tx), smoothstep(.84, .66, n.y)); a = mix(a, vec3(.88,.90,.96), smoothstep(2.25, 2.9, p.y + tx * .5) * smoothstep(.45, .68, n.y));
+    float w = max(0., dot(n, L)); c = a * (vec3(3.3,2.35,1.35) * w * sh + vec3(.20,.36,.50) * (.55 + .45 * n.y)); c += a * vec3(1.6,1.2,.5) * pow(max(0., dot(rd, L)), 3.) * sh * .5 * (1. - fo);
+    if (dr < .20) { vec3 r = reflect(rd, normalize(vec3((ns(p.xz * vec2(9., 26.)) - .5) * .10, 1., 0.))); r.y = abs(r.y); c = mix(c, sky(r) * .82, smoothstep(.20, .15, dr)); }
+    float f = 1. - exp(-pow(t * .030, 1.45)); f = clamp(f + (1. - smoothstep(.1, 1.1, p.y)) * smoothstep(5., 17., t) * .34, 0., 1.); float s = pow(max(dot(rd, L), 0.), 4.); c = mix(c, mix(vec3(.46,.60,.66), vec3(1.16,.84,.54), s), f); }
+  c *= .82; c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14); o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 2.2)), 1);
+}`;
+  let vale = null;
+  function view_(w, h) { // painted once for each screen shape, then kept
+    const tall = h > w, k = Math.min(1, 1150 / Math.max(w, h)), pw = Math.round(w * k), ph = Math.round(h * k); if (vale && vale.k === pw + 'x' + ph) return vale.c; const out = mkCanvas(pw, ph);
+    const cv = mkCanvas(pw, ph), gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }); if (!gl) return null; const p = gl.createProgram(), vs = `#version 300 es
+out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, VALE]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('era6 title: ' + gl.getShaderInfoLog(q)); return null; } gl.attachShader(p, q); } gl.linkProgram(p); gl.useProgram(p); gl.viewport(0, 0, pw, ph); gl.uniform2f(gl.getUniformLocation(p, 'uR'), pw, ph); gl.uniform2f(gl.getUniformLocation(p, 'uC'), tall ? -.36 : -.17, tall ? 0 : .3); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    out.getContext('2d').drawImage(cv, 0, 0); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); vale = { k: pw + 'x' + ph, c: out }; return out;
   }
-  const world = i => has() ? { base: worldShot(i), over: null, light: false } : ERAS[4].world(i);
-
-  // =====================================================================
-  // TITLE: key art. The mech large in 3D against a burning horizon, the Omega Build looming in the haze
-  // =====================================================================
-  const titles = new Map();
-  const MECH_PX = 72; // model height
-  const posed = (name, t) => RIGS[name] ? RIG.pose({ model: name, seed: 0, lean: 0, lx: -.3, ly: 1, time: t, acts: [] }, t) : null;
-  function titleArt(w, h, dpr) {
-    const key = w + 'x' + h + 'x' + dpr; let art = titles.get(key); if (art) return art;
-    const wide = w > h * .95, hx = wide ? w * .7 : w * .54, hy = wide ? h * .54 : h * .345;
-    const mh = wide ? Math.min(h * .74, w * .42) : Math.min(h * .4, w * .8);
-    const horizon = wide ? h * .74 : h * .53, res = Math.min(2, dpr, 1500 / Math.max(w, h)), rand = rng(88);
-    const sky = mkCanvas(w * res, h * res), g = sky.getContext('2d', { alpha: false }); g.scale(res, res);
-    let l = g.createLinearGradient(0, 0, 0, horizon); l.addColorStop(0, '#04060d'); l.addColorStop(.45, '#0c1426'); l.addColorStop(.78, '#2a2a40'); l.addColorStop(.93, '#8a4a38'); l.addColorStop(1, '#e8945a'); g.fillStyle = l; g.fillRect(0, 0, w, horizon + 2);
-    for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(210,228,255,${.15 + rand() * .5})`; const s = rand() < .94 ? .9 : 1.8; g.fillRect(rand() * w, rand() * horizon * .6, s, s); }
-    const unit = mh / MECH_PX, bx = hx - mh * (wide ? .34 : .06), by = hy - mh * (wide ? .25 : .34);
-    glow(g, bx, horizon - mh * .25, mh * 1.35, mh * .85, '#ff8a42', .75); glow(g, bx + mh * .1, horizon - mh * .2, mh * .55, mh * .38, '#ffd9a0', .8);
-    // cloud banks lit from below
-    for (let i = 0; i < 70; i++) { const x = rand() * w * 1.2 - w * .1, y = horizon * (.35 + rand() * .58), s = mh * (.08 + rand() * .2), near = 1 - Math.min(1, Math.hypot((x - bx) / (mh * 1.3), (y - horizon) / (mh * .8))); glow(g, x, y, s * 2.6, s * .55, '#070a14', .5); glow(g, x, y + s * .3, s * 1.8, s * .16, near > .3 ? '#ffa262' : '#4a5a86', .18 + near * .55); }
-    // ruined skyline in two depths
-    for (let d = 0; d < 2; d++) {
-      g.fillStyle = d ? '#0c0e18' : '#33273a';
-      let x = -20; while (x < w + 20) { const bw = 8 + rand() * 30, bh = (d ? .035 : .075) * h * (.3 + rand() * rand() * 2.2); g.beginPath(); g.moveTo(x, horizon + 4); g.lineTo(x, horizon - bh); g.lineTo(x + bw * .6, horizon - bh - rand() * 7); g.lineTo(x + bw, horizon - bh * (.8 + rand() * .2)); g.lineTo(x + bw, horizon + 4); g.fill(); if (rand() < .4) { g.fillStyle = 'rgba(255,180,100,.55)'; g.fillRect(x + bw * rand(), horizon - bh * rand(), 1.5, 1.5); g.fillStyle = d ? '#0c0e18' : '#33273a'; } x += bw + rand() * (d ? 20 : 5); }
-      glow(g, bx, horizon, mh * 1.2, mh * .1, '#ff9a5a', .55 - d * .25);
-    }
-    // wet ground with reflected fire
-    l = g.createLinearGradient(0, horizon, 0, h); l.addColorStop(0, '#1b1620'); l.addColorStop(.25, '#0b0d16'); l.addColorStop(1, '#03050a'); g.fillStyle = l; g.fillRect(0, horizon, w, h - horizon);
-    for (let i = 0; i < 150; i++) { const k = rand() * rand(), y = horizon + 2 + k * (h - horizon), x = bx + (rand() - .5) * mh * (.5 + k * 3.4), near = 1 - Math.min(1, Math.abs(x - bx) / (mh * 1.4)); glow(g, x, y, mh * (.02 + k * .13), 1 + k * 2.4, rand() < .75 ? '#ff9a52' : '#5fb8ff', near * (.75 - k * .4)); }
-    for (let i = 0; i < 46; i++) { const k = rand(), y = horizon + k * k * (h - horizon); g.fillStyle = `rgba(2,3,8,${.35 + rand() * .4})`; g.beginPath(); g.ellipse(rand() * w, y, mh * (.03 + k * .2), 1.5 + k * 7, 0, 0, TAU); g.fill(); }
-
-    // the boss: one 3D picture, sunk into the haze
-    let boss = null;
-    if (has()) {
-      const name = 'boss_omega', box = MODELS[name].box, bw = box[2] - box[0] + 60, bh = box[3] - box[1] + 60, want = wide ? Math.min(w * .66, h * 1.2) : Math.min(w * 1.18, h * .56), k = want / bw;
-      const r = GL3.render({ style, items: GL3.pose(name, 0, 0, posed(name, 1), { tint: [.34, .34, .46], glow: 0, rx: .2 }), view: [-bw / 2, -bh / 2, bw, bh], scale: Math.min(2.4, k * res), t: 1, theme: 7, eye: [0, 420] });
-      if (r) {
-        const c = mkCanvas(r.w, r.h), q = ctx2(c); q.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, r.w, r.h);
-        q.globalCompositeOperation = 'source-atop';
-        let f = q.createLinearGradient(0, 0, 0, r.h); f.addColorStop(0, 'rgba(8,11,24,.62)'); f.addColorStop(.55, 'rgba(34,22,40,.6)'); f.addColorStop(1, 'rgba(176,92,58,.9)'); q.fillStyle = f; q.fillRect(0, 0, r.w, r.h);
-        boss = { c, w: want, h: want * bh / bw, x: bx - want / 2, y: by - want * bh / bw / 2 };
-      }
-    }
-    // front shade so the words read
-    const shade = mkCanvas(w * res, h * res), q = ctx2(shade); q.scale(res, res);
-    let v = q.createRadialGradient(wide ? 0 : w * .2, h, 0, wide ? 0 : w * .2, h, Math.max(w, h) * (wide ? .72 : .6)); v.addColorStop(0, 'rgba(2,3,8,.9)'); v.addColorStop(.6, 'rgba(2,3,8,.5)'); v.addColorStop(1, 'rgba(2,3,8,0)'); q.fillStyle = v; q.fillRect(0, 0, w, h);
-    v = q.createRadialGradient(w / 2, h * .45, Math.min(w, h) * .35, w / 2, h / 2, Math.hypot(w, h) * .62); v.addColorStop(0, 'rgba(2,3,8,0)'); v.addColorStop(1, 'rgba(2,3,8,.75)'); q.fillStyle = v; q.fillRect(0, 0, w, h);
-    for (let i = 0; i < w * h / 90; i++) { q.fillStyle = rand() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.06)'; q.fillRect(rand() * w, rand() * h, 1, 1); }
-    art = { sky, boss, shade, wide, hx, hy, mh, horizon, bx, by, unit };
-    if (titles.size > 1) titles.clear(); titles.set(key, art); return art;
-  }
+  // the hero against the light: the real model as a dark shape with the sun along one edge, seen from behind
+  const HS = 5, back = () => memo('back', () => {
+    const w = 96, h = 100, r = GL3.render({ style, items: GL3.pose('mech', 0, 0, RIGS.mech ? RIG.pose({ model: 'mech', seed: 0, lean: 0, lx: 0, ly: -1, time: 0, acts: [] }, 0) : null, { flash: [.012, .022, .026, .93] }), view: [-w / 2, -h / 2, w, h], scale: HS, t: 0, theme: 3, eye: [0, 260] }); if (!r) return null; const c = mkCanvas(w * HS, h * HS), g = c.getContext('2d'); g.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, c.width, c.height);
+    clean(c); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(13,27,30,.74)'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; // against the light
+    g.save(); g.scale(HS, HS); g.translate(w / 2, h / 2); g.lineJoin = 'round'; const plate = (p, col, lit) => { g.fillStyle = col; g.beginPath(); p.forEach((v, i) => g[i ? 'lineTo' : 'moveTo'](v[0], v[1])); g.closePath(); g.fill(); g.strokeStyle = '#081213'; g.lineWidth = .7; g.stroke(); if (lit) { g.strokeStyle = lit; g.lineWidth = .7; g.beginPath(); g.moveTo(p[0][0], p[0][1] + .6); g.lineTo(p[1][0], p[1][1] + .6); if (p[2][0] > p[1][0]) g.lineTo(p[2][0] - .5, p[2][1]); g.stroke(); } };
+    plate([[-9, -15], [9, -15], [12, -4], [9.5, 10], [-9.5, 10], [-12, -4]], '#1b2f33', '#8c8468'); plate([[-6, 9], [6, 9], [7.5, 14], [-7.5, 14]], '#14252a');
+    for (const s of [-1, 1]) { const m = p => s > 0 ? p : p.map(v => [-v[0], v[1]]).reverse(); plate(m([[2.6, -19], [9.6, -19], [11.4, -9], [10.6, 7], [8.4, 12], [4.6, 12], [2.4, 6]]), '#27424a', '#e8c990'); plate(m([[4, -13], [8.4, -13], [9, -5], [4, -5]]), '#1a2f35'); for (let i = 0; i < 3; i++) plate(m([[4, -2 + i * 2.6], [8.8 - i * .4, -2 + i * 2.6], [8.6 - i * .4, -.6 + i * 2.6], [4, -.6 + i * 2.6]]), '#12232a'); plate(m([[4.4, 11.4], [8.8, 11.4], [10.2, 18], [3.2, 18]]), '#101d21', '#6f7d74'); g.fillStyle = '#ff9a52'; g.beginPath(); g.ellipse(s * 6.7, 17.6, 2.6, .8, 0, 0, TAU); g.fill(); }
+    plate([[-1.8, -11], [1.8, -11], [1.8, 5], [-1.8, 5]], '#33525a', '#b7a878'); g.restore();
+    const e = mkCanvas(c.width, c.height), x = e.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffe2ae'; x.fillRect(0, 0, e.width, e.height); x.globalCompositeOperation = 'destination-out'; x.drawImage(c, -HS * 1.2, HS * 1); g.drawImage(e, 0, 0); return { c, w, h }; });
+  const crest = (L, x) => L.y0 + (L.y1 - L.y0) * smooth(0, 1, clamp(x / L.w)) + Math.sin(x / L.w * 7 + 1) * L.h * .010 + Math.sin(x / L.w * 17) * L.h * .004;
   function title(g, w, h, t) {
-    if (!has()) return ERAS[4].title(g, w, h, t);
-    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
-    const dpr = Math.max(1, Math.round(Math.abs(g.getTransform().a) * 4) / 4), a = titleArt(w, h, dpr), mh = a.mh, push = Math.sin(t * .13);
-    g.save(); g.imageSmoothingEnabled = true;
-    g.drawImage(a.sky, 0, 0, w, h);
-    // light shafts from behind the giant
-    g.save(); g.translate(a.bx, a.horizon - mh * .2);
-    for (let i = 0; i < 9; i++) { const an = -Math.PI / 2 + (i - 4) * .3 + Math.sin(t * .11 + i * 2.1) * .07, len = Math.max(w, h) * .9, sp = .035 + .03 * RAND[i]; const l = g.createLinearGradient(0, 0, Math.cos(an) * len, Math.sin(an) * len); l.addColorStop(0, 'rgba(255,178,110,.2)'); l.addColorStop(1, 'rgba(255,178,110,0)'); g.fillStyle = l; g.globalAlpha = .55 + .45 * Math.sin(t * .4 + i * 4); g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(an - sp) * len, Math.sin(an - sp) * len); g.lineTo(Math.cos(an + sp) * len, Math.sin(an + sp) * len); g.fill(); }
-    g.restore();
-    if (a.boss) { const b = a.boss, z = 1 + push * .012, bob = Math.sin(t * .5) * mh * .008; g.drawImage(b.c, b.x - b.w * (z - 1) / 2 - push * mh * .012, b.y - b.h * (z - 1) / 2 + bob, b.w * z, b.h * z);
-      // its eye
-      const ex = b.x + b.w / 2 - push * mh * .012, ey = b.y + b.h * .5 + bob; glow(g, ex, ey, mh * .12, mh * .12, '#ff3fb0', .5 + .15 * Math.sin(t * 2.6)); glow(g, ex, ey, mh * .28, mh * .006, '#ff9ad8', .8); }
-    // haze drifting between them
-    for (let i = 0; i < 14; i++) { const x = ((RAND[i + 20] * (w + mh) + t * (8 + RAND[i + 40] * 18)) % (w + mh)) - mh / 2, y = a.horizon - mh * (RAND[i + 60] * .42 - .06); glow(g, x, y, mh * (.34 + RAND[i] * .3), mh * (.05 + RAND[i + 80] * .07), i % 3 ? '#5a3a48' : '#d8845a', .5); }
-    // enemy fire streaking past, far off
-    const cols = [BULLET_COLORS.pink, BULLET_COLORS.orange, BULLET_COLORS.violet];
-    for (let i = 0; i < 15; i++) {
-      const k = (RAND[i * 3 + 100] + t * (.03 + RAND[i + 130] * .04)) % 1, an = TAU * (.02 + RAND[i * 5 + 150] * .96), d = mh * (.36 + k * 1.1);
-      const x = a.bx + Math.cos(an) * d * 1.15, y = a.by + Math.sin(an) * d * .75, s = bullet(i % 3 ? 'orb' : 'needle', cols[i % 3]), z = .55 + k * 1.1;
-      g.save(); g.translate(x, y); g.rotate(an + Math.PI / 2); g.globalAlpha = Math.min(1, k * 5, (1 - k) * 4) * .9; g.drawImage(s.frames[i % 6], -s.w * z / 2, -s.h * z / 2, s.w * z, s.h * z); g.restore();
-    }
-    // the hero
-    const cx = a.hx + push * mh * .014, cy = a.hy + Math.sin(t * .9) * mh * .012, K = 6, u = mh / (MECH_PX * K) * (1 + push * .02);
-    glow(g, cx + mh * .1, cy - mh * .05, mh * .55, mh * .68, '#ff8a3a', .5); glow(g, cx - mh * .3, cy + mh * .1, mh * .3, mh * .42, '#3f9aff', .35);
-    const ry = -.36 + Math.sin(t * .21) * .13, rot = -.055 + Math.sin(t * .33) * .012;
-    const vw = 620, vh = 620, eye = [0, 520];
-    // where a model point lands, for flames and flares drawn in 2D
-    const R = GL3.M4.trs(0, 0, 0, rot, -.12, ry, K, K, K), at = (x, y, z = 0) => { const X = R[0] * x + R[4] * y + R[8] * z, Y = R[1] * x + R[5] * y + R[9] * z, Z = R[2] * x + R[6] * y + R[10] * z, q = (1100 - Z) / 1100; return [cx + (eye[0] + (X - eye[0]) / q) * u, cy + (eye[1] + (Y - eye[1]) / q) * u]; };
-    const thr = MODELS.mech.thrusters || [[-8.5, 36], [8.5, 36]];
-    for (const [x, y] of thr) { const [px, py] = at(x, y - 1); flame(g, px, py, mh * .2, t + x); glow(g, px, py + mh * .07, mh * .11, mh * .17, '#49b8ff', .6); }
-    const r = GL3.render({ style, items: GL3.pose('mech', 0, 0, posed('mech', t), { scale: K, ry, rx: -.12, rot }), view: [-vw / 2, -vh / 2, vw, vh], scale: Math.min(2.4, u * dpr), t, theme: 7, eye, lights: [{ x: 290, y: -150, z: -40, r: 520, c: [1.1, .45, .14] }, { x: -310, y: 160, z: 70, r: 500, c: [.06, .2, .5] }, { x: 0, y: 320, z: 50, r: 270, c: [.12, .38, .8] }] });
-    if (r) {
-      // its reflection in the wet ground, then the machine itself
-      const foot = cy + mh * .56; g.save(); g.globalAlpha = .16; g.translate(0, foot * 2); g.scale(1, -1); g.drawImage(r.canvas, 0, 0, r.w, r.h, cx - vw * u / 2, cy - vh * u / 2, vw * u, vh * u); g.restore();
-      g.drawImage(r.canvas, 0, 0, r.w, r.h, cx - vw * u / 2, cy - vh * u / 2, vw * u, vh * u);
-    }
-    for (const [x, y] of [[0, -1]]) { const [px, py] = at(x, y, 14); glow(g, px, py, mh * .09, mh * .09, '#39e5ff', .5 + .15 * Math.sin(t * 2.4)); glow(g, px, py, mh * .32, mh * .005, '#bdf4ff', .75); }
-    // foreground smoke and embers, some out of focus
-    for (let i = 0; i < 8; i++) { const x = ((RAND[i + 200] * (w * 1.4) - t * (10 + RAND[i] * 14)) % (w * 1.4) + w * 1.4) % (w * 1.4) - w * .2; glow(g, x, h - mh * RAND[i + 220] * .16, mh * (.4 + RAND[i + 230] * .3), mh * .11, '#10101c', .75); }
-    for (let i = 0; i < 70; i++) {
-      const p = RAND[i + 300], q = RAND[i + 380], s = RAND[i + 460], big = i % 13 === 0;
-      const x = ((p * w + Math.sin(t * (.4 + s) + i) * 32 + t * 14 * s) % w + w) % w, y = h - (q * h + t * (16 + s * 46)) % h, z = big ? 9 + s * 9 : 1 + s * s * 3.4;
-      glow(g, x, y, z, z * 1.4, s > .75 ? '#ffe0b0' : '#ff8438', big ? .35 : .45 + .5 * Math.abs(Math.sin(t * 2.4 + i)));
-    }
-    g.drawImage(a.shade, 0, 0, w, h);
-    g.restore();
+    if (!ok()) return ERAS[4].title(g, w, h, t); const land = view_(w, h), tall = h > w, L = { w, h, y0: tall ? h * .56 : h * .93, y1: tall ? h * .50 : h * .70 }; g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; if (land) { const p = 1.03 + .012 * Math.sin(t * .06); g.drawImage(land, w * (1 - p) * (.5 + .3 * Math.sin(t * .05)), h * (1 - p) * .5, w * p, h * p); } else { g.fillStyle = '#7f9ea0'; g.fillRect(0, 0, w, h); }
+    // cloud shadow and valley mist on the move
+    for (let i = 0; i < 6; i++) { const x = (((HX[i] * 1.6 + t * (.006 + .004 * HX[i + 9])) % 1.6) - .3) * w, y = h * (tall ? .33 : .52) + HX[i + 20] * h * .14, a = .10 + .10 * HX[i + 30]; glow(g, x, y, w * (.22 + .2 * HX[i + 40]), h * .035, i % 2 ? '#fff0d8' : '#cfe0e0', a); }
+    // birds far out
+    g.strokeStyle = 'rgba(28,44,48,.75)'; g.lineWidth = Math.max(1, h * .0016); g.lineCap = 'round'; const S = Math.min(w, h * 1.2); for (let i = 0; i < 9; i++) { const x = w * (tall ? .22 : .36) + (i % 3 * .022 + i * .012) * S + Math.sin(t * .3 + i) * 3 + ((t * 6) % (w * .3)), y = h * (tall ? .17 : .27) + (i * 5 % 7) * S * .007 - ((t * 1.4) % (h * .06)), u = S * .0065, f = Math.sin(t * 5 + i * 1.7) * u * .7; g.beginPath(); g.moveTo(x - u, y - f); g.quadraticCurveTo(x - u * .4, y - u * .3, x, y); g.quadraticCurveTo(x + u * .4, y - u * .3, x + u, y - f); g.stroke(); }
+    const mx = w * (tall ? .60 : .70), mh = tall ? h * .15 : h * .30, k = mh / 74, my = crest(L, mx) - mh * .43, gust = x => Math.sin(x / S * 9 - t * 1.6) * .5 + Math.sin(x / S * 23 - t * 2.7) * .3 + .55;
+    // the rise he stands on
+    const rise = g.createLinearGradient(0, h * (tall ? .5 : .68), 0, h); rise.addColorStop(0, '#2c4a35'); rise.addColorStop(.18, '#17302a'); rise.addColorStop(1, '#0b1b1a');
+    const hill = dy => { g.beginPath(); g.moveTo(0, h + 2); for (let i = 0; i <= 40; i++) g.lineTo(w * i / 40, crest(L, w * i / 40) + dy); g.lineTo(w, h + 2); g.closePath(); }; hill(0); g.fillStyle = rise; g.fill();
+    // a long red pennant from the shoulder: the one bright thing in the picture
+    const px = mx - 14 * k, py = my - 33 * k; g.strokeStyle = '#12201f'; g.lineWidth = 1.6 * k; g.beginPath(); g.moveTo(mx - 11 * k, my - 8 * k); g.lineTo(px, py - 14 * k); g.stroke();
+    const ln = 58 * k, n = 44, wave = u => Math.sin(u * 5.2 - t * 5.4) * 5 * k * u + Math.sin(u * 11 - t * 8.3) * 1.6 * k * u, top = [], bot = []; for (let i = 0; i <= n; i++) { const u = i / n, x = px - ln * u, y = py - 13 * k + wave(u) + u * 7 * k, th = 9 * k * (1 - u * .55); top.push([x, y]); bot.unshift([x + (i === n ? 7 * k : 0) * 0, y + th]); } bot[0][1] -= 0; g.beginPath(); top.concat([[px - ln * .9, (top[n][1] + bot[0][1]) / 2]], bot).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.fillStyle = '#d8361f'; g.fill();
+    for (let i = 0; i < n; i++) { const u = i / n, sl = Math.cos(u * 5.2 - t * 5.4); g.fillStyle = sl > 0 ? `rgba(255,190,120,${.38 * sl})` : `rgba(60,0,10,${-.42 * sl})`; const a = top[i], b = top[i + 1], c = bot[n - i - 1], d = bot[n - i]; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.fill(); }
+    const m = back(); if (m) g.drawImage(m.c, mx - m.w / 2 * k, my - m.h / 2 * k, m.w * k, m.h * k);
+    // grass along the crest and down the slope, lit from behind
+    const blades_ = (N, seed, y0, len, cols, lw) => { g.lineCap = 'round'; for (let c = 0; c < cols.length; c++) { g.strokeStyle = cols[c]; g.lineWidth = lw; g.beginPath(); for (let i = c; i < N; i += cols.length) { const a = HX[(i * 7 + seed) % 200], b = HX[(i * 13 + seed * 3) % 200], x = (i + a) / N * w, y = crest(L, x) + y0 + b * len * .5, l = len * (.5 + a * .8), be = gust(x) * l * (.45 + .3 * b); g.moveTo(x, y); g.quadraticCurveTo(x - be * .25, y - l * .6, x - be, y - l * .92); } g.stroke(); } };
+    const N = Math.min(520, Math.round(w / 3.2)), gl = Math.max(9, S * .026); blades_(N, 3, gl * .25, gl, ['#c9b45e', '#6f8a44', '#3c5f3c', '#e8d48a'], Math.max(1, S * .0016)); blades_(N, 41, gl * 1.1, gl * 1.25, ['#34553a', '#213f33', '#557340'], Math.max(1.2, S * .002)); if (!tall) blades_(N, 77, gl * 3, gl * 1.7, ['#17332c', '#1f4034'], Math.max(1.5, S * .0026));
+    // seeds on the wind, and shade under the words
+    for (let i = 0; i < 26; i++) { const x = w - ((HX[i + 60] * w * 1.2 + t * (22 + 40 * HX[i + 90])) % (w * 1.2)) + w * .1, y = h * (.30 + .5 * HX[i + 120]) + Math.sin(t * (.6 + HX[i]) + i) * h * .02, s = S * (.0016 + .003 * HX[i + 30]); glow(g, x, y, s * 2, s * 2, '#fff3d0', .9); }
+    const sh = tall ? g.createLinearGradient(0, h * .5, 0, h * .72) : g.createLinearGradient(0, h, w * .42, h * .42); if (tall) { sh.addColorStop(0, 'rgba(6,18,18,0)'); sh.addColorStop(1, 'rgba(6,18,18,.55)'); } else { sh.addColorStop(0, 'rgba(6,18,18,.72)'); sh.addColorStop(.55, 'rgba(6,18,18,.42)'); sh.addColorStop(1, 'rgba(6,18,18,0)'); } g.fillStyle = sh; g.fillRect(0, 0, w, h); g.restore();
   }
 
-  // hit flashes are mixed in linear light, where white is far stronger than on screen: ease them off
-  const stage = GL3.live(style), live = { ...stage, add: (n, x, y, p, o) => stage.add(n, x, y, p, o && o.flash ? { ...o, flash: [o.flash[0], o.flash[1], o.flash[2], o.flash[3] * o.flash[3] * .9 + o.flash[3] * .12] } : o) }, liveWorld = GL3.world(style);
+  // the hangar hangs over the same valley: painted the first time the hangar wears this skin
+  if (typeof MutationObserver !== 'undefined') { const el = document.getElementById('menu'); if (el) { let done = ''; const hang = () => { const k = innerWidth > innerHeight ? 'wide' : 'tall'; if (el.hidden || el.dataset.skin !== '6' || done === k) return; done = k; setTimeout(() => { try { const c = view_(innerWidth, innerHeight); if (c) document.documentElement.style.setProperty('--vale', `url(${c.toDataURL('image/jpeg', .86)})`); } catch (e) { console.warn(e); } }, 60); }; new MutationObserver(hang).observe(el, { attributes: true, attributeFilter: ['data-skin', 'hidden'] }); addEventListener('resize', hang); } }
+
   ERAS[6] = {
-    name: 'Remake', px: .5, smoothWorld: true,
-    fonts: ['400 16px "Jost"', '500 16px "Jost"', '600 16px "Jost"'],
-    fontUrl: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@300;400;500;600&display=swap',
-    sprite, live, liveWorld, warmWorld: () => GL3.warm(style), world, worldShot,
+    name: 'Open world', px: .5, smoothWorld: true, fonts: ['400 16px "Jost"', '500 16px "Jost"', '300 16px "Jost"'], fontUrl: 'https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap',
+    sprite, live, liveWorld, worldShot, warmWorld: () => GL3.warm(style), world: i => ok() ? { base: worldShot(i), over: null, light: false } : ERAS[4].world(i),
     bullet, boom, spark, beam, bolt, telegraph, charge, danger, ring, flame, shield, weather, title, hud
   };
 }

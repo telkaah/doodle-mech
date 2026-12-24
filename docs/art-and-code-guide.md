@@ -1,8 +1,8 @@
-# Doodle Mech: contract for every contributor
+# Upgrade Upgrade Upgrade: art and code guide
 
 Vertical bullet hell. You are a doodled mech that gets *remastered*: the player buys graphics upgrades one
 channel at a time (Mech, Enemies, Bullets, Effects, World, HUD, Menus, Sound), each going
-Sketch(0) -> 8-bit(1) -> 16-bit(2) -> 32-bit polygons(3) -> HD(4) -> 3D(5) -> Remake(6) -> Living ink(7). So a 16-bit mech may fight HD enemies over a pencil-sketch world.
+Sketch(0) -> Vector(8) -> 8-bit(1) -> 16-bit(2) -> 32-bit polygons(3) -> 3D(5) -> HD(4) -> Open world(6) -> Ink(7), pack numbers in brackets. So a 16-bit mech may fight HD enemies over a pencil-sketch world.
 **Everything from every era must stay readable next to everything from any other era.**
 
 Playfield: 480 x 720 logical px, portrait. The backing canvas is 960 x 1440 with ctx.scale(2,2), so 1 logical px = 2 device px.
@@ -40,10 +40,12 @@ Read js/util.js (rng, noiseTile, sdPoly, BAYER4, colour helpers) and js/models.j
   - `text(ctx, str, x, y, size, align, color)` size = approx cap+descender px (10..40); must be readable on any background (outline or plate). align 'left'|'center'|'right', y = vertical middle.
   - `bar(ctx, x, y, w, h, frac, color)` meter. `pip(ctx, x, y, size, kind, full)` kind 'hull'|'bomb'|'shield'|'bolt'|'pixel', centred. `panel(ctx, x, y, w, h)` backing plate.
 
+## The line of eras
+`LINE` in js/data.js lists the packs in the order the player meets them. A pack keeps its number for life (js/eraN.js, css/eraN.css, orchestra N in js/audio.js); a step is a place on the line. `Pack(n)` takes a pack number, `Era(step)` takes a step. To add an era: write a new pack, add its number to `LINE`, its name to `ERA_NAMES`, a year to `ERA_YEARS`, a price to `ERA_COST`, a phase to Omega Build (js/boss_d.js) and one more entry to the HUD bonus list.
+
 ## Menu skin: css/eraN.css
-Every selector starts with `[data-skin="N"]`. css/base.css owns layout; you own colour, type, borders, textures, hover/press states, transitions.
-See the markup in gallery.html (view=menu). Text must be plainly readable (4.5:1), nothing under 13px, no horizontal overflow at 360px, focus visible.
-Put `@import` nowhere; report the font URL through `fontUrl`. Both light and dark viewers see the same skin: set colours explicitly.
+Every selector starts with `[data-skin="N"]`. The markup is the same in all eras (js/menu.js); css/base.css holds structure, css/layout.css gives each era its own arrangement, css/eraN.css its looks. Parts: `.bar .logo .coin`, `.tabs .tab[aria-selected] .launch`, `.hub` with `.list` (`.group`, `.row[aria-current]` with `.ico .nm .nt .rt .lvl .track .grade`) and `.detail` (`.art .ba .txt .rows .chips .chip .act`), `.dialog`, `.verdict`, `.plate .year`, `.title`, `.play`, `.side`. No glow on buttons. Text at least 4.5:1.
+Where score, hull and bombs sit during play belongs to the era too: `PLACE` in js/view.js.
 
 ## Test bench
 `node tools/shot.js N view [theme] [width]` writes out/eraN-view[-theme].png. Views: sprites, bosses, bullets, boom, world, scene, menu, title.
@@ -80,9 +82,30 @@ Eras 0, 1, 4 and 5 are the ones to check a rig in (paper, pixels, painted, live 
 - `shadows: { dx, dy, alpha, scale }` flat shadows of flyers on a 2D ground.
 - `limbs: 'own'` if your pack draws joints itself from `sprite('boss_x.claw+')`; without it the hand-made detail of the whole sprite is copied onto the joints.
 
-## 3D styles (js/gl.js, eras 5 to 7)
+## 3D styles (js/gl.js, packs 5, 6 and 7)
 `const style = { name, glsl, post, bloom: true|false, bloomFrom: .8, selfShadow: true, outline: 0|px, sun: [.42, .5], eye: [240, 640], D: 1100 }`, then in the pack
 `live: GL3.live(style)` (mech, enemies, bosses in real time), `liveWorld: GL3.world(style)`, `warmWorld: () => GL3.warm(style)`, `worldShot: i => canvas` (a still for the shop), `sprite: n => GL3.snap(style, n, {...})` cached (shots, pickups, icons; fall back to `ERAS[4].sprite(n)` when `!GL3.ok()`).
 `glsl` must define `vec4 shade(Surf s, float g)` for objects (g = extra glow, 0..1+: attack wind-ups use it, must read clearly), `vec4 terrain(Surf s)` for the ground and `vec4 outline(Surf s)`. Read struct Surf, LIB and lamps() in gl.js. Return straight (not premultiplied) colour; values above 1 are fine and feed the bloom.
 `post` must define `vec4 post(vec2 uv, vec4 c)` (uv is ready for col() and dat(): already scaled by uMax, do not scale it again): c is premultiplied, layers are transparent (uOpaque = 1 for the ground), so whatever you add outside a silhouette needs matching alpha. `col(u) dat(u) bloom(u) uPx` are there: dat = normal.xy, id, height, for ink lines.
 Budget: must run 60 fps on a normal laptop at 960 x 1440: no loops over 16 taps in post, no noise with more than 4 octaves per fragment. Shader errors are printed by shot.js; a warning-free console is required.
+
+# Part three: enemies with a home
+
+Every level has its own cast. An enemy lives on ONE level and nobody shares. It must look like something that belongs in that place and works for that boss, seen as a 30 px silhouette at arm's length.
+A cast is four ordinary enemies with different jobs (fodder that comes in numbers; a shooter; something heavy; an odd one that changes how you move) plus one elite.
+Files: js/foes_a.js levels 1-3, js/foes_b.js 4-6, js/foes_c.js 7-10. Each holds, per enemy: `defModel(name, palette, k => {...}, { group: 'enemies' })` (verbs at the top of js/models.js), `rig(...)`, `FOES.name = {...}`, `FIRE.name` or `MINIS.mini_name`; and `WAVES[i] = '...'` for its levels (format above LEVELS in js/data.js; the extra FOES fields are listed in js/patterns.js).
+Worked examples: `sniper`, `bomber`, `weaver` in js/rigs_foes.js (+ js/models.js) and `mini_crab` for an elite.
+
+What good looks like
+- **Silhouette first.** No two enemies in a level may share an outline, a size or a way of moving. Avoid the round-body-with-two-wings default. Asymmetry, long things, flat things, pairs and hanging things are welcome.
+- **Movement is the personality.** At least half the cast uses its own `step`. Entering, doing its thing, and leaving should each be visible.
+- **One idea each.** One attack, clearly announced by the body (.25 to .8 s wind-up), that differs from its neighbours in shape and rhythm. Use `die`, `kids`, `a.mark`, `a.laser` where the idea needs them.
+- 6 to 16 polygons for an ordinary enemy, 14 to 30 for an elite. Real joints, never still. Colours: two or three plus one glowing eye/muzzle; it must stand out from its level's ground ramp (THEMES).
+- Every enemy must also end: it dies, leaves the screen (`e.gone = true`) or both, in 14 s at most. No enemy may sit below y = 430 except while passing through. Nothing may appear or hurt within .5 s of its first sign, and nothing may come from below or beside the player without a mark.
+- Numbers: hp 9-15 fodder, 45-70 shooter, 90-130 heavy, elite 650-800; `r` = hit radius, `v` = bolts (total per level about as before). Bullet speed 85-200 (330 only if announced by a line). Early levels: few bullets. `a.lv` = level from 0.
+- Waves: keep the length, the two `pod 1`, and one `mini <your elite>` in the middle. Introduce each enemy alone first, then mix two at a time so the pairs create a problem neither has alone. Existing types named in your brief may be used only on that level.
+- No jokes in names or strings. An elite's `name` is shown on screen: short and dry.
+
+Bench: `node tools/shot.js ERA idle 0 1200 model=NAME`, `... move 0 2000 model=NAME`, `... parts`, `... hits`, and in the real game with your own test wave:
+`node tools/shot.js ERA fight 0 1440 "level=3&waves=1&from=3&every=.4&w=moth h3 9|moth v5 9"` (level from 0; pilot weapons are weakened so things live a while).
+`node tools/fuzz.js` plays every level's waves and must end in "0 problems".

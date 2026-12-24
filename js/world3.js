@@ -65,12 +65,12 @@ float ground(vec2 p){
   const M = (k, fn) => GL3.make('w3:' + k, fn);
 
   // ---------- this frame's list ----------
-  let out, T, S, t, TH, R;
+  let out, T, S, t, TH, R, KEEP = null; // KEEP(theme, layer, k): an era may thin out the scenery
   // put a mesh: x, Y = y on screen at the play plane, z = absolute height. o: r, rx, ry, s, sx, sy, sz, spin (turn inside the tilted frame), glow, tint, alpha
   const put = (mesh, x, Y, z, o = {}) => { const s = o.s || 1; let m = GL3.M4.trs(x, Y, z - Math.max(ground(T, x, Y - S), LEVEL[T]), o.r || 0, o.rx || 0, o.ry || 0, s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1)); if (o.spin !== undefined) m = GL3.M4.mul(m, GL3.M4.trs(0, 0, 0, o.spin)); const q = { mesh, m, stick: true }; if (o.glow) q.glow = o.glow; if (o.tint) q.tint = o.tint; if (o.alpha !== undefined) q.alpha = o.alpha; out.push(q); };
   const gz = (x, Y, d = 0) => Math.max(ground(T, x, Y - S), LEVEL[T]) + d;
   // every `per` px of the flight path: fn(random, Y, k). pad = half length of the things, f = how fast this layer slides past (1 = with the ground)
-  const each = (key, per, pad, fn, off = 0, f = 1) => { for (let k = Math.floor((-185 - pad - S * f - off) / per); ; k++) { const Y = k * per + off + S * f; if (Y > 770 + pad) break; if (Y < -185 - pad) continue; fn(rng(hashStr(T + key + k)), Y, k); } };
+  const each = (key, per, pad, fn, off = 0, f = 1) => { for (let k = Math.floor((-185 - pad - S * f - off) / per); ; k++) { const Y = k * per + off + S * f; if (Y > 770 + pad) break; if (Y < -185 - pad || (KEEP && !KEEP(T, key, k))) continue; fn(rng(hashStr(T + key + k)), Y, k); } };
   // set pieces: one every `per` px; scenery keeps clear of them
   let SP = 900, SO = 620;
   const clear = (Y, m = 90) => { const d = mod(Y - S - SO, SP); return d > m && d < SP - m; };
@@ -368,5 +368,5 @@ float ground(vec2 p){
   };
 
   const PLACES = [place0, place1, place2, place3, place4, place5, place6, place7, place8, place9];
-  WORLD3.items = (i, scroll, time) => { out = []; T = i; S = scroll; t = time; TH = THEMES[i]; PLACES[i](); return out; };
+  WORLD3.items = (i, scroll, time, keep = null) => { KEEP = keep; out = []; T = i; S = scroll; t = time; TH = THEMES[i]; PLACES[i](); return out; };
 }

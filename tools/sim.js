@@ -2,7 +2,7 @@
 // node tools/sim.js [runs] [skill 0..1] ; also used to catch exceptions in every pattern.
 const fs = require('fs'), vm = require('vm'), path = require('path'), root = path.join(__dirname, '..');
 const ctx = { console, Math, window: {}, document: {} }; vm.createContext(ctx);
-vm.runInContext(['util', 'models', 'icons', 'rigs', 'patterns', 'rigs_foes', 'boss_a', 'boss_b', 'boss_c', 'boss_d', 'data', 'game'].map(f => fs.readFileSync(`${root}/js/${f}.js`, 'utf8')).join('\n') + ';this.X={Game,ITEMS,priceOf,capOf,freshSave,LEVELS,CHANNELS,W,SUPERS,ERA_COST,TOP}', Object.assign(ctx, { W: 480, H: 720 }));
+vm.runInContext([...fs.readFileSync(`${root}/index.html`, 'utf8').matchAll(/js\/(\w+)\.js/g)].map(m => m[1]).filter(n => !/^(draw|gl|world3|era\d|audio|view|menu|lab|main)$/.test(n)).map(f => fs.readFileSync(`${root}/js/${f}.js`, 'utf8')).join('\n') + ';this.X={Game,ITEMS,priceOf,capOf,freshSave,LEVELS,CHANNELS,W,SUPERS,ERA_COST,TOP}', Object.assign(ctx, { W: 480, H: 720 }));
 const { Game, ITEMS, priceOf, capOf, freshSave, LEVELS, CHANNELS, ERA_COST, TOP } = ctx.X; Game.silent = true;
 const runs = +process.argv[2] || 1, skill = +(process.argv[3] ?? .8), only = process.argv[4] ? process.argv[4].split(',') : null;
 function think(G, k) {

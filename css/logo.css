@@ -1,0 +1,66 @@
+/* The title logo: the word three times, each row bigger and more finished than the one above, beside a strip of katakana that
+   says the same thing. Every era sets it in its own way through a few variables. Loaded last.
+   --ls size of the bottom row, --o outline of the top row, --strip and --kana colours of the strip, --jf its typeface */
+.title .logo{display:grid;grid-template-columns:auto max-content;column-gap:.13em;justify-content:start;align-items:end;font-size:var(--ls);line-height:.92;margin:0;padding:0;background:none;filter:none;text-shadow:none;transform-origin:0 100%}
+.title .logo span{grid-column:2;display:block;white-space:nowrap;position:relative}
+.title .logo .r1{font-size:.56em;color:transparent;-webkit-text-fill-color:transparent;-webkit-text-stroke:var(--ow,1.5px) var(--o,currentColor);text-shadow:none;background:none;filter:none}
+.title .logo .r2{font-size:.76em}
+.title .logo .jp{grid-column:1;grid-row:1/span 3;align-self:stretch;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap;font:400 .245em/1 var(--jf,'Dela Gothic One'),'Zen Kaku Gothic New',sans-serif;letter-spacing:.04em;box-sizing:border-box;width:1.62em;padding:.35em 0;background:var(--strip,#d81e2c);color:var(--kana,#fff);-webkit-text-fill-color:var(--kana,#fff);-webkit-text-stroke:0;text-shadow:none}
+.title{--ls:clamp(50px,min(9.4vw,17vh),140px)}
+
+/* Sketch: marker strip, pencilled outline, blue ink */
+.title[data-skin="0"]{--jf:'Yusei Magic';--strip:#d8324a;--o:#2b53c4;--ow:1.6px;--ls:clamp(60px,min(9.6vw,18vh),140px)}
+.title[data-skin="0"] .logo{transform:rotate(-4deg)}
+.title[data-skin="0"] .r2{color:#5f7fdc}.title[data-skin="0"] .r3{color:#1c46c0;background:var(--squiggle) left bottom/100% 14px no-repeat;padding-bottom:12px}
+.title[data-skin="0"] .jp{border-radius:9px 6px 11px 5px/6px 11px 5px 9px}
+/* Vector: beams only; brighter as it goes down */
+.title[data-skin="8"]{--strip:transparent;--kana:#ff5a4a;--o:#1d7f96;--ow:1px;--jf:'DotGothic16';--ls:clamp(46px,min(8.6vw,17vh),124px)}
+.title[data-skin="8"] .jp{border:1.5px solid #ff5a4a;text-shadow:0 0 6px #ff5a4a}
+.title[data-skin="8"] .r1{color:#1d7f96;-webkit-text-fill-color:#1d7f96;-webkit-text-stroke:0}.title[data-skin="8"] .r2{color:#35bcd6;text-shadow:0 0 3px #2fe6ff}.title[data-skin="8"] .r3{color:#f2fdff;text-shadow:0 0 3px #2fe6ff,0 0 14px rgba(47,230,255,.7)}
+/* 8-bit: three palette entries, hard shadow */
+.title[data-skin="1"]{--jf:'DotGothic16';--strip:#d82800;--kana:#fcfcfc;--ls:clamp(28px,min(6.2vw,13vh),88px)}
+.title[data-skin="1"] .logo{line-height:1.12;row-gap:.06em}
+.title[data-skin="1"] .r1{color:#0058f8;-webkit-text-fill-color:#0058f8;-webkit-text-stroke:0}.title[data-skin="1"] .r2{color:#f83800;text-shadow:.05em .05em 0 #881400}.title[data-skin="1"] .r3{color:#f8b800;text-shadow:.07em .07em 0 #a81000}
+/* 16-bit: banded gold and steel in a dark outline */
+.title[data-skin="2"]{--strip:#c41c30;--ls:clamp(48px,min(8.8vw,17vh),132px)}
+.title[data-skin="2"] .logo{color:transparent;transform:rotate(-3deg);filter:drop-shadow(3px 0 0 #2a0c1c) drop-shadow(-3px 0 0 #2a0c1c) drop-shadow(0 -3px 0 #2a0c1c) drop-shadow(0 6px 0 #2a0c1c)}
+.title[data-skin="2"] .logo span:not(.jp){line-height:1;-webkit-text-stroke:0;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text}
+.title[data-skin="2"] .r1{background-image:linear-gradient(#e8f0ff 0 45%,#7c90d8 45% 72%,#4854a8 72%)}.title[data-skin="2"] .r2{background-image:linear-gradient(#ffe8c0 0 45%,#ff8c38 45% 72%,#d84818 72%)}.title[data-skin="2"] .r3{background-image:linear-gradient(#fffbe0 0 45%,#ffc02c 45% 72%,#f0801c 72%)}
+/* 32-bit: chrome on a slant */
+.title[data-skin="3"]{--strip:#ff7a14;--kana:#180a04;--o:#dfe9ff;--ls:clamp(46px,min(8.6vw,17vh),130px)}
+.title[data-skin="3"] .logo{transform:rotate(-4deg);filter:drop-shadow(2px 3px 0 #02060c)}
+.title[data-skin="3"] .r2,.title[data-skin="3"] .r3{padding-right:.12em;background:linear-gradient(#fff,#cfe0f6 38%,#3f5f92 50%,#9fc0ea 58%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.title[data-skin="3"] .r2{background-image:linear-gradient(#ffe9c8,#ffb24a 40%,#8a3a08 52%,#ff9a30 60%,#ffe0a8)}.title[data-skin="3"] .r3{filter:drop-shadow(4px 5px 0 #ff7a14)}
+.title[data-skin="3"] .jp{font-style:normal;clip-path:polygon(0 4%,100% 0,100% 96%,0 100%)}
+.title[data-skin="3"] .r1{color:#93a9dc;-webkit-text-fill-color:#93a9dc;-webkit-text-stroke:0}
+/* 3D: thick yellow plastic */
+.title[data-skin="5"]{--strip:#e8302c;--ls:clamp(52px,min(9vw,17vh),134px)}
+.title[data-skin="5"] .logo{transform:rotate(-5deg);line-height:.98}
+.title[data-skin="5"] .logo .r1{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:0;text-shadow:0 .03em 0 #b8cdf0,0 .06em 0 #7d9ad6,0 .1em 0 #0c1444,-.05em -.05em 0 #0c1444,.05em -.05em 0 #0c1444,-.05em .05em 0 #0c1444,.05em .05em 0 #0c1444}
+.title[data-skin="5"] .r2{color:#5fd0ff;text-shadow:0 .03em 0 #2ba0ee,0 .06em 0 #1466c0,0 .11em 0 #0c1444,-.045em -.045em 0 #0c1444,.045em -.045em 0 #0c1444,-.045em .045em 0 #0c1444,.045em .045em 0 #0c1444}
+.title[data-skin="5"] .r3{color:#ffd83a;text-shadow:0 .025em 0 #ffb000,0 .05em 0 #f08a00,0 .075em 0 #c85a00,0 .13em 0 #0c1444,-.04em -.04em 0 #0c1444,.04em -.04em 0 #0c1444,-.04em .04em 0 #0c1444,.04em .04em 0 #0c1444}
+.title[data-skin="5"] .jp{font-style:normal;border-radius:.5em;border:3px solid #0c1444;box-shadow:0 5px 0 #0c1444,inset 0 .3em 0 rgba(255,255,255,.25)}
+/* HD: flat, one accent */
+.title[data-skin="4"]{--jf:'Zen Kaku Gothic New';--strip:#ff8a66;--kana:#0d2a36;--o:#fff;--ls:clamp(52px,min(8.6vw,17vh),134px)}
+.title[data-skin="4"] .logo{line-height:1}.title[data-skin="4"] .r2{color:rgba(255,255,255,.72)}.title[data-skin="4"] .jp{font-weight:700}
+/* Open world: thin capitals and air */
+.title[data-skin="6"]{--jf:'Zen Kaku Gothic New';--strip:transparent;--kana:#fff;--ls:clamp(38px,min(7vw,14vh),104px)}
+.title[data-skin="6"] .logo{line-height:1.02}
+.title[data-skin="6"] .r1{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:0;opacity:.5}.title[data-skin="6"] .r2{opacity:.75}
+.title[data-skin="6"] .jp{border-right:1px solid rgba(255,255,255,.55);font-weight:500;letter-spacing:.12em;width:2em;padding:.2em .7em .2em 0;margin-right:.1em}
+/* Ink: a brushed strip and a seal's red */
+.title[data-skin="7"]{--jf:'Yuji Boku';--strip:#d3121f;--kana:#f5f0e4;--o:#f5f0e4;--ow:1.2px;--ls:clamp(58px,min(10vw,18vh),156px)}
+.title[data-skin="7"] .r2{color:#a9a498}.title[data-skin="7"] .jp{font-size:.27em;letter-spacing:0;clip-path:polygon(6% 1%,58% 0,100% 2%,95% 34%,100% 71%,93% 99%,44% 97%,0 100%,7% 62%,0 28%)}
+.title[data-skin="7"] .logo{line-height:1}
+
+@media(max-width:600px){
+.title{--ls:15.2vw}.title .logo .r1{-webkit-text-stroke-width:.9px}.title[data-skin="8"] .r1,.title[data-skin="1"] .r1,.title[data-skin="2"] .r1,.title[data-skin="3"] .r1,.title[data-skin="5"] .r1,.title[data-skin="6"] .r1{-webkit-text-stroke-width:0!important}.title[data-skin="0"]{--ls:14.6vw}.title[data-skin="8"]{--ls:14.4vw}.title[data-skin="1"]{--ls:10.6vw}.title[data-skin="2"],.title[data-skin="3"]{--ls:14vw}.title[data-skin="5"]{--ls:16.4vw}.title[data-skin="4"]{--ls:17vw}.title[data-skin="6"]{--ls:11.8vw}.title[data-skin="7"]{--ls:18.5vw}
+}
+/* the name as one line in the hangar */
+.menu .logo{white-space:nowrap}
+@media(min-width:601px){.menu .logo{font-size:clamp(15px,1.9vw,25px)!important}.menu[data-skin="1"] .logo{font-size:clamp(11px,1.25vw,16px)!important}}
+@media(max-width:600px){.menu .logo{font-size:clamp(14px,4.9vw,22px)!important}.menu[data-skin="1"] .logo{font-size:3.5vw!important}}
+/* the rows land one after another */
+@keyframes row-in{from{opacity:0;transform:translateX(-.5em) scale(1.25)}}
+@media(prefers-reduced-motion:no-preference){.title .logo span:not(.jp){transform-origin:0 100%;animation:row-in .22s cubic-bezier(.2,.9,.3,1) backwards}.title .logo .r1{animation-delay:.1s}.title .logo .r2{animation-delay:.32s}.title .logo .r3{animation-delay:.54s;animation-duration:.3s}
+.title[data-skin="0"] .logo span:not(.jp),.title[data-skin="1"] .logo span:not(.jp),.title[data-skin="8"] .logo span:not(.jp){animation-timing-function:steps(3,end)}}

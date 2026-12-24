@@ -1,5 +1,5 @@
-// Era 5, "3D": the first great age of real-time 3D consoles. Chunky, saturated, glossy: painted-on panel textures, chrome that reflects a cartoon sky,
-// coloured rim light, hard sun shadows, lens flare and a little bloom. Mech, enemies, bosses and ground are live WebGL; everything flat is pre-rendered "3D".
+// Era 5, "3D", 2001: the arcade boards and consoles of the blue-sky years. Smooth-shaded plastic and chrome with a sphere map and one sharp highlight, 480 lines
+// and honest jaggies, round shadows, plain tiled ground, cheerful fog. No bloom, no grain. Mech, enemies, bosses and ground are live WebGL; flat things are pre-rendered.
 {
   const DISP = '"Exo 2", "Arial Black", system-ui, sans-serif';
   const memo = new Map(), once = (k, f) => { let v = memo.get(k); if (v === undefined) memo.set(k, v = f()); return v; };
@@ -9,235 +9,138 @@
   // SHADERS
   // =====================================================================
   const GLSL = `
-#ifndef TEX
-#define TEX 1.
-#endif
 float lum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }
 vec3 sat(vec3 c, float k){ return max(mix(vec3(lum(c)), c, k), 0.); }
-// the environment every shiny thing reflects: blue sky, hot horizon, warm ground
-vec3 envmap(vec3 r){ float e = dot(r, normalize(vec3(-.25, -.75, .5))) + (noise(r.xy * 3. + 7.) - .5) * .16; vec3 sk = mix(vec3(.78, .93, 1.05), vec3(.12, .36, .86), smoothstep(.12, .85, e)); vec3 gr = mix(vec3(.62, .4, .24), vec3(.16, .09, .14), smoothstep(0., -.6, e)); vec3 c = mix(gr, sk, smoothstep(.04, .14, e)); return c + vec3(1.1, 1.05, .9) * pow(max(0., dot(r, sunDir())), 18.); }
-// voronoi: distance to nearest and second nearest point, and the nearest one's id
-vec3 vor(vec2 p){ vec2 i = floor(p), f = fract(p); float a = 8., b = 8., id = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = vec2(hash(i + g), hash(i + g + 37.)) * .8 + .1; float d = length(g + o - f); if (d < a) { b = a; a = d; id = hash(i + g + 91.); } else if (d < b) b = d; } return vec3(a, b, id); }
-// painted-on panel: x = distance to the groove in px, y = panel id
-vec2 panel(vec2 q, vec2 size){ q.x += hash(vec2(floor(q.y / size.y), 3.)) * size.x; vec2 c = floor(q / size), f = q - c * size, d = min(f, size - f); return vec2(min(d.x, d.y), hash(c + 11.)); }
+// the one picture every shiny thing reflects: blue sky, a hard horizon, warm ground. e = how far up the reflection points, -1..1
+vec3 chrome(float e){ return e > 0. ? mix(vec3(.94, .98, 1.), vec3(.08, .34, .9), smoothstep(.0, .75, e)) : mix(vec3(.2, .12, .2), vec3(.86, .68, .5), smoothstep(-.02, -.8, e)); }
+vec2 tileOf(vec2 p, float size){ vec2 f = fract(p / size), d = min(f, 1. - f) * size; return vec2(min(d.x, d.y), mod(floor(p.x / size) + floor(p.y / size), 2.)); }
+vec3 airOf(){ return uTheme == 0 ? vec3(.5, .64, .74) : uTheme == 1 ? vec3(.38, .64, .8) : uTheme == 2 ? vec3(.74, .55, .5) : uTheme == 3 ? vec3(.42, .68, .74) : uTheme == 4 ? vec3(.5, .66, .84) : uTheme == 5 ? vec3(.5, .24, .22) : uTheme == 6 ? vec3(.4, .64, .9) : uTheme == 7 ? vec3(.17, .16, .42) : uTheme == 8 ? vec3(.5, .27, .27) : vec3(.2, .28, .62); }
+// distance fog: the far end of the course (the top of the screen) fades into the colour of the air
+vec3 fog(vec3 c, vec3 p){ float f = 1. - smoothstep(-90., 330., p.y); return mix(c, airOf(), f * f * (uTheme == 7 ? .4 : .62)); }
 
-vec4 land(Surf s){ // the title landscape and its sea
-  vec3 n = s.n, L = sunDir(); float far = smoothstep(120., -720., s.p.z); vec3 c;
-  if (s.mat == 18) { vec2 q = vec2(s.m.x, s.m.z) / 34.; float a = noise(q + vec2(uT * .5, uT * .3)), b = noise(q * 2.3 - uT * .7); n = normalize(vec3((a - .5) * .9, -1., (b - .5) * .9)); c = mix(vec3(.02, .22, .55), vec3(.06, .62, .78), a * b * 1.6); float f = pow(1. - abs(dot(n, s.v)), 3.); c = mix(c, vec3(.62, .84, 1.), f * .7); c += vec3(1.4, 1.25, .8) * step(.82, noise(q * 5. + uT * 2.)) * step(.62, a) * .8; }
-  else { float t = noise(s.m.xz / 9.), u = fbm(s.m.xz / 70.); c = s.base * (.82 + .3 * t + .25 * (u - .5)); vec2 pa = panel(s.m.xz + u * 30., vec2(90, 64)); if (s.base.g > s.base.r * 1.15) c *= .9 + .22 * pa.y; float d = max(dot(n, L), 0.); c *= vec3(.4, .48, .72) + vec3(1., .92, .72) * d * mix(.55, 1., s.shadow); }
-  c = mix(c, vec3(.56, .76, .98), far * far * .8);
+// ---------------- the hangar of the title screen: 17 floor, 18 wall, 19 round shadow, 20 lamp ----------------
+vec4 hangar(Surf s){
+  vec3 n = s.n, c = s.base; if (dot(n, s.v) < 0.) n = -n;
+  if (s.mat == 19) { float r = length(s.m.xz) / 100.; return vec4(.02, .03, .12, .62 * (1. - smoothstep(.45, 1., r))); }
+  if (s.mat == 20) return vec4(c * (1. + .1 * sin(uT * 3. + s.m.x)), 1.);
+  float day = exp(-max(0., s.p.z + 420.) / 420.);
+  if (s.mat == 17) { // polished floor: big two-tone tiles, a stripe to the door, daylight lying on it
+    vec2 q = s.m.xz; vec2 t = tileOf(q, 80.); c *= .93 + .1 * t.y; c *= 1. - .3 * (1. - smoothstep(.6, 1.6, t.x));
+    float ax = abs(q.x); if (q.y < -130.) { c = mix(c, vec3(1., .78, .1), step(ax, 9.)); c = mix(c, vec3(.96), step(abs(ax - 150.), 3.)); }
+    float beam = (1. - smoothstep(150., 260., ax + (q.y + 420.) * .12)); c = c * (vec3(.5, .55, .72) + vec3(.5, .48, .4) * beam * (.35 + .65 * day)) + vec3(.3, .42, .55) * beam * day * .55;
+    return vec4(c, .8);
+  }
+  if (s.mat == 21) { float d = clamp(dot(n, normalize(vec3(-.35, -.75, .55))), 0., 1.); return vec4(c * (vec3(.46, .5, .64) + vec3(.62, .58, .5) * d), 1); }
+  float d = clamp(dot(n, normalize(vec3(-.35, -.75, .55))), 0., 1.), back = clamp(-n.z, 0., 1.);
+  if (s.mat == 18) { float rib = step(.5, fract((s.m.x + s.m.z) / 40.)); c *= .95 + .05 * rib; c *= .62 + .38 * smoothstep(-460., 40., s.m.y); }
+  c = c * (vec3(.42, .48, .66) + vec3(.7, .66, .56) * d + vec3(.4, .6, .8) * back * .8);
+  float e = -reflect(-s.v, n).y; if (s.mat == 4 || s.mat == 2) c = mix(c, chrome(e) * (c + .2), .4);
   return vec4(c, 1);
-}
-
-// Dead Orbit's planet (world3 gives its dome seed .3 and edge .8): lit as a true sphere, solid, with a day and a night side
-vec4 planet(Surf s){
-  float r = min(length(s.m.xy) / 330., 1.); vec3 u = vec3(s.n.xy / max(length(s.n.xy), 1e-4) * r, sqrt(1. - r * r)), L = normalize(vec3(-.3, -.72, .42)); vec2 q = s.m.xy / 120.;
-  float land_ = smoothstep(.49, .53, fbm(q + 3.1) + (noise(q * 5.) - .5) * .14), cl = smoothstep(.52, .72, fbm(vec2(q.x * .8, q.y * 2.3) + fbm(q * 1.7 + 8.) * 1.6));
-  vec3 c = mix(mix(vec3(.02, .24, .7), vec3(.05, .52, .86), noise(q * 3.)), mix(vec3(.12, .5, .22), vec3(.7, .5, .26), smoothstep(.4, .7, noise(q * 2.2 + 5.))), land_);
-  c = mix(c, vec3(.94, .96, 1.), cl * .85);
-  float d = dot(u, L), day = smoothstep(-.12, .3, d);
-  vec3 night = vec3(.035, .03, .12) + vec3(1., .66, .2) * land_ * (1. - cl) * step(.72, noise(s.m.xy / 3.5)) * .7;
-  c = mix(night, c * (.34 + .66 * clamp(d * 1.2, 0., 1.)), day);
-  c += vec3(1., .4, .16) * exp(-d * d * 40.) * .2;
-  c += vec3(.2, .62, 1.) * pow(1. - clamp(u.z, 0., 1.), 2.2) * (.2 + .8 * day);
-  return vec4(c * .82, 1);
 }
 
 vec4 shade(Surf s, float g){
-  if (s.mat >= 17) return land(s);
-  if (s.world && uTheme == 7 && s.mat == 0 && abs(s.seed - .3) < .002 && abs(s.edge - .8) < .02 && length(s.m.xy) < 332.) return planet(s);
-  int m = s.mat; vec3 n = s.n, L = sunDir(), v = s.v;
-  vec3 base = sat(s.base, 1.22); vec2 q = s.m.xy + s.seed * 97.; float gloss = .5, mirror = .10, line = 0.;
-  bool top = n.z > .8; q *= TEX;
-  if ((m == 0 || m == 1)) { // painted armour: panels, grooves, rivets, a few decals
-    vec2 sz = vec2(27. + 17. * fract(s.seed * 5.3), 21. + 11. * fract(s.seed * 11.7)); vec2 pa = panel(q, sz); float aa = max(fwidth(q.x), .35);
-    line = (1. - smoothstep(.4, .4 + aa, pa.x)) * (.45 + .4 * step(.45, fract(s.seed * 3.7))); base *= .93 + .13 * pa.y;
-    float lip = smoothstep(.5, 1., pa.x) * (1. - smoothstep(1.4, 2., pa.x)); base += lip * .06;
-    vec2 rv = abs(mod(q + vec2(hash(vec2(floor(q.y / sz.y), 3.)) * sz.x, 0.), sz) - 3.4); float riv = (1. - smoothstep(.7, 1.15, length(rv))) * step(.55, pa.y); base = mix(base, base * .5, riv); base += .3 * (1. - smoothstep(.2, .6, length(rv + .45))) * step(.55, pa.y);
-    if (s.world) line *= .2;
-    if (!s.world && pa.y > .89 && top && s.edge > .5) { float st = step(.5, fract((q.x + q.y) / 6.)); base = mix(base, mix(vec3(.08, .07, .12), vec3(1., .76, .06), st), .9 * step(2.2, pa.x)); }
-    base *= .93 + .14 * fbm(q / 9.);
-    n = normalize(n + vec3(dFdx(line), dFdy(line), 0) * .7);
-  } else if (m == 2) { // accent: candy gloss
-    base = sat(base, 1.15) * (.94 + .12 * noise(q / 5.)); gloss = .9; mirror = .2;
-    vec2 pa = panel(q, vec2(11, 30)); line = (1. - smoothstep(.3, .8, pa.x)) * .6;
-  } else if (m == 3) { // gunmetal: brushed and ribbed
-    float rib = abs(fract(q.y / 4.) - .5) * 2.; base *= .8 + .35 * noise(vec2(q.x * .9, q.y * .12)) + .2 * smoothstep(.5, .9, rib); gloss = .65; mirror = .22;
-  } else if (m == 4) { // light metal: environment mapped chrome
-    gloss = 1.; mirror = .72;
-    vec2 pa = panel(q, vec2(23, 23)); line = (1. - smoothstep(.3, .8, pa.x)) * .7;
+  if (s.mat >= 17) return hangar(s);
+  int m = s.mat; vec3 n = s.n, L = sunDir(), base = s.base;
+  if (s.world) { // ---- scenery: big plain solids, flat paint, one hard shadow, and the fog
+    if (uTheme == 7 && m == 0 && abs(s.seed - .3) < .002 && abs(s.edge - .8) < .02 && length(s.m.xy) < 332.) { // the planet
+      float r = min(length(s.m.xy) / 330., 1.); vec3 u = vec3(s.n.xy / max(length(s.n.xy), 1e-4) * r, sqrt(1. - r * r)); vec2 q = s.m.xy / 120.;
+      vec3 c = mix(vec3(.03, .26, .66), vec3(.12, .46, .28), smoothstep(.5, .56, noise(q * 1.6 + 3.) * .7 + noise(q * 4.) * .3)); c = mix(c, vec3(.8, .88, .96), smoothstep(.56, .72, noise(q * vec2(1.2, 3.) + 9.)) * .8);
+      c *= .12 + .8 * smoothstep(-.15, .9, dot(u, normalize(vec3(-.3, -.72, .42)))); c += vec3(.12, .4, .8) * pow(1. - u.z, 2.4) * .8; return vec4(c * .85, 1);
+    }
+    float sh = mix(.5, 1., smoothstep(.3, .6, s.shadow)), d = clamp(dot(n, L), 0., 1.);
+    vec3 c = sat(base, uTheme == 9 ? 1. : .9) * (vec3(.4, .45, .6) + vec3(.62, .57, .46) * d * sh);
+    if (m == 4) c = mix(c, chrome(clamp(-n.y - n.x * .4 - s.m.y / 160. + .1, -1., 1.)) * (base * .7 + .1), .3);
+    if (m == 5 || s.glow > .5) c = base * .8;
+    c += base * lamps(s.p, n) * .6; c += g * base * .2;
+    if (uTheme == 9) c = mix(c, vec3(.13, .18, .42), .5); else if (uTheme == 0) c = mix(c, vec3(.42, .36, .32), .24); else c = mix(c, airOf() * .7, uTheme == 2 ? .42 : uTheme == 8 ? .3 : .12);
+    c = fog(c, s.p); c = min(c, .62 + (c - .62) * .3); return vec4(c, 1);
   }
-  float d = clamp(dot(n, L) * .8 + .2, 0., 1.), sh = mix(.34, 1., s.shadow);
-  vec3 amb = mix(vec3(.36, .24, .34), vec3(.46, .60, .92), clamp(dot(n, vec3(-.2, -.6, .77)) * .6 + .45, 0., 1.));
-  vec3 c = base * (amb * .62 + vec3(1.08, .98, .82) * d * d * .82 * sh + .06);
-  // soft gradient and a painted gloss streak across every plate, so flat tops still read as curved
-  c *= 1.06 - .16 * clamp((s.m.y + s.m.x * .5) / 90. + .4, 0., 1.) + .1;
-  if (top) { float st = fract((q.x * .8 + q.y) / 43.); c += (base * .5 + .06) * smoothstep(.0, .1, st) * smoothstep(.3, .16, st) * gloss * .45; }
-  vec3 r = reflect(-v, normalize(n + vec3((s.m.xy) / 420. * vec2(1, 1), 0) * step(.5, mirror)));
-  vec3 env = envmap(r);
-  c = mix(c, env * (base * 1.1 + .14) * sh, mirror * (m == 4 ? 1. : .55));
-  float rl = max(dot(reflect(-L, n), v), 0.);
-  c += vec3(1.25, 1.18, 1.) * (pow(rl, 36.) * gloss * 1.25 + pow(rl, 8.) * .12) * sh;
-  // bevels: bright toward the sun, inked at the walls
-  float bev = step(.6, s.edge) * step(s.edge, .995) * step(.15, n.z) * step(n.z, .97);
-  c += (base * .6 + .14) * bev * max(0., dot(n.xy, -normalize(uSunXY))) * 1.5;
-  if (n.z < .55) c *= .58 + .42 * smoothstep(0., .5, s.edge);
-  c *= 1. - .48 * line;
-  c = min(c, .86 + (c - .86) * .4); // white armour keeps its shape instead of burning out
-  if (m == 5 || s.glow > .5) { float pulse = .5 + .5 * sin(uT * 5. + s.seed * 17.); c = sat(base, 1.3) * (1.02 + .22 * pulse) + vec3(.75) * smoothstep(.65, 1., s.edge) * (.7 + .3 * pulse) + base * .2; }
-  if (!s.world) { // coloured rim light from below right, a cool sheen from above
-    float f = pow(1. - clamp(n.z, 0., 1.), 1.6); vec2 nx = n.xy / max(length(n.xy), .001);
-    c += vec3(.12, .85, 1.15) * f * pow(max(0., dot(nx, vec2(.8, .6))), 1.5) * .85;
-    c += vec3(1., .3, .62) * f * pow(max(0., dot(nx, vec2(-1., .15))), 2.) * .35;
-  }
-  c += base * lamps(s.p, n) * .85 + lamps(s.p, n) * .08;
-  if (g > .01) { float k = clamp(g, 0., 1.); float fl = .65 + .35 * sin(uT * 28. - length(s.m.xy) * .12); c = mix(c, mix(vec3(1.08, .26, .04), vec3(1.2, .84, .2), smoothstep(.3, 1., s.edge) * fl), k * .62 * (.75 + .25 * fl)); c += vec3(.7, .42, .15) * k * k * pow(1. - clamp(n.z, 0., 1.), 1.) * fl; c = min(c, vec3(1.16, 1.02, .9)); }
-  if (s.world) { // scenery stays behind the fight, but keeps its colours
-    if (uTheme == 6 && lum(base) > .62) { float w_ = clamp(dot(n, L) * .7 + .4, 0., 1.) * mix(.6, 1., s.shadow); c = mix(vec3(.54, .68, .98), vec3(.99, .98, .96), w_); }
-    c = mix(vec3(lum(c)), c, .95) * .93; c = mix(c, uTheme == 6 ? vec3(.5, .72, 1.) : mix(uRamp[1], uRamp[3], .5), .08);
-  }
+  // ---- the cast: smooth-shaded plastic and chrome, one light, one sharp highlight
+  float flat_ = step(.93, n.z); n = normalize(vec3(n.xy * 2.1, n.z)); base = sat(base, 1.28); float gloss = .55, mirror = .1, line = 0.;
+  if (m <= 1) { vec2 q = s.m.xy + s.seed * 97.; vec2 sz = vec2(26. + 14. * s.seed, 22.); q.x += floor(q.y / sz.y) * 11.; vec2 f = fract(q / sz), d = min(f, 1. - f) * sz; line = (1. - smoothstep(.45, 1.1, min(d.x, d.y))) * .3 * flat_; base *= 1.04 - .12 * step(.5, fract((floor(q.x / sz.x) + floor(q.y / sz.y)) * .5)); }
+  else if (m == 2) { gloss = .95; mirror = .2; }
+  else if (m == 3) { gloss = .6; mirror = .24; base *= .9 + .14 * step(.5, fract(s.m.y / 5.)); }
+  else if (m == 4) { gloss = 1.; mirror = .62; }
+  float d = clamp(dot(n, L), 0., 1.);
+  vec3 c = base * (mix(vec3(.34, .28, .4), vec3(.46, .54, .74), clamp(.5 - n.y * .5, 0., 1.)) * 1.02 + vec3(1., .94, .8) * d * .84);
+  // sphere map: slides over the plates as the thing flies, so metal is never still
+  float e = -n.y * .95 - n.x * .5 - s.m.y / 62. - s.m.x / 160. + .28 * sin(s.p.x / 70. + s.p.y / 110. + s.seed * 5.);
+  vec3 env = chrome(clamp(e, -1., 1.)); c = mix(c, env * (m == 4 ? base + .22 : base * .7 + .35), mirror);
+  // the hot spot
+  vec3 h = normalize(L + s.v); float hs = max(dot(n, h), 0.); c += vec3(1., .98, .9) * gloss * (smoothstep(.976, .993, hs) * .85 + pow(hs, 14.) * .1) * step(.02, s.edge);
+  if (n.z < .5) c *= .76 + .24 * s.edge; // walls are darker: the thickness of a plate reads at a glance
+  c *= 1. - line; c = min(c, .92 + (c - .92) * .3);
+  if (m == 5 || s.glow > .5) { float pulse = .5 + .5 * sin(uT * 5. + s.seed * 17.); c = base * (1. + .12 * pulse) + vec3(.6) * smoothstep(.6, 1., s.edge) * (.7 + .3 * pulse); }
+  vec3 l = lamps(s.p, n); c += base * l * .8 + l * .06;
+  if (g > .01) { float k = clamp(g, 0., 1.), fl = .7 + .3 * sin(uT * 28.); c = mix(c, mix(vec3(1., .24, .04), vec3(1., .86, .24), smoothstep(.3, 1., s.edge) * fl), k * .66); }
   return vec4(c, 1);
 }
 
-// ---------------- the ground ----------------
+// ---------------- the ground: a few large shapes with a plain tiled texture. Nothing here is brighter than two thirds. ----------------
 vec4 terrain(Surf s){
-  vec2 w = s.m.xy; float h = s.h, lv = level(), t = uT; vec3 n = s.n, L = sunDir(), v = s.v;
-  n = normalize(vec3(n.xy * 1.35, n.z));
-  float fine = noise(w / 3.2), mid = fbm(w / 26.), big = fbm(w / 150. + 3.), sh = mix(.36, 1., s.shadow);
-  vec3 c = vec3(.5), emit = vec3(0); float shine = 0., spow = 24.; bool lit = true;
-  float k = clamp((h + 285.) / 100., 0., 1.);
-  if (uKind != 2 && h < lv) { // ---- water: the sea, the canyon torrent and the forest river, all holiday-brochure blue
-    float depth = lv - h; vec2 a = w / 40. + vec2(t * .2, t * .6), b = w / 17. - vec2(t * .75, -t * .25);
-    float e = .35, na = noise(a), nb = noise(b);
-    vec2 sl = vec2(noise(a + vec2(e, 0)) - na, noise(a + vec2(0, e)) - na) * 1.7 + vec2(noise(b + vec2(e, 0)) - nb, noise(b + vec2(0, e)) - nb) * .85;
-    n = normalize(vec3(-sl, 1.));
-    bool river = uTheme != 1;
-    c = river ? mix(vec3(.2, .88, .9), vec3(.0, .46, .86), smoothstep(2., 24., depth)) : mix(vec3(.04, .7, .86), vec3(.015, .27, .7), smoothstep(2., 40., depth));
-    c *= .86 + .26 * clamp(dot(n, L), 0., 1.) * sh + .1 * (na - .5);
-    c = mix(c, vec3(.5, .8, 1.), clamp(max(0., -sl.y) * .5 - .04, 0., .45));
-    float wave = smoothstep(.66, .8, noise(vec2(w.x / 26., w.y / 9. + t * (river ? 3.2 : 1.)) + sl)); c += vec3(.3, .42, .45) * wave * (river ? .55 : .3);
-    float caus = vor(w / 15. + vec2(t * .3, t * .5) + sl * .6).x; c += vec3(.3, .8, .7) * smoothstep(.64, .88, caus) * (1. - smoothstep(4., 30., depth)) * .3;
-    float gl = step(.985, hash(floor(w / 3.) + floor(t * 7. + hash(floor(w / 3.)) * 9.) * 13.)) * smoothstep(.5, .72, na * nb * 1.7 + .1); c += vec3(.7, .66, .5) * gl * sh;
-    float foam = 1. - smoothstep(0., 5. + 3. * sin(t * 1.6 + w.x / 22.), depth + (nb - .5) * 8.); c = mix(c, vec3(.9, .98, 1.), foam * .8 * (.65 + .35 * step(.35, noise(w / 4. + vec2(0, t * 2.)))));
+  vec2 w = s.m.xy; float h = s.h, lv = level(), t = uT, sh = mix(.58, 1., smoothstep(.3, .6, s.shadow)); vec3 n = s.n, L = sunDir(), c, emit = vec3(0); bool lit = true;
+  float tex = noise(w / 5.), big = noise(w / 120. + 7.) * .7 + noise(w / 47.) * .3, ax = abs(s.p.x - 240.);
+  if (uKind != 2 && h < lv) { // water: two blues and a slow swell
+    float depth = lv - h, a = noise(w / vec2(46., 26.) + vec2(t * .25, t * (uTheme == 1 ? .4 : 1.1))), b = noise(w / vec2(30., 15.) - vec2(t * .3, -t * .6));
+    vec3 deep = uTheme == 1 ? vec3(.03, .27, .5) : uTheme == 2 ? vec3(.06, .36, .5) : vec3(.05, .34, .56), pale = uTheme == 1 ? vec3(.07, .44, .6) : vec3(.12, .5, .62);
+    if (uTheme == 5) { deep = vec3(.3, .08, .24); pale = vec3(.5, .15, .28); }
+    c = mix(pale, deep, smoothstep(2., 30., depth)); c += vec3(.04, .07, .08) * smoothstep(.4, .8, a * .6 + b * .4); c += vec3(.2, .24, .24) * step(.8, a) * step(.68, b) * .6;
+    c = mix(c, vec3(.6, .74, .76), (1. - smoothstep(2., 5., depth + b * 3.)) * .7); c *= sh * .3 + .7; lit = false;
+  } else if (uKind == 2 && h < lv) { // lava: a slow orange river with a dark skin at the banks
+    float a = noise(w / 40. + vec2(0, t * .35)), b = noise(w / 17. + vec2(t * .2, t * .5)); c = mix(vec3(.7, .2, .03), vec3(.9, .46, .06), smoothstep(.35, .7, a * .65 + b * .35)); c = mix(vec3(.265, .195, .25), c, smoothstep(6., 8., lv - h)); lit = false;
+  } else if (uKind == 2) { // foundry floor: big cast plates
+    vec2 q = tileOf(w, 96.); c = mix(vec3(.25, .19, .25), vec3(.29, .22, .27), q.y) * (.95 + .1 * tex); c *= 1. - .35 * (1. - smoothstep(1., 2.4, q.x)); c = mix(vec3(.265, .195, .25), c, smoothstep(0., 9., h - lv)); n = mix(n, vec3(0, 0, 1), .75);
+  } else if (uKind == 3) { // open air: a clean blue gradient and fat, soft clouds far below
+    vec2 q = w + vec2(t * 5., 0); float a = noise(q / 105.) * .62 + noise(q / 42.) * .28 + noise(q / 19.) * .1, a2 = noise((q + vec2(9, 13)) / 105.) * .62 + noise((q + vec2(9, 13)) / 42.) * .28 + noise((q + vec2(9, 13)) / 19.) * .1;
+    c = mix(vec3(.09, .36, .74), vec3(.17, .5, .84), big); float body = smoothstep(.55, .6, a + .05 * smoothstep(90., 230., ax)); c = mix(c, mix(vec3(.4, .58, .85), vec3(.66, .77, .9), clamp(.5 - (a - a2) * 5., 0., 1.)), body * mix(.62, .95, smoothstep(60., 200., ax))); lit = false;
+  } else if (uKind == 4) { // space: deep blue, one violet cloud, a few round stars
+    vec2 q = vec2(s.p.x, s.p.y - uScroll * .45); float a = noise(q / 190.) * .7 + noise(q / 70.) * .3; c = mix(vec3(.03, .045, .16), vec3(.17, .1, .36), smoothstep(.4, .8, a)); c = mix(c, vec3(.05, .2, .38), smoothstep(.55, .85, noise(q / 160. + 31.)) * .7);
+    for (int i = 0; i < 2; i++) { float fi = float(i), z = 26. + fi * 16.; vec2 p = vec2(s.p.x, s.p.y - uScroll * (.3 + fi * .4)) + fi * 57., id = floor(p / z), f = p - (id + .2 + .6 * vec2(hash(id + fi), hash(id + 7. + fi))) * z; float r = hash(id + 19. + fi); if (r > .55) c += vec3(.62, .74, .9) * (1. - smoothstep(.5 + fi * .4, 1.2 + fi * .5, length(f))) * (.5 + .3 * fi); }
     lit = false;
-  } else if (uKind == 2 && h < lv) { // ---- lava rivers: white-gold in the flow, dark rafts of crust riding on it
-    vec2 f = w / 46. + vec2(fbm(w / 80. + t * .06), fbm(w / 80. + 5. - t * .05)) * 1.8 + vec2(0, t * .2);
-    float flow = fbm(f * 1.2), raft = smoothstep(.56, .66, noise(f * 2.6 + 4.));
-    c = mix(vec3(.98, .26, .0), vec3(1.04, .56, .0), smoothstep(.3, .56, flow)); c = mix(c, vec3(1.08, .88, .18), smoothstep(.56, .72, flow));
-    c = mix(c, vec3(.34, .06, .05), raft * .85); c *= .93 + .07 * sin(t * 2.4 + flow * 20.);
-    c = mix(c, vec3(1.1, .8, .1), (1. - smoothstep(0., 5., lv - h)) * .8);
-    lit = false;
-  } else if (uKind == 2) { // basalt blocks, warm where the lava licks them
-    vec3 vc = vor(w / 30.); float gap = 1. - smoothstep(.03, .11, vc.y - vc.x);
-    c = mix(vec3(.3, .17, .25), vec3(.52, .3, .3), vc.z) * (.9 + .2 * fine); c = mix(c, vec3(.16, .07, .11), gap);
-    float near = 1. - smoothstep(0., 16., h - lv); emit = vec3(.95, .3, .02) * near * (.55 + .45 * gap) + vec3(.34, .08, .0) * gap * smoothstep(.45, .7, big);
-    shine = .25;
-  } else if (uKind == 3) { // ---- cloud sea: brilliant blue air, fat white clouds in the sun
-    vec2 q = w + vec2(t * 5., 0);
-    vec3 air_ = mix(vec3(.08, .4, .92), vec3(.32, .68, 1.02), smoothstep(.3, .72, fbm(w / 230. + 4.)));
-    air_ = mix(air_, vec3(.7, .88, 1.), smoothstep(.55, .8, fbm(vec2(q.x / 90., q.y / 46.) + 11.)) * .45);
-    float puff = noise(q / 19.), dens = fbm(q / 120. + 2.) + (fbm(q / 38.) - .5) * .42 + (puff - .5) * .09 + clamp((h + 290.) / 260., -.1, .14);
-    float body = smoothstep(.5, .56, dens), lift = clamp(dens - (fbm((q + vec2(14, 18)) / 120. + 2.) + (fbm((q + vec2(14, 18)) / 38.) - .5) * .42 + (noise((q + vec2(14, 18)) / 19.) - .5) * .09 + clamp((h + 290.) / 260., -.1, .14)), -.2, .2);
-    vec3 cl = mix(vec3(.62, .74, 1.02), vec3(1.08, 1.05, 1.0), clamp(.62 - lift * 5. + (dens - .56) * 1.4, 0., 1.));
-    air_ *= 1. - .16 * smoothstep(.45, .53, fbm((q - vec2(34, 46)) / 120. + 2.) + (fbm((q - vec2(34, 46)) / 38.) - .5) * .42) * (1. - body);
-    c = mix(air_, cl, body);
-    lit = false;
-  } else if (uKind == 4) { // ---- space: nebula and three depths of stars
-    vec2 q = vec2(s.p.x, s.p.y - uScroll * .45);
-    float a = fbm(q / 170. + fbm(q / 90.) * 1.6), b = fbm(q / 120. + 31.);
-    c = mix(vec3(.02, .025, .11), vec3(.06, .08, .3), smoothstep(.3, .75, a)); c = mix(c, vec3(.34, .14, .58), smoothstep(.5, .8, a) * .75); c = mix(c, vec3(.03, .34, .5), smoothstep(.52, .8, b) * .6);
-    for (int i = 0; i < 3; i++) { float fi = float(i), z = 11. + fi * 9.; vec2 p = vec2(s.p.x, s.p.y - uScroll * (.25 + fi * .3)) + fi * 57.; vec2 id = floor(p / z), f = p - (id + .2 + .6 * vec2(hash(id + fi), hash(id + 7. + fi))) * z; float r = hash(id + 19. + fi); if (r > .86) { float tw = .65 + .35 * sin(t * (2. + r * 7.) + r * 60.); c += mix(vec3(.7, .85, 1.), vec3(1., .85, .7), hash(id + 3.)) * tw * (1. - smoothstep(0., .9 + fi * .45, length(f))) * (.45 + fi * .3); } }
-    lit = false;
-  } else if (uKind == 5) { // ---- the hive: golden wax comb, glossy berry jelly in the cells, bright drops
-    float wax = smoothstep(-264., -242., h); vec3 vc = vor(w / 19. + vec2(fbm(w / 40.), fbm(w / 40. + 8.)) * .8);
-    vec3 goo = mix(vec3(.4, .05, .34), vec3(.82, .16, .36), smoothstep(.3, .72, mid) * .8 + vc.z * .2); n = normalize(n + vec3((noise(w / 11. + t * .15) - .5) * .9, (noise(w / 11. + 5. - t * .12) - .5) * .9, 0) * (1. - wax));
-    c = mix(goo, mix(vec3(.74, .36, .1), vec3(1., .68, .18), clamp((h + 250.) / 60. + vc.z * .3, 0., 1.)) * (.9 + .2 * fine), wax);
-    float vein = 1. - smoothstep(.0, .03, abs(fbm(w / 85. + 2.) - .5)); emit = uAcc * vein * (1. - wax) * (.16 + .3 * pow(.5 + .5 * sin(t * 2.4 - (w.y + w.x) / 55.), 3.));
-    if (vc.z > .84) emit += vec3(1., .62, .12) * (1. - smoothstep(.1, .4, vc.x)) * (1. - wax) * .6 * (.75 + .25 * sin(t * 3. + vc.z * 40.));
-    shine = .7 - .4 * wax; spow = 30.;
-  } else if (uKind == 6) { // ---- render core: machined blocks, circuit traces, data running down the lines
-    c = mix(uRamp[1], uRamp[2], clamp((h + 272.) / 20., 0., 1.)) * 1.12;
-    vec2 pa = panel(w, vec2(34, 34)); c *= .82 + .36 * pa.y; float gr = 1. - smoothstep(.8, 1.8, pa.x);
-    vec2 tr = abs(fract(w / 68.) - .5) * 68.; float trace = 1. - smoothstep(.6, 1.6, min(tr.x, tr.y));
-    float run = pow(fract((w.y + floor(w.x / 68.) * 173.) / 240. + t * .7), 6.) + pow(fract(w.x / 310. - t * .5), 8.) * step(tr.y, tr.x);
-    c = mix(c, uRamp[3], gr * .7); emit = mix(vec3(.1, .6, 1.), uAcc, step(.5, fract(w.x / 136.))) * trace * (.12 + .5 * run);
-    if (s.n.z < .93) { c = uRamp[0] * 1.2; emit = uRamp[4] * .24; }
-    if (pa.y > .88) emit += uAcc * .12 * step(5., pa.x) * (.6 + .4 * sin(t * 4. + pa.y * 90.));
-    shine = .55; spow = 40.;
-  } else { // ---- solid ground
-    c = ramp(.12 + k * .7 + (mid - .5) * .35);
-    vec2 bump = vec2(noise(w / 7.) - noise((w + vec2(2.5, 0)) / 7.), noise(w / 7.) - noise((w + vec2(0, 2.5)) / 7.));
-    if (uKind == 1) { // harbour quays: pale concrete slabs, weed and wet rock at the tide line
-      vec2 pa = panel(w, vec2(46, 34)); c = vec3(.66, .63, .6) * (.86 + .24 * pa.y + .1 * fine); c *= 1. - .3 * (1. - smoothstep(1., 2.2, pa.x));
-      float tide = 1. - smoothstep(0., 13., h - lv); c = mix(c, vec3(.1, .36, .28) * (.8 + .5 * fine), tide); shine = tide * .6;
-      if (pa.y > .9 && pa.x > 5.) c = mix(c, vec3(.98, .74, .08), step(.5, fract((w.x + w.y) / 9.)) * .8);
-    } else if (uTheme == 0) { // scrapyard: warm packed earth, tyre ruts, riveted sheets, oil pools full of sky
-      c = mix(vec3(.6, .34, .18), vec3(.86, .6, .3), smoothstep(.3, .68, big + (mid - .5) * .7)) * (.9 + .2 * fine); vec3 vc = vor(w / 8.); c += .14 * smoothstep(.34, .12, vc.x) * step(.76, vc.z);
-      for (int i = 0; i < 2; i++) { float fi = float(i); float tx = w.x - (i == 0 ? 170. + 90. * sin(w.y / 260.) : 320. - 75. * sin(w.y / 190. + 2.)); float d = abs(abs(tx) - 17.), rut = 1. - smoothstep(6., 9., d), tread = step(.45, fract((w.y + abs(tx) * .9) / 9.));
-        c = mix(c, vec3(.32, .17, .12) * (.9 + .5 * tread), rut * .85); c += vec3(.2, .13, .05) * (1. - smoothstep(0., 3., abs(d - 10.))); }
-      vec2 rq = mat2(.94, .34, -.34, .94) * w; vec2 pa = panel(rq, vec2(66, 50)); if (pa.y > .72 && pa.x > 4.) { c = (pa.y > .86 ? vec3(.8, .32, .14) : vec3(.42, .52, .66)) * (.82 + .3 * fbm(rq / 9.)); c *= 1. + .3 * (1. - smoothstep(4.5, 6.5, pa.x)); vec2 rv = abs(mod(rq + vec2(hash(vec2(floor(rq.y / 50.), 3.)) * 66., 0.), vec2(66, 50)) - 9.); c *= 1. - .5 * (1. - smoothstep(1.4, 2.2, length(rv))); shine = .5; bump *= .3; }
-      else c *= 1. - .25 * (1. - smoothstep(4., 9., pa.x)) * step(.72, pa.y);
-      float o_ = fbm(w / 62. + 19.), oil = smoothstep(.625, .645, o_); c = mix(c, c * .5, smoothstep(.585, .625, o_) * (1. - oil));
-      if (oil > 0.) { float rip = noise(w / 14. + vec2(t * .25, 0)); vec3 pool = mix(vec3(.06, .13, .32), vec3(.28, .56, .86), smoothstep(.42, .72, noise(vec2(w.x + w.y * .6, w.y - w.x) / vec2(46., 24.) + rip * .7))); pool += (vec3(.5) + .5 * cos(vec3(0, 2, 4) + o_ * 60.)) * .2 * (1. - smoothstep(.65, .69, o_)); c = mix(c, pool, oil); bump *= 1. - oil; shine = max(shine, oil * .9); spow = 60.; }
-    } else if (uTheme == 2) { // canyon: hard orange strata, rippled sand on the floor
-      float band = floor((h + (noise(w / 40.) - .5) * 9.) / 7.); float hb = hash(vec2(band, 5.)); c = mix(vec3(.7, .22, .13), vec3(.92, .52, .2), clamp(hb * .8 + k * .3, 0., 1.)); c *= .9 + .2 * fine;
-      float cliff = smoothstep(.12, .45, length(s.n.xy)); c *= 1. - .3 * cliff * step(.6, fract(h / 7.));
-      float rip = sin((w.y + noise(w / 60.) * 60. + w.x * .35) / 5.); c = mix(c, vec3(.96, .64, .3) * (.9 + .09 * rip + .1 * fine), (1. - smoothstep(-256., -240., h)) * (1. - cliff) * .8);
-      c = mix(c, vec3(.56, .22, .16), (1. - smoothstep(1., 7., h - lv)) * .8);
-      vec3 vc = vor(w / 21.); if (vc.z > .86) c = mix(c, vec3(.62, .2, .16) * (1. + .6 * (.3 - vc.x)), smoothstep(.3, .24, vc.x));
-    } else if (uTheme == 3) { // glass forest: sunny tufted grass, sandy banks and paths, glassy crystals
-      vec3 vc = vor(w / 11.); c = mix(vec3(.05, .42, .24), vec3(.46, .76, .14), clamp((mid - .5) * 1.7 + big * 1.3 - .2 + vc.z * .25, 0., 1.)); c *= 1.12 - .4 * vc.x + .14 * noise(w * vec2(.6, .25));
-      float path = 1. - smoothstep(.02, .045, abs(fbm(w / 210. + 4.) - .5)); c = mix(c, vec3(.86, .68, .36) * (.88 + .24 * fine), path * .75);
-      c = mix(c, vec3(.95, .82, .48) * (.9 + .2 * fine), 1. - smoothstep(2., 9., h - lv));
-      vec3 gc = vor(w / 33. + 7.); if (gc.z > .9) { float m = smoothstep(.22, .17, gc.x); c = mix(c, vec3(.5, .96, 1.), m * .75); shine = m * 1.2; }
-      if (hash(floor(w / 4.)) > .984) c = mix(c, uAcc, .65 * (1. - path));
-    } else if (uTheme == 4) { // frozen relay: white snow banks, clear turquoise ice, a crisp line between them
-      float edge = h + (noise(w / 9.) - .5) * 6., ice = 1. - smoothstep(-247., -243., edge);
-      vec3 snow = mix(vec3(.84, .9, 1.02), vec3(.99, .99, 1.), smoothstep(.35, .65, mid)) * (.96 + .06 * fine); if (hash(floor(w / 2.5) + floor(t * 3.)) > .996) snow += .3;
-      vec3 vc = vor(w / 40. + mid * .7); float crack = 1. - smoothstep(.0, .035, vc.y - vc.x);
-      vec3 ic = mix(vec3(.02, .5, .72), vec3(.14, .76, .84), smoothstep(.3, .75, big + vc.z * .25)); ic += vec3(.16, .24, .26) * crack; ic += vec3(.04, .06, .07) * smoothstep(.62, .8, noise(vec2(w.x + w.y, w.x - w.y) / vec2(90, 14)));
-      ic *= 1. - .35 * (1. - smoothstep(0., 9., -243. - edge)); // shade under the bank
-      snow += vec3(.1) * (1. - smoothstep(0., 7., edge + 243.));
-      c = mix(snow * .93, ic, ice); shine = mix(.15, .7, ice); spow = 50.; bump *= 1. - ice * .85;
-    } else c *= .86 + .3 * fine;
-    n = normalize(n + vec3(bump * 1.1, 0));
+  } else if (uKind == 5) { // hive: smooth wax and dark berry jelly
+    float wax = smoothstep(-262., -246., h); c = mix(mix(vec3(.31, .12, .2), vec3(.37, .15, .22), big), mix(vec3(.42, .25, .14), vec3(.5, .31, .16), big) * (.96 + .08 * tex), wax); c += vec3(.07, .05, .06) * smoothstep(.62, .7, noise(w / 26. + t * .1)) * (1. - wax);
+  } else if (uKind == 6) { // render core: clean blue tiles, a runway of light down the middle
+    vec2 q = tileOf(w + 1., 110.); c = mix(vec3(.09, .13, .31), vec3(.115, .165, .37), q.y); c = mix(c, vec3(.16, .3, .6), (1. - smoothstep(1., 2.2, q.x)) * .5); if (s.n.z < .93) c *= .88; sh = mix(sh, 1., .6); n = mix(n, vec3(0, 0, 1), .8);
+    float rail = abs(abs(w.x - 240.) - 110.); emit = vec3(.08, .42, .62) * (1. - smoothstep(1.2, 2.4, rail)) * (.55 + .45 * smoothstep(.86, 1., fract(w.y / 220. + t * .55 * sign(w.x - 240.))));
+  } else if (uTheme == 0) { // scrapyard: a wide tarmac road between banks of packed earth
+    float rx = abs(w.x - 240. - 26. * sin(w.y / 420.)), edge = 118.; float road = 1. - smoothstep(edge - 1., edge + 1., rx);
+    c = mix(vec3(.5, .37, .26), vec3(.58, .44, .3), smoothstep(.3, .7, big)) * (.95 + .1 * tex);
+    vec3 tar = vec3(.32, .36, .405) * (.97 + .06 * tex); n = mix(n, vec3(0, 0, 1), .45 + road * .45); tar *= 1. - .2 * (1. - smoothstep(.8, 2., abs(mod(w.y, 180.) - 90.))); tar = mix(tar, vec3(.62, .6, .5), (1. - smoothstep(1.6, 2.6, abs(rx - edge + 13.))) * .7);
+    c = mix(c, tar, road); c *= 1. - .3 * (1. - smoothstep(0., 7., abs(rx - edge - 3.)));
+  } else if (uTheme == 1) { // harbour quays: big pale slabs with a yellow lip
+    vec2 q = tileOf(w, 72.); c = mix(vec3(.46, .47, .48), vec3(.5, .51, .51), q.y) * (.96 + .08 * tex); c *= 1. - .22 * (1. - smoothstep(.8, 2., q.x)); c = mix(vec3(.16, .3, .3), c, smoothstep(2., 11., h - lv));
+  } else if (uTheme == 2) { // canyon: two kinds of strata and a sandy floor
+    float band = step(.5, fract((h + noise(w / 60.) * 6.) / 22.)); c = mix(vec3(.55, .25, .17), vec3(.64, .34, .2), band); float cliff = smoothstep(.12, .4, length(s.n.xy)); c = mix(mix(vec3(.6, .42, .27), vec3(.66, .48, .31), big), c, max(cliff, smoothstep(-244., -232., h))) * (.95 + .1 * tex); c = mix(c, vec3(.42, .27, .2), 1. - smoothstep(1., 7., h - lv));
+  } else if (uTheme == 3) { // glass forest: mown lawn in squares, sand along the river
+    vec2 q = tileOf(mat2(.8, .6, -.6, .8) * w, 64.); c = mix(vec3(.16, .4, .2), vec3(.2, .46, .21), q.y) * (.88 + .16 * big + .08 * tex); c = mix(c, vec3(.62, .54, .34), 1. - smoothstep(4., 9., h - lv + tex * 2.));
+  } else { // frozen relay: blue ice, soft snow banks
+    float ice = 1. - smoothstep(-248., -243., h + (tex - .5) * 3.); c = mix(mix(vec3(.55, .65, .8), vec3(.62, .71, .83), big), mix(vec3(.14, .42, .6), vec3(.2, .5, .66), big), ice); c += vec3(.07, .09, .09) * step(.84, noise(vec2(w.x + w.y, w.x - w.y) / vec2(120., 22.))) * ice; c *= 1. - .25 * ice * (1. - smoothstep(0., 9., -243. - h));
   }
-  if (lit) {
-    float d = clamp(dot(n, L), 0., 1.);
-    vec3 amb = mix(vec3(.4, .36, .62), vec3(.54, .58, .76), clamp(n.z, 0., 1.)); if (uKind == 0 && uTheme == 4) amb = mix(amb, vec3(.68, .76, .9), .7);
-    c *= amb + vec3(.82, .72, .52) * d * (uKind == 0 && uTheme == 4 ? .5 : .72) * sh;
-    c += vec3(1., .95, .82) * pow(max(dot(reflect(-L, n), v), 0.), spow) * shine * sh;
-  }
-  c += emit;
-  c += c * lamps(s.p, n) * .9 + lamps(s.p, n) * .06;
-  // a breath of coloured air at the far top of the screen; the lane down the middle is kept a shade calmer for the fight
-  vec3 air = uKind == 4 || uKind == 6 ? uRamp[2] : uKind == 2 ? vec3(.7, .22, .1) : uKind == 5 ? vec3(.7, .3, .3) : uTheme == 0 || uTheme == 2 ? vec3(1., .72, .46) : vec3(.55, .8, 1.);
-  c = mix(c, air, (1. - smoothstep(-40., 420., s.p.y)) * (uKind == 3 || uKind == 2 ? .08 : .17));
-  c = sat(c, 1.08);
-  float lane = 1. - smoothstep(90., 220., abs(s.p.x - 240.));
-  c *= 1. - (uKind == 3 || uTheme == 4 ? .15 : .18) * lane; c = mix(c, vec3(lum(c)), (uKind == 3 ? .03 : .09) * lane);
-  if (uKind == 3) c = mix(c, vec3(.16, .46, .82), .14 * lane); else if (uTheme == 4) c = mix(c, vec3(.16, .52, .68), .16 * lane); else if (uTheme == 3) c = mix(c, vec3(.1, .34, .24), .14 * lane);
-  if (uKind == 5) c = mix(c, vec3(.5, .2, .2), .16 * lane); else if (uKind == 0 && uTheme == 0) c = mix(c, vec3(.42, .24, .16), .22 * lane);
-  float top = uKind == 3 ? .9 : .8; c = min(c, top + (c - top) * .35); // never as hot as a bullet
+  if (lit) { float d = clamp(dot(normalize(vec3(n.xy * 1.2, n.z)), L), 0., 1.); c *= vec3(.5, .54, .68) + vec3(.66, .6, .44) * d * sh; }
+  c += emit; c += c * lamps(s.p, n) * .7;
+  c = fog(c, s.p); c = min(c, .64 + (c - .64) * .3);
   return vec4(c, 1);
 }
 vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
 
-  // bloom, punchy colour, and a dark ink edge round anything that is not the ground
-  const POST = ink => `vec4 post(vec2 uv, vec4 c){ vec2 u = uv;
-    ${ink ? `if (uOpaque < .5 && c.a < .99) { float a = 0.; for (int i = 0; i < 8; i++) { float q = float(i) * .785398; a = max(a, col(min(u + vec2(cos(q), sin(q)) * uPx * 1.7, uMax - uPx * .6)).a); } float k = a * (1. - c.a) * .88; c += vec4(vec3(.05, .025, .13) * k, k); }` : ''}
-    vec3 rgb = c.a > .001 ? c.rgb / c.a : vec3(0); float l = dot(rgb, vec3(.3, .59, .11)); rgb = mix(vec3(l), rgb, 1.1); rgb = mix(rgb, rgb * rgb * (3. - 2. * rgb), .14 * step(max(rgb.r, max(rgb.g, rgb.b)), 1.)); c.rgb = rgb * c.a;
-    vec3 b = bloom(min(u, uMax - uPx * 3.)).rgb * .55; float ba = min(1., max(b.r, max(b.g, b.b))); c.rgb += b; c.a = max(c.a, ba * .7);
+  // no film: the picture goes out as it was drawn, only a thin dark edge keeps the cast apart from the ground
+  const POST = `vec4 post(vec2 uv, vec4 c){
+    if (uOpaque < .5 && c.a < .99) { float a = max(max(col(uv + vec2(uPx.x, 0)).a, col(max(uv - vec2(uPx.x, 0), 0.)).a), max(col(uv + vec2(0, uPx.y)).a, col(max(uv - vec2(0, uPx.y), 0.)).a)); float k = a * (1. - c.a) * .72; c += vec4(vec3(.03, .03, .14) * k, k); }
     return vec4(min(c.rgb, 1.), min(c.a, 1.)); }`;
-  const style = { name: 'era5', glsl: GLSL, post: POST(true), bloom: true, bloomFrom: .97, selfShadow: true, sun: [.46, .54], D: 860, margin: 34 };
-  const titleStyle = { ...style, name: 'era5title', glsl: '#define TEX 2.2\n' + GLSL, post: POST(false), bloomFrom: 1.02 };
+  // 480p: two thirds of the resolution of the later ages, one sample per pixel
+  const RES = 2 / 3, style = { name: 'era5', glsl: GLSL, post: POST, bloom: false, hard: true, res: RES, selfShadow: false, sun: [.46, .54], D: 860, margin: 34 };
+  const titleStyle = { ...style, name: 'era5title', post: 'vec4 post(vec2 uv, vec4 c){ return vec4(min(c.rgb, 1.), c.a); }' };
+  const snapStyle = { ...style, name: 'era5snap', hard: false, res: 1 };
+  // which layers of scenery stay (js/world3.js): no litter, nothing small, about four things in ten
+  const DROP = { 0: { pile: 0, tyre: 0, pole: 0, stack: 1 }, 1: { glint: 0, buoy: 2, quay: 2 }, 2: { foot: 0, mesa: 2 }, 3: { under: 0, lily: 0, trees: 2 }, 4: { crag: 2 }, 5: { crust: 0, bubble: 0, vent: 2 }, 6: { sea: 2, islo: 2 }, 7: { debris: 0 }, 8: { eggs: 2, drips: 0 }, 9: { traces: 0, pulse: 0, node: 0, city: 2 } };
+  const keep = (theme, layer, k) => { const d = DROP[theme][layer]; return d === undefined || (d > 0 && ((k % d) + d) % d === 0); };
 
   // =====================================================================
   // SPRITES: the same models, photographed by the 3D renderer
   // =====================================================================
   const spin = n => a => [n, a * TAU, 0];
   const SNAP = {
-    bolt: { frames: 24, fps: 24, tilt: spin(.45) }, bigbolt: { frames: 24, fps: 20, tilt: spin(.45) }, pixel: { frames: 24, fps: 18, tilt: a => [.5 * Math.sin(a * TAU), a * TAU, 0] },
+    bolt: { frames: 24, fps: 24, tilt: a => [.3, 1.05 * Math.sin(a * TAU), 0] }, bigbolt: { frames: 24, fps: 20, tilt: a => [.3, 1.05 * Math.sin(a * TAU), 0] }, pixel: { frames: 24, fps: 18, tilt: a => [.5 * Math.sin(a * TAU), a * TAU, 0] },
     repair: { frames: 24, fps: 18, tilt: spin(.3) }, capsule: { frames: 16, fps: 10, tilt: a => [.34 * Math.sin(a * TAU), .34 * Math.cos(a * TAU), 0] },
     shot_saw: { frames: 8, fps: 30, tilt: a => [.55, 0, a * TAU / 9] }, shot_ball: { frames: 8, fps: 20, tilt: a => [.5, 0, a * TAU / 8] },
     shot_missile: { frames: 12, fps: 24, tilt: a => [.15, .8 * Math.sin(a * TAU), 0] }, shot_shieldmis: { frames: 12, fps: 20, tilt: a => [.15, .8 * Math.sin(a * TAU), 0] },
@@ -247,18 +150,21 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
     if (!GL3.ok()) return ERAS[4].sprite(n);
     const M = MODELS[n]; let o = SNAP[n];
     if (!o) o = n.startsWith('shot_') ? { frames: 6, fps: 18, tilt: a => [.25, .45 * Math.sin(a * TAU), 0], glow: a => .12 * (1 + Math.sin(a * TAU)) }
-      : n.startsWith('ico_') ? { tilt: () => [.34, .3, 0], pad: 10 } : { tilt: () => [.34, M.boss ? .06 : .12, 0], pad: M.boss ? 26 : 12 };
-    return GL3.snap(style, n, { res: M.boss ? 2 : 2.5, ...o });
+      : n.startsWith('ico_') ? { tilt: () => [.3, .26, 0], pad: 8, scale: .84, res: 9 } : M.boss ? { tilt: () => [.3, .06, 0], pad: 26, scale: .86, res: 2.4 } : { tilt: () => [.3, .12, 0], pad: 12, res: n === 'mech' || n.startsWith('bot_') ? 5 : 2.5 };
+    return GL3.snap(snapStyle, n, { res: 2.5, ...o });
   });
 
   // =====================================================================
-  // ENEMY BULLETS: glossy lit balls and gems. White core, saturated ring, dark edge.
+  // ENEMY BULLETS: billiard balls and cut gems. Bright middle, saturated body, dark edge, one highlight.
   // =====================================================================
   const INK = '#12062a';
   const oval = (g, x, y, rx, ry, fill) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); };
   const radial = (g, x0, y0, r0, x1, y1, r1, stops) => { const f = g.createRadialGradient(x0, y0, r0, x1, y1, r1); stops.forEach(([k, c]) => f.addColorStop(k, c)); return f; };
-  const ball = (g, x, y, r, col) => { // a lit sphere with a bounce light and a specular dot
-    oval(g, x, y, r, r, radial(g, x - r * .3, y - r * .35, r * .05, x, y, r, [[0, mixHex(col, '#ffffff', .55)], [.45, col], [.86, col], [1, mixHex(col, '#220633', .42)]]));
+  // a lit billiard ball: light in the middle, full colour round it, dark at the rim away from the sun, one crisp highlight
+  const ball = (g, x, y, r, col) => {
+    oval(g, x, y, r, r, radial(g, x - r * .16, y - r * .2, 0, x, y, r, [[0, '#ffffff'], [.3, '#fffbee'], [.46, mixHex(col, '#ffffff', .5)], [.62, col], [.82, mixHex(col, '#1c0438', .2)], [1, mixHex(col, '#1c0438', .62)]]));
+    g.lineWidth = r * .1; g.strokeStyle = mixHex(col, '#ffffff', .4); g.beginPath(); g.arc(x, y, r * .84, .12 * Math.PI, .42 * Math.PI); g.stroke(); // light bounced from below
+    g.save(); g.translate(x - r * .5, y - r * .54); g.rotate(-.75); oval(g, 0, 0, r * .27, r * .16, '#ffffff'); g.restore();
   };
   const poly = (g, p, fill) => { g.beginPath(); for (let i = 0; i < p.length; i++) g[i ? 'lineTo' : 'moveTo'](p[i][0], p[i][1]); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } };
   function gem(g, pts, col, out, core) { // a faceted stone: dark setting, lit facets, hot middle
@@ -266,7 +172,7 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
     const mid = [-.4, -.6];
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(mx, my) || 1, k = (mx * mid[0] + my * mid[1]) / l;
-      poly(g, [[0, 0], a, b], k > 0 ? mixHex(col, '#ffffff', k * .66) : mixHex(col, '#2a0840', -k * .45));
+      poly(g, [[0, 0], a, b], k > 0 ? mixHex(col, '#ffffff', k * .66) : mixHex(col, '#2a0840', -k * .3));
     }
     poly(g, pts.map(p => [p[0] * core, p[1] * core]), '#fffdf4');
   }
@@ -277,23 +183,16 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
       const a = i / n, w = Math.sin(a * TAU), c = mkCanvas(s * S, s * S), g = ctx2(c); g.scale(S, S); g.translate(s / 2, s / 2);
       const halo = (rx, ry) => { g.save(); g.scale(1, ry / rx); oval(g, 0, 0, rx + 3.2, rx + 3.2, radial(g, 0, 0, rx * .6, 0, 0, rx + 3.2, [[0, rgba(color, .55)], [1, rgba(color, 0)]])); g.restore(); };
       if (type === 'orb' || type === 'big') {
-        halo(R, R); oval(g, 0, 0, R + .9, R + .9, INK); ball(g, 0, 0, R - .1, color);
-        const q = r * (type === 'big' ? .66 : .72) * (1 + .07 * w);
-        oval(g, 0, 0, q, q, radial(g, -q * .2, -q * .25, 0, 0, 0, q, [[0, '#ffffff'], [.66, '#fffdf2'], [1, rgba(color, .15)]]));
-        if (type === 'big') { // the big ones carry a pulsing inner shell and three turning glints
-          g.lineWidth = 1.2; g.strokeStyle = color; g.beginPath(); g.arc(0, 0, r * (.4 + .05 * w), 0, TAU); g.stroke();
-          oval(g, 0, 0, r * (.3 + .04 * w), r * (.3 + .04 * w), '#ffffff');
-        }
-        oval(g, -r * .5, -r * .55, r * .2, r * .15, '#ffffff'); g.strokeStyle = rgba('#ffffff', .65); g.lineWidth = .8; g.beginPath(); g.arc(0, 0, R - 1.1, .15 * Math.PI, .7 * Math.PI); g.stroke();
+        halo(R, R); oval(g, 0, 0, R + 1, R + 1, INK); ball(g, 0, 0, R * (type === 'big' ? 1 + .03 * w : 1), color);
       } else if (type === 'ring') { // a torus, rolling
         halo(R, R); const th = r * .48, m = r - th * .45, sq = 1 - .16 * Math.abs(w), rot = a * Math.PI;
         g.save(); g.rotate(rot); g.lineCap = 'round';
         const line = (lw, col) => { g.beginPath(); g.ellipse(0, 0, m, m * sq, 0, 0, TAU); g.lineWidth = lw; g.strokeStyle = col; g.stroke(); };
-        line(th + 3.4, INK); line(th + 1, mixHex(color, '#220633', .3)); line(th, color); line(th * .55, mixHex(color, '#ffffff', .55)); line(th * .24, '#fff');
-        g.restore(); oval(g, 0, 0, r * .3, r * .3, '#fffdf4');
+        line(th + 3.2, INK); line(th + .8, mixHex(color, '#1c0438', .5)); line(th * .8, color); line(th * .42, mixHex(color, '#ffffff', .7)); line(th * .2, '#ffffff');
+        g.restore(); g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = th * .42; g.beginPath(); g.arc(0, 0, m + th * .1, 1.17 * Math.PI, 1.37 * Math.PI); g.stroke();
       } else if (type === 'star') { // a faceted star gem, turning
         halo(r * 1.1, r * 1.1); const pts = []; for (let k = 0; k < 10; k++) { const q = k / 10 * TAU + a * TAU / 5 - Math.PI / 2, d = k % 2 ? r * .72 : r * 1.5; pts.push([Math.cos(q) * d, Math.sin(q) * d]); }
-        gem(g, pts, color, 1.4, .5); oval(g, 0, 0, r * .46, r * .46, '#ffffff');
+        gem(g, pts, color, 1.4, .62);
       } else { // needle and shard: cut crystals, pointing up, rolling so the facets flash
         const hw = type === 'needle' ? r * .9 : r * .95, hh = type === 'needle' ? r * 2.6 : r * 1.55, o = w * hw * .45;
         halo(hw, hh * .9); g.lineJoin = 'round';
@@ -508,14 +407,14 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
     else { poly(g, [[-12, 0], [0, -7], [12, 0]], mixHex(col, '#ffffff', .35)); poly(g, [[-12, 0], [0, 7], [12, 0]], mixHex(col, '#10241c', .3)); }
     return c;
   });
-  const flareArt = () => once('flare', () => {
-    const c = mkCanvas(W, H), g = ctx2(c); g.globalCompositeOperation = 'lighter'; const sx = 34, sy = 52;
-    oval(g, sx, sy, 190, 190, radial(g, sx, sy, 0, sx, sy, 190, [[0, 'rgba(255,244,214,.26)'], [.12, 'rgba(255,214,140,.11)'], [1, 'rgba(255,170,90,0)']]));
-    for (const [a, l, w] of [[.62, 250, 2.6], [1.25, 150, 1.6], [.12, 180, 1.4]]) { g.save(); g.translate(sx, sy); g.rotate(a); const f = g.createLinearGradient(0, 0, l, 0); f.addColorStop(0, 'rgba(255,236,190,.26)'); f.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = f; poly(g, [[0, -w], [l, 0], [0, w]], f); g.restore(); }
-    for (const [k, r, col] of [[.28, 13, '110,220,255'], [.46, 30, '130,255,170'], [.55, 7, '255,190,110'], [.78, 44, '170,130,255'], [1.02, 19, '255,120,170']]) { const x = sx + (240 - sx) * k, y = sy + (360 - sy) * k; g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos(i * TAU / 6 + .4) * r, y + Math.sin(i * TAU / 6 + .4) * r); g.closePath(); g.fillStyle = `rgba(${col},.085)`; g.fill(); g.strokeStyle = `rgba(${col},.11)`; g.lineWidth = 1.2; g.stroke(); }
-    return c;
-  });
-  const WX = [['#e8b070', 'ball', 24, 'dust'], ['#cfeeff', 'ball', 34, 'rain'], ['#f4a866', 'ball', 30, 'dust'], ['#8fe8a0', 'leaf', 24, 'leaf'], ['#ffffff', 'ball', 40, 'snow'], ['#ff9030', 'ball', 34, 'ember'], ['#ffffff', 'ball', 20, 'mote'], ['#bcd8ff', 'ball', 30, 'star'], ['#ffd060', 'ball', 28, 'mote'], ['#58e8ff', 'ball', 26, 'data']];
+  // the string of coloured discs of a camera pointed at the light. x, y = the light, cx, cy = middle of the picture
+  function flare(g, x, y, cx, cy, size, k) {
+    const op = g.globalCompositeOperation, al = g.globalAlpha; g.globalCompositeOperation = 'lighter'; g.globalAlpha = al * k;
+    const d = size * .12; g.drawImage(soft('#fff0c0'), x - d, y - d, d * 2, d * 2); g.globalAlpha = al * k * .6; g.drawImage(glint('#ffe6a8'), x - d * .8, y - d * .8, d * 1.6, d * 1.6); g.globalAlpha = al * k;
+    for (const [q, r, col] of [[.36, .02, '#58d8ff'], [.6, .05, '#4fe08a'], [.8, .014, '#ffb050'], [1.3, .065, '#8f7aff'], [1.62, .026, '#ff6aa0'], [2, .045, '#58c8ff']]) { const X = x + (cx - x) * q, Y = y + (cy - y) * q, R = size * r; g.beginPath(); g.arc(X, Y, R, 0, TAU); g.fillStyle = rgba(col, .16); g.fill(); g.lineWidth = Math.max(1, size * .002); g.strokeStyle = rgba(col, .26); g.stroke(); }
+    g.globalAlpha = al; g.globalCompositeOperation = op;
+  }
+  const WX = [['#d8c0a0', 'ball', 8, 'dust'], ['#cfeeff', 'ball', 14, 'rain'], ['#e8b890', 'ball', 8, 'dust'], ['#8fe8a0', 'leaf', 9, 'leaf'], ['#e8f4ff', 'ball', 18, 'snow'], ['#ff9030', 'ball', 10, 'ember'], ['#ffffff', 'ball', 6, 'mote'], ['#bcd8ff', 'ball', 12, 'star'], ['#ffd060', 'ball', 8, 'mote'], ['#58c8ff', 'ball', 8, 'data']];
   const LAT = Array.from({ length: 256 }, ((r => () => r())(rng(555))));
   function weather(g, i, t, scroll = 0, shift = 0) {
     const [col, shape, n, kind] = WX[i], s0 = flake(col, shape), a = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; const drift = kind === 'rain' || kind === 'ember' ? 0 : scroll * .3;
@@ -531,9 +430,6 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
       else { y = (qq * 760 + t * (16 + c * 34)) % 760 - 20; x += Math.sin(t * .6 + k * 3) * 24; g.globalAlpha = a * (.22 + c * .3) * (.65 + .35 * Math.sin(t * 2 + k)); s = 1.6 + c * 3.6; }
       g.drawImage(s0, x - s, y - s, s * 2, s * 2);
     }
-    // lens flare from the sun, up and to the left; dimmer indoors and underground
-    g.globalAlpha = a * [.7, .9, .8, .6, .8, .25, 1, .85, .25, .3][i] * (.88 + .12 * Math.sin(t * .7));
-    const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; g.drawImage(flareArt(), Math.sin(t * .23) * 6, Math.sin(t * .31) * 4, W, H); g.globalCompositeOperation = op;
     g.globalAlpha = a; g.imageSmoothingEnabled = sm;
   }
 
@@ -542,6 +438,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   // =====================================================================
   const slant = (g, x, y, w, h, s) => { g.beginPath(); g.moveTo(x + s, y); g.lineTo(x + w + s, y); g.lineTo(x + w - s, y + h); g.lineTo(x - s, y + h); g.closePath(); };
   const lin = (g, x0, y0, x1, y1, stops) => { const f = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c]) => f.addColorStop(k, c)); return f; };
+  const tilt = (g, x, y, w, h) => { g.translate(x + w / 2, y + h / 2); g.rotate(-Math.min(.07, 4 / w)); g.translate(-x - w / 2, -y - h / 2); };
   const PIPS = { hull: '#ff3d5c', bomb: '#ffa812', shield: '#18c8ff', bolt: '#ffc41a', pixel: '#ff4fc0' };
   const pipArt = (kind, size, full) => once('pip' + kind + size + full, () => {
     const d = size * 1.6, S = 4, c = mkCanvas(d * S, d * S), g = ctx2(c); g.scale(S, S); g.translate(d / 2, d / 2); g.scale(size / 20, size / 20); g.lineJoin = 'round';
@@ -574,7 +471,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
     },
     bar(g, x, y, w, h, frac, color) {
       const f = clamp(frac), s = h * .32, col = hex6(color);
-      g.save(); g.lineJoin = 'round';
+      g.save(); g.lineJoin = 'round'; tilt(g, x, y, w, h);
       slant(g, x - 2, y - 2.5, w + 4, h + 5, s); g.fillStyle = 'rgba(12,8,44,.9)'; g.fill(); g.strokeStyle = 'rgba(14,6,48,.95)'; g.lineWidth = 2.5; g.stroke();
       g.strokeStyle = lin(g, 0, y - 2, 0, y + h + 2, [[0, '#ffffff'], [.5, '#8fb4ee'], [1, '#e4f0ff']]); g.lineWidth = 1.2; g.stroke();
       if (f > 0) { slant(g, x, y, Math.max(2, w * f), h, s); g.fillStyle = lin(g, 0, y, 0, y + h, [[0, mixHex(col, '#ffffff', .72)], [.46, mixHex(col, '#ffffff', .18)], [.5, col], [1, mixHex(col, '#48086a', .4)]]); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x + w * f - 2 - s, y, 2, h); }
@@ -582,118 +479,91 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
       g.restore();
     },
     pip(g, x, y, size, kind, full) { const p = pipArt(kind, size, !!full), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(p.c, x - p.d / 2, y - p.d / 2, p.d, p.d); g.imageSmoothingEnabled = sm; },
+    // moulded plastic: a thick coloured shell, a white lip, a window of gloss over the top half; it hangs a little crooked
     panel(g, x, y, w, h) {
-      const s = Math.min(9, h * .16), cut = Math.min(11, h * .4);
-      const path = (i = 0) => { g.beginPath(); g.moveTo(x + cut + i, y + i); g.lineTo(x + w - i, y + i); g.lineTo(x + w - i, y + h - cut - i); g.lineTo(x + w - cut - i, y + h - i); g.lineTo(x + i, y + h - i); g.lineTo(x + i, y + cut + i); g.closePath(); };
-      g.save(); path(); g.fillStyle = lin(g, 0, y, 0, y + h, [[0, 'rgba(64,128,226,.9)'], [.45, 'rgba(34,70,168,.9)'], [.52, 'rgba(22,44,126,.92)'], [1, 'rgba(34,64,150,.9)']]); g.fill();
-      g.strokeStyle = 'rgba(12,6,44,.95)'; g.lineWidth = 3; g.stroke(); path(2.2); g.strokeStyle = lin(g, 0, y, 0, y + h, [[0, '#ffffff'], [.5, '#7fa6ec'], [1, '#cfe4ff']]); g.lineWidth = 1.4; g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.17)'; g.fillRect(x + cut + 2, y + 3.5, w - cut - 6, h * .26);
-      g.fillStyle = '#ffc21a'; slant(g, x + w - 44, y + h - 4.5, 26, 3, 2); g.fill();
+      const R = Math.min(12, h * .3), path = i => { g.beginPath(); g.roundRect(x + i, y + i, w - i * 2, h - i * 2, Math.max(1, R - i)); };
+      g.save(); tilt(g, x, y, w, h); g.translate(0, 2.4); path(0); g.fillStyle = '#0a1450'; g.fill(); g.strokeStyle = 'rgba(8,8,44,.95)'; g.lineWidth = 2.4; g.stroke(); g.translate(0, -2.4);
+      path(0); g.fillStyle = lin(g, 0, y, 0, y + h, [[0, '#ffffff'], [.5, '#b9d2f6'], [1, '#6f94d8']]); g.fill(); const b = Math.min(2.6, h * .09);
+      path(b); g.fillStyle = lin(g, 0, y, 0, y + h, [[0, 'rgba(38,104,226,.97)'], [.55, 'rgba(20,62,170,.97)'], [1, 'rgba(36,112,224,.97)']]); g.fill();
+      g.beginPath(); g.roundRect(x + b + 1.5, y + b + 1, w - b * 2 - 3, h * .34, Math.max(1, R - b - 1)); g.fillStyle = lin(g, 0, y, 0, y + h * .4, [[0, 'rgba(255,255,255,.6)'], [1, 'rgba(255,255,255,.08)']]); g.fill();
       g.restore();
     }
   };
 
   // =====================================================================
-  // TITLE: one live 3D scene. The mech turns over a real landscape with a boss looming behind.
+  // TITLE: the mech stands on a turntable in a hangar high over the sea, the door is open and the camera drifts round it.
   // =====================================================================
-  const PER = 240;
-  const vnoise = (x, z, p) => { const h = (i, j) => LAT[(i * 37 + ((j % p + p) % p) * 101) & 255]; const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(h(xi, zi), h(xi + 1, zi), u), lerp(h(xi, zi + 1), h(xi + 1, zi + 1), u), v); };
-  // height of the land above sea level, periodic in z
-  const landH = (x, z) => { const river = smooth(40, 210, Math.abs(x - 90 * Math.sin(z / PER * TAU) - 20)), n = vnoise(x / 120, z / (PER / 2), 2) * .7 + vnoise(x / 52, z / (PER / 4), 4) * .3; return (n - .3) * 120 * river - 16 * (1 - river) + Math.max(0, Math.abs(x) - 340) * .18; };
-  const landCol = h => h < 7 ? [.95, .84, .5] : h < 34 ? [.3, .72, .2] : h < 62 ? [.16, .54, .22] : [.6, .46, .36];
-  const strip = () => GL3.make('e5land', m => {
-    const X0 = -1500, X1 = 1500, Z0 = -5 * PER, dx = 30, dz = 30;
-    const tri = (a, b, c, col, mat) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]); let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...n) || 1, s = n[1] > 0 ? -1 : 1; n = n.map(v => v / l * s); m.tri(a, b, c, n, n, n, { c: col, glow: 0, seed: 0, mat }); };
-    const P = (x, z) => [x, -Math.max(0, landH(x, z)), z];
-    for (let z = Z0; z < 0; z += dz) for (let x = X0; x < X1; x += dx) {
-      const a = P(x, z), b = P(x + dx, z), c = P(x + dx, z + dz), d = P(x, z + dz);
-      for (const [p, q, r] of [[a, b, c], [a, c, d]]) { const h = -(p[1] + q[1] + r[1]) / 3, wet = h < .5; tri(p, q, r, wet ? [.1, .5, .8] : landCol(h), wet ? 18 : 17); }
+  // everything is measured from the middle of the turntable: x right, y down, z toward the camera
+  const DOOR = -430, HALF = 270, WALL = 640, TOP = -560;
+  const paintOf = (hex, mat = 0) => GL3.col(hex, { mat });
+  const block = (m, x0, y0, z0, x1, y1, z1, o) => { // a plain box, corners in any order
+    const P = (i, j, k) => [i ? x1 : x0, j ? y1 : y0, k ? z1 : z0], f = (a, b, c, d, n) => { m.tri(a, b, c, n, n, n, o); m.tri(a, c, d, n, n, n, o); };
+    f(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1), [0, 0, 1]); f(P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0), [0, 0, -1]); f(P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0), [-1, 0, 0]); f(P(1, 0, 0), P(1, 0, 1), P(1, 1, 1), P(1, 1, 0), [1, 0, 0]); f(P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1), [0, -1, 0]); f(P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1), [0, 1, 0]);
+  };
+  const drum = (m, x, z, y0, y1, r, o, lid = o, seg = 36) => { for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU, p = (q, y) => [x + Math.cos(q) * r, y, z + Math.sin(q) * r], n = q => [Math.cos(q), 0, Math.sin(q)], up = [0, -1, 0], k = typeof o === 'function' ? o(i) : o; m.tri(p(a, y0), p(b, y0), p(b, y1), n(a), n(b), n(b), k); m.tri(p(a, y0), p(b, y1), p(a, y1), n(a), n(b), n(a), k); if (lid) m.tri([x, y1, z], p(a, y1), p(b, y1), up, up, up, lid); } };
+  const hangarMesh = () => GL3.make('e5hangar', m => {
+    const white = paintOf('#dfe8f4', 18), blue = paintOf('#2f6fd6', 18), orange = paintOf('#ff8a1c', 18), steel = paintOf('#9fb0cc', 4), dark = paintOf('#33406a', 18), yellow = paintOf('#ffc21a', 21), black = paintOf('#20243c', 21);
+    for (const s of [-1, 1]) {
+      block(m, s * HALF, TOP, DOOR - 16, s * WALL, 0, DOOR, white); block(m, s * HALF, -120, DOOR, s * WALL, -76, DOOR + 5, blue); block(m, s * HALF, -70, DOOR, s * WALL, -60, DOOR + 5, orange); // wall beside the door
+      block(m, s * (HALF - 14), -400, DOOR - 22, s * (HALF + 12), 0, DOOR + 14, steel); // jamb
+      for (let i = 0; i < 9; i++) block(m, s * (HALF - 14.5), -i * 44, DOOR + 14, s * (HALF + 12.5), -i * 44 - 22, DOOR + 16, i % 2 ? yellow : black);
+      block(m, s * WALL, TOP, DOOR, s * (WALL + 16), 0, 420, white); block(m, s * WALL, -120, DOOR, s * (WALL - 5), -76, 420, blue); block(m, s * WALL, -70, DOOR, s * (WALL - 5), -60, 420, orange);
+      for (let z = DOOR + 90; z < 300; z += 170) { block(m, s * (WALL - 34), TOP, z, s * WALL, 0, z + 30, dark); block(m, s * (WALL - 36), -300, z + 8, s * (WALL - 33), -220, z + 22, paintOf('#bff0ff', 20)); }
+      // fuel tanks and crates against the wall
+      for (const z of [-300, -170]) { drum(m, s * 510, z, 0, -130, 52, paintOf(s < 0 ? '#e8eef8' : '#ff9a2a', 21)); drum(m, s * 510, z, -92, -108, 53.5, paintOf('#2a5cc8', 21), null); drum(m, s * 510, z, -130, -146, 26, steel); }
+      block(m, s * 380, 0, -360, s * 446, -60, -300, paintOf('#3d86e0', 21)); block(m, s * 388, -60, -352, s * 434, -100, -308, paintOf('#ffb52e', 21));
     }
-    // chunky trees, the same in every period
-    const r = rng(17);
-    for (let i = 0; i < 90; i++) {
-      const x = (r() - .5) * 1700, z0 = -r() * PER, s = 7 + r() * 8, h = landH(x, z0); if (h < 8 || h > 55) continue;
-      for (let z = z0; z > Z0; z -= PER) { const col = i % 3 ? [.08, .42, .18] : [.2, .56, .12]; m.tube([x, -h + 2, z], [x, -h - s * 2.4, z], s, { c: col, glow: 0, seed: 0, mat: 17 }, 6, .1); }
-    }
+    block(m, -WALL, TOP, DOOR - 16, WALL, -400, DOOR, white); block(m, -HALF, -414, DOOR - 22, HALF, -388, DOOR + 14, steel); block(m, -WALL, -470, DOOR, WALL, -440, DOOR + 5, blue);
+    for (let x = -210; x <= 210; x += 140) block(m, x - 40, -430, DOOR + 5, x + 40, -422, DOOR + 9, paintOf('#fff3c0', 20));
+    // roof beams with lamps
+    for (let z = DOOR + 110; z < 100; z += 150) { block(m, -WALL, -470, z, WALL, -446, z + 22, dark); for (let x = -480; x <= 480; x += 240) block(m, x - 50, -446, z + 4, x + 50, -440, z + 18, paintOf('#e8fbff', 20)); }
   });
-  const peaks = () => GL3.make('e5peaks', m => {
-    const r = rng(8), cone = (x, z, rad, ht, col) => { const n = 9, top = [x + (r() - .5) * rad * .2, -ht, z], ring_ = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, q = rad * (.75 + r() * .4); ring_.push([x + Math.cos(a) * q, 30, z + Math.sin(a) * q * .12]); }
-      for (let i = 0; i < n; i++) { const a = ring_[i], b = ring_[(i + 1) % n], f = .66, A = a.map((v, j) => lerp(v, top[j], f)), B = b.map((v, j) => lerp(v, top[j], f)), ang = (i + .5) / n * TAU, nn = [Math.cos(ang) * .8, -.5, Math.sin(ang) * .8]; const o = { c: col, glow: 0, seed: 0, mat: 17 }, sn = { c: [.93, .95, 1], glow: 0, seed: 0, mat: 17 }; m.tri(a, b, B, nn, nn, nn, o); m.tri(a, B, A, nn, nn, nn, o); m.tri(A, B, top, nn, nn, nn, sn); } };
-    for (let i = 0; i < 26; i++) { const x = -1500 + i * 120 + (r() - .5) * 70, big = .55 + r() * .45; cone(x, (i % 2) * 8, 120 + r() * 90, 100 * big, [[.28, .34, .6], [.36, .34, .6], [.24, .42, .56]][i % 3]); }
+  const floorMesh = () => GL3.make('e5floor', m => { const o = paintOf('#8fa6cc', 17), up = [0, -1, 0], q = (a, b, c, d) => { m.tri(a, b, c, up, up, up, o); m.tri(a, c, d, up, up, up, o); }; for (let x = -WALL; x < WALL; x += 160) for (let z = DOOR; z < 330; z += 95) q([x, 0, z], [x + 160, 0, z], [x + 160, 0, z + 95], [x, 0, z + 95]); q([-150, 0, DOOR - 170], [150, 0, DOOR - 170], [150, 0, DOOR], [-150, 0, DOOR]); });
+  // the lift: a chrome drum with a hazard ring, turning with the mech
+  const tableMesh = () => GL3.make('e5table', m => {
+    drum(m, 0, 0, 0, -9, 100, paintOf('#c4d2e8', 4), paintOf('#51618e', 21), 40); drum(m, 0, 0, -9, -10, 97, i => paintOf(i % 4 < 2 ? '#ffc21a' : '#20243c', 21), null, 40);
+    for (let i = 0; i < 40; i++) { const o = paintOf(i % 4 < 2 ? '#ffc21a' : '#20243c', 21), a = i / 40 * TAU, b = (i + 1) / 40 * TAU, p = (q, r) => [Math.cos(q) * r, -10, Math.sin(q) * r], up = [0, -1, 0]; m.tri(p(a, 97), p(b, 97), p(b, 86), up, up, up, o); m.tri(p(a, 97), p(b, 86), p(a, 86), up, up, up, o); }
+    drum(m, 0, 0, -9, -13, 80, paintOf('#e8f0ff', 4), paintOf('#6f82b4', 21), 40); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; drum(m, Math.cos(a) * 70, Math.sin(a) * 70, -13, -15, 4, paintOf('#7ff4ff', 20), paintOf('#7ff4ff', 20), 8); }
   });
+  const shadeMesh = () => GL3.make('e5shade', m => { const o = paintOf('#000000', 19), up = [0, -1, 0]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, b = (i + 1) / 24 * TAU; m.tri([0, 0, 0], [Math.cos(a) * 100, 0, Math.sin(a) * 100], [Math.cos(b) * 100, 0, Math.sin(b) * 100], up, up, up, o); } });
+  // sky, sea and islands beyond the door: one wide picture that slides as the camera drifts
   const skyArt = new Map();
   function sky(w, h, hy) {
     const key = w + 'x' + h; let c = skyArt.get(key); if (c) return c;
-    const res = Math.min(1.5, 1600 / Math.max(w, h)); c = mkCanvas(w * res, h * res); const g = ctx2(c); g.scale(res, res);
-    g.fillStyle = lin(g, 0, 0, 0, hy * 1.25, [[0, '#0b2a9c'], [.3, '#1560d8'], [.62, '#38a8f4'], [.82, '#aee4ff'], [1, '#fff0c4']]); g.fillRect(0, 0, w, h);
-    const sx = w * .12, sy = h * .1, R = Math.max(w, h) * .45;
-    g.drawImage(soft('#fff2c0'), sx - R, sy - R, R * 2, R * 2);
-    // puffy clouds made of lit balls
-    const r = rng(31);
-    for (let i = 0; i < 9; i++) {
-      const x = r() * w, y = hy * (.2 + r() * .68), s = Math.min(w, h) * (.03 + r() * .05) * (1.3 - y / hy * .5);
-      for (let k = 0; k < 9; k++) { const px = x + (k - 4) * s * .62 + (r() - .5) * s * .5, py = y - Math.sin(k / 8 * Math.PI) * s * .7 * r(), q = s * (.45 + Math.sin(k / 8 * Math.PI) * .55); oval(g, px, py, q, q, radial(g, px - q * .35, py - q * .45, q * .1, px, py, q, [[0, 'rgba(255,255,255,.98)'], [.6, 'rgba(236,247,255,.92)'], [.86, 'rgba(176,206,244,.55)'], [1, 'rgba(150,190,240,0)']])); }
+    const X = w * 1.5, res = Math.min(1, 1400 / Math.max(X, h)); c = mkCanvas(X * res, h * res); const g = ctx2(c), r = rng(31), u = Math.min(w, h); g.scale(res, res);
+    g.fillStyle = lin(g, 0, 0, 0, hy, [[0, '#0f49c4'], [.45, '#2486ec'], [.8, '#6cc6fb'], [1, '#d4f3ff']]); g.fillRect(0, 0, X, hy + 1);
+    g.fillStyle = lin(g, 0, hy, 0, h, [[0, '#8fdcf4'], [.12, '#2fa6e0'], [.5, '#1370c4'], [1, '#0d4a96']]); g.fillRect(0, hy, X, h);
+    for (let i = 0; i < 40; i++) { const y = hy + 3 + r() * r() * u * .3, l = u * (.02 + r() * .06) * (1 + (y - hy) / u * 6); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(r() * X, y, l, Math.max(1, l * .03)); }
+    const cloud = (x, y, s) => { for (let pass = 0; pass < 2; pass++) for (let k = 0; k < 8; k++) { const q = s * (.4 + Math.sin((k + .5) / 8 * Math.PI) * .6), px = x + (k - 3.5) * s * .7, py = y - Math.sin((k + .5) / 8 * Math.PI) * s * .3; oval(g, px, py + (pass ? 0 : s * .16), q, q * .8, pass ? '#ffffff' : '#a9d3f5'); } };
+    for (let i = 0; i < 8; i++) { const k = (i + .5) / 8; cloud(X * ((k * 3.7 + r() * .1) % 1), hy * (.2 + k * .66), u * (.075 - k * .05)); }
+    for (let i = 0; i < 7; i++) { // green islands with a cliff and a beach
+      const x = X * (i + .3 + r() * .4) / 7, wd = u * (.09 + r() * .1), ht = u * (.03 + r() * .06), y = hy + u * .008;
+      poly(g, [[x - wd * 1.05, y], [x - wd * .5, y - ht * .7], [x - wd * .1, y - ht], [x + wd * .35, y - ht * .8], [x + wd * 1.05, y]], '#2f9e4c'); poly(g, [[x - wd * .1, y - ht], [x + wd * .35, y - ht * .8], [x + wd * 1.05, y], [x + wd * .1, y]], '#1f7a48'); g.fillStyle = '#ffe6a6'; g.fillRect(x - wd * 1.1, y - 1, wd * 2.2, Math.max(1.5, u * .005));
     }
     skyArt.clear(); skyArt.set(key, c); return c;
   }
-  const hero = { model: 'mech', seed: 0, lean: 0, lx: 0, ly: 1, x: 0, y: 0 }, villain = { model: 'boss_omega', seed: 2, lean: 0, lx: .3, ly: 1, x: 0, y: 0, acts: [] };
+  const hero = { model: 'mech', seed: 0, lean: 0, lx: 0, ly: 1, x: 0, y: 0 };
   const posed = (e, t) => RIGS[e.model] ? RIG.pose(e, t) : null;
   function title(g, w, h, t) {
     if (!GL3.ok()) return ERAS[4].title(g, w, h, t);
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
-    const wide = w > h * .95, vw = wide ? 640 : 360, vh = vw * h / w, k = w / vw, D = 640;
-    const eye = [vw * .5, vh * (wide ? .5 : .44)], camH = vh * (wide ? .6 : .52), M = GL3.M4;
-    const project = (x, y, z) => { const q = (D - z) / D; return [eye[0] + (x - eye[0]) / q, eye[1] + (y - eye[1]) / q]; };
-    // place a posed model so that its centre lands on screen point (sx, sy) at depth z, `size` view units wide on screen
-    const place = (e, sx, sy, z, size, rot, rx, ry, deep, glow) => {
-      const q = (D - z) / D, x = eye[0] + (sx - eye[0]) * q, y = eye[1] + (sy - eye[1]) * q, b = MODELS[e.model].box, s = size * q / (b[2] - b[0]);
-      const outer = M.trs(x, y, z, rot, rx, ry, s, s, s * deep), cy = -(b[1] + b[3]) / 2;
-      const items = GL3.pose(e.model, 0, 0, posed(e, t), { glow }).map(it => ({ ...it, m: M.mul(outer, M.mul(M.trs(0, cy, 0), it.m)) }));
-      const at = (mx, my, mz = 0) => { const m = outer, py = my + cy; return project(m[0] * mx + m[4] * py + m[8] * mz + m[12], m[1] * mx + m[5] * py + m[9] * mz + m[13], m[2] * mx + m[6] * py + m[10] * mz + m[14]); };
-      return { items, at, s: s / q };
-    };
-    const bob = Math.sin(t * 1.3), turn = Math.sin(t * .55);
-    const msize = wide ? Math.min(vw * .36, vh * .66) : Math.min(vw * .64, vh * .3);
-    const mx = vw * (wide ? .73 : .54), my = vh * (wide ? .57 : .42) + bob * msize * .018;
-    const me = place(hero, mx, my, 20, msize, -.09 + turn * .04, -.22 + Math.sin(t * .8) * .04, .24 + turn * .24, .9, 0);
-    const bsize = wide ? Math.min(vw * .5, vh * .92) : vw * .86;
-    const bx = vw * (wide ? .4 : .39), by = vh * (wide ? .29 : .17) + Math.sin(t * .7) * 4;
-    const foe = place(villain, bx, by, -360, bsize, turn * .04, .3, -.3 + Math.sin(t * .4) * .12, 1.6, .06 + .06 * Math.sin(t * 2));
-    const tz = 190 + (t * 90) % PER, ground = eye[1] + camH;
-    const items = [{ mesh: strip(), m: M.trs(eye[0], ground, tz), id: .02 }, { mesh: peaks(), m: M.trs(eye[0] + 30, eye[1] + camH / ((D + 640) / D), -640, 0, 0, 0, 1, vh * (wide ? .56 : .34) / 100, 1), id: .04 }, ...foe.items, ...me.items];
-    const out = GL3.render({ style: titleStyle, items, view: [0, 0, vw, vh], scale: Math.min(w * 1.6, 1600) / vw, t, eye, D, lights: [{ x: eye[0] + (mx - eye[0]) * .9, y: eye[1] + (my - eye[1]) * .9 + 60, z: 90, r: msize * 1.3, c: [.05, .22, .4] }] });
+    const M = GL3.M4, wide = w > h * .95, vh = wide ? 400 : 640, vw = vh * w / h, k = h / vh, D = 640;
+    const F = vh * (wide ? .84 : .53), cx = wide ? vw * .69 : vw * .5, tall = wide ? 262 : Math.min(270, vw * .86), eye = [wide ? cx - vw * .06 : cx, F - (wide ? 176 : 190)];
+    const cam = Math.sin(t * .16) * .3 - .06, turn = Math.sin(t * .37 + .4) * .5 - .1, world = M.trs(cx, F, -30, 0, 0, cam), at = (m, l) => ({ mesh: l, m: M.mul(world, m) }), I = M.id();
+    // the mech is a relief: a thinner copy looking the other way closes its back
+    const b = MODELS.mech.box, s = tall / (b[3] - b[1]), rise = -13 * .9, bodyAt = flip => M.mul(M.trs(0, flip * (rise - b[3] * s), 0, 0, 0, turn), M.trs(0, 0, 0, 0, 0, 0, s, s * flip, s * .8)), pose = GL3.pose('mech', 0, 0, posed(hero, t)), both = flip => [1, -1].flatMap(z => pose.map(q => ({ ...q, m: M.mul(world, M.mul(bodyAt(flip), M.mul(M.trs(0, 0, z > 0 ? 0 : -6, 0, 0, 0, 1, 1, z > 0 ? 1 : -.35), q.m))) })));
+    const spinT = M.trs(0, 0, 0, 0, 0, turn, 1.02 * tall / 270, .9, 1.02 * tall / 270);
+    const items = [...both(-1), at(I, hangarMesh()), at(I, floorMesh()), at(M.trs(0, -.5, 0, 0, 0, 0, 1.45, 1, 1.45), shadeMesh()), at(spinT, tableMesh()), at(M.trs(0, -14.5 * .9, 0, 0, 0, 0, .62 * tall / 270, 1, .5 * tall / 270), shadeMesh()), ...both(1)];
+    const out = GL3.render({ style: titleStyle, items, view: [0, 0, vw, vh], scale: Math.min(w * .9, 1100) / vw, t, eye, D });
     g.save(); g.imageSmoothingEnabled = true;
-    g.drawImage(sky(w, h, eye[1] * k), 0, 0, w, h);
+    const slide = Math.tan(cam) * D, S = sky(w, h, Math.round(eye[1] * k)); g.drawImage(S, clamp(-w * .25 + slide * k, -w * .5, 0), 0, w * 1.5, h);
+    // two hover racers crossing the sky
+    for (let i = 0; i < 2; i++) { const q = (t * (.075 + i * .02) + i * .55) % 1, dir = i ? -1 : 1, x = (dir > 0 ? q : 1 - q) * w * 1.4 - w * .2, y = eye[1] * k * (.52 + i * .22) - Math.sin(q * 3) * h * .04, z = h * (.022 - i * .006); g.fillStyle = lin(g, x - dir * z * 14, 0, x, 0, [[0, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,.85)']]); poly(g, [[x - dir * z * 14, y], [x, y - z * .16], [x, y + z * .16]], g.fillStyle); poly(g, [[x + dir * z * 1.6, y], [x - dir * z * .8, y - z * .5], [x - dir * z * .5, y]], i ? '#ffd23a' : '#ff6a3a'); poly(g, [[x + dir * z * 1.6, y], [x - dir * z * .5, y], [x - dir * z * .9, y + z * .4]], i ? '#d98a10' : '#b8321c'); }
     if (out) g.drawImage(out.canvas, 0, 0, out.w, out.h, 0, 0, w, h);
-    g.scale(k, k);
-    // the boss's eyes and core burn
-    for (const [ex, ey, r] of [[0, -4, 13], [0, -48, 8]]) { const p = foe.at(ex, ey, 20), d = r * foe.s * (2 + .3 * Math.sin(t * 4)); g.globalCompositeOperation = 'lighter'; g.drawImage(soft('#ff3fd0'), p[0] - d, p[1] - d, d * 2, d * 2); g.globalCompositeOperation = 'source-over'; }
-    // enemy fire sweeping past
-    const cols = [BULLET_COLORS.pink, BULLET_COLORS.orange, BULLET_COLORS.violet], o = foe.at(0, 20, 0);
-    for (let i = 0; i < 22; i++) {
-      const q = (LAT[i * 3 + 40] + t * .09) % 1, a = .3 + LAT[i * 5 + 60] * 2.5, d = 30 + q * q * vw * .85, x = o[0] + Math.cos(a) * d, y = o[1] + Math.sin(a) * d * .75, b = bullet(i % 4 ? 'orb' : 'big', cols[i % 3]), z = .25 + q * q * 1.5;
-      if (Math.hypot(x - mx, y - my) < msize * .55) continue;
-      g.globalAlpha = Math.min(1, q * 5, (1 - q) * 4); g.drawImage(b.frames[(t * 12 | 0) % b.frames.length], x - b.w * z / 2, y - b.h * z / 2, b.w * z, b.h * z);
-    }
-    g.globalAlpha = 1;
-    // thrusters and muzzle fire
-    const u = me.s;
-    for (const s of [-1, 1]) {
-      const [tx, ty] = me.at(s * 8.5, 35, 0), [fx, fy] = me.at(s * 8.5, 52, -2);
-      g.save(); g.translate(tx, ty); g.rotate(Math.atan2(fy - ty, fx - tx) - Math.PI / 2); g.scale(.7, 1.15); flame(g, 0, 0, 17 * u * (1 + .08 * Math.sin(t * 30 + s)), t + s * .1); g.restore();
-      const [gx, gy] = me.at(s * 18.5, -31, 4), [hx, hy] = me.at(s * 18.5, -80, 4), ang = Math.atan2(hy - gy, hx - gx);
-      for (let i = 0; i < 3; i++) { const q = (t * 1.5 + i / 3 + (s > 0 ? .16 : 0)) % 1, d = q * vh * .6, x = gx + Math.cos(ang) * d, y = gy + Math.sin(ang) * d; g.save(); g.translate(x, y); g.rotate(ang); g.globalAlpha = 1 - q; g.drawImage(orbTex('#19c8ff'), -9 * u, -2.6 * u, 18 * u, 5.2 * u); g.restore(); }
-      g.globalAlpha = 1; const f = (7 + 3 * Math.abs(Math.sin(t * 17 + s))) * u; g.drawImage(glint('#35d8ff'), gx - f, gy - f, f * 2, f * 2);
-    }
-    const [cx, cy] = me.at(0, -1, 8), cr = (4.5 + Math.sin(t * 3)) * u; g.drawImage(glint('#39e5ff'), cx - cr, cy - cr, cr * 2, cr * 2);
-    // lens flare
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = .8;
-    const sx = vw * .12, sy = vh * .1;
-    for (const [q, r, col] of [[.3, .03, '#4fd8ff'], [.52, .065, '#3bd870'], [.66, .018, '#ffb050'], [.95, .09, '#8a60ff'], [1.25, .035, '#ff5f9a']]) { const x = sx + (vw / 2 - sx) * q * 1.3 + Math.sin(t * .4) * 4, y = sy + (vh / 2 - sy) * q * 1.3, d = r * Math.max(vw, vh); g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos(i * TAU / 6 + .4) * d, y + Math.sin(i * TAU / 6 + .4) * d); g.closePath(); g.fillStyle = rgba(col, .1); g.fill(); }
-    const fd = Math.max(vw, vh) * .2; g.drawImage(glint('#ffd890'), sx - fd, sy - fd, fd * 2, fd * 2);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    // a calm corner for the words
-    g.fillStyle = lin(g, 0, vh, vw * .5, vh * .42, [[0, 'rgba(6,10,52,.84)'], [.55, 'rgba(8,16,70,.45)'], [1, 'rgba(8,16,70,0)']]); g.fillRect(0, 0, vw, vh);
+    // the sun stands in the top left of the door
+    const sx = (cx - vw * (wide ? .15 : .3) + slide * .5) * k, sy = eye[1] * k * (wide ? .5 : .5); flare(g, sx, sy, w / 2, h * .55, Math.max(w, h), .8);
+    // the words get a calm corner
+    g.fillStyle = wide ? lin(g, 0, 0, w * .5, 0, [[0, 'rgba(8,26,96,.62)'], [.6, 'rgba(8,26,96,.36)'], [1, 'rgba(8,26,96,0)']]) : lin(g, 0, h * .56, 0, h, [[0, 'rgba(8,26,96,0)'], [.35, 'rgba(8,26,96,.6)'], [1, 'rgba(8,26,96,.8)']]); g.fillRect(0, 0, w, h);
     g.restore();
   }
 
@@ -702,16 +572,31 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   function worldShot(i) {
     if (!GL3.ok()) return ERAS[4].world(i).base;
     let c = shots.get(i); if (c) return c;
-    const view = [53, 18, 374, 700], r = GL3.render({ style, items: WORLD3.items(i, 0, 0), world: { theme: i, scroll: 0, shift: 0 }, view, scale: 1.3, t: 2.3, clear: [...hexRgb(THEMES[i].ramp[0]).map(v => v / 255), 1] });
+    const view = [53, 18, 374, 700], r = GL3.render({ style, items: WORLD3.items(i, 0, 0, keep), world: { theme: i, scroll: 0, shift: 0 }, view, scale: 4 / 3, t: 2.3, clear: [...hexRgb(THEMES[i].ramp[0]).map(v => v / 255), 1] });
     c = mkCanvas(480, 900); if (r) ctx2(c).drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, 480, 900); shots.set(i, c); return c;
   }
+
+  // the live ground, with round shadows under everything that flies
+  const blob = () => once('blob', () => { const c = mkCanvas(64, 64), g = ctx2(c); oval(g, 32, 32, 31, 31, radial(g, 32, 32, 16, 32, 32, 31, [[0, 'rgba(6,10,40,1)'], [.6, 'rgba(6,10,40,.7)'], [1, 'rgba(6,10,40,0)']])); return c; });
+  function liveWorld(ctx, i, scroll, shift, t, scene = {}) {
+    if (!GL3.ok()) return false;
+    const r = GL3.render({ style, items: WORLD3.items(i, scroll, t, keep), lights: scene.lights, world: { theme: i, scroll, shift }, view: [0, 0, W, H], scale: Math.max(.6, GL3.scale(ctx) * RES), t, clear: [...hexRgb(THEMES[i].ramp[0]).map(v => v / 255), 1] }); if (!r) return false;
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, W, H);
+    if (i === 7) return true; // nothing to cast on
+    const by = []; let last = null, b; for (const q of scene.casters || []) { const x = q.m[12], y = q.m[13], R = q.mesh.r; if (q.id !== last) { last = q.id; by.push(b = { x: 0, y: 0, w: 0, r: 0 }); } const w = R; b.x += x * w; b.y += y * w; b.w += w; b.r = Math.max(b.r, R); }
+    const a = ctx.globalAlpha; ctx.globalAlpha = a * .42; for (const b of by) { if (!b.w) continue; const d = b.r * .92; ctx.drawImage(blob(), b.x / b.w + 16 - d, b.y / b.w + 26 - d * .8, d * 2, d * 1.6); } ctx.globalAlpha = a; return true;
+  }
+
+  // the only lens flare of a level: the last blast of its boss, drawn over the cast
+  const cast = GL3.live(style); let withMech = false;
+  function farewell(g) { const G = typeof Game === 'undefined' ? null : Game.G; if (!G || !G.bossDown || !G.boss) return; const e = G.boss.list[0]; if (e.e5 === undefined) e.e5 = G.t; const k = 1 - (G.t - e.e5) / 2.4; if (k > 0) flare(g, e.x, e.y, 240, 360, 720, Math.min(1, k * 1.6)); }
 
   const pack = {
     name: '3D', px: .5, smoothWorld: true,
     fonts: ['italic 800 16px "Exo 2"', '600 16px "Nunito"'],
     fontUrl: 'https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,800;1,800;1,900&family=Nunito:wght@600;700;800&display=swap',
     sprite, bullet, boom, spark, beam, bolt, telegraph, ring, flame, shield, charge, danger, weather, title, hud, worldShot,
-    live: GL3.live(style), liveWorld: GL3.world(style), warmWorld: () => { GL3.warm(style); if (!GL3.ok()) ERAS[4].world(0); },
+    live: { ...cast, add(name, ...a) { if (name === 'mech') withMech = true; cast.add(name, ...a); }, flush(ctx, free) { cast.flush(ctx, free); if (withMech) { withMech = false; farewell(ctx); } } }, liveWorld, warmWorld: () => { GL3.warm(style); if (!GL3.ok()) ERAS[4].world(0); },
     world: i => ERAS[4].world(i)
   };
   // without WebGL the ground, the joints and the flat shadows are the HD era's

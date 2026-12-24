@@ -116,19 +116,18 @@
     boss_compactor(g, R, u) {
       for (const s of [-1, 1]) { eye(g, s * 19, -30, 9, '#ff5a3c', R, u); for (let y = -44; y < 30; y += 18) line(g, R, u, INK, 1, s * 48, y, s * 68, y + 6); }
       teeth(g, 0, -12, 44, 16, 6, R, u); rivets(g, R, u, mirrored([36, -46, 39, -12, 30, 10, 58, -50, 58, 36]));
-      note(g, 'CARL', 0, -44, 13, INK, -.08); if (!jointed) arrow(g, R, u, -46, 66, -16, 30); note(g, 'CRUNCH!', -34, 74, 13, '#c4282f', -.15);
       for (let i = 0; i < 4; i++) line(g, R, u, PENCIL, .8, -26 + i * 2, -72 - i * 4, -18 + i * 3, -76 - i * 4);
     },
     boss_anchor(g, R, u) {
       eye(g, 0, 6, 11, '#ffb700', R, u); for (const s of [-1, 1]) { eye(g, s * 10, -20, 4.2, '#e2574c', R, u); for (let y = -84; y < 70; y += 17) rivets(g, R, u, [s * 29, y]); }
-      teeth(g, 0, 22, 30, 11, 5, R, u); note(g, 'S.S. GRUMP', 0, 56, 10.5, INK, 0);
+      teeth(g, 0, 22, 30, 11, 5, R, u); note(g, 'hull no. 2', 0, 56, 10.5, INK, 0);
       g.strokeStyle = PENCIL; g.lineWidth = .9; for (let i = 0; i < 6; i++) { g.beginPath(); loop(g, -8 - i * 6, -96 + Math.sin(i * 1.7) * 3, 4, 3, R, .8); g.stroke(); }
       for (const y of [86, 94]) line(g, R, u, '#2c6fb0', 1.1, -18, y, -9, y - 5, 0, y, 9, y - 5, 18, y);
     },
     boss_scorpion(g, R, u) {
       for (const s of [-1, 1]) { eye(g, s * 9, 25, 6.5, '#7ac81f', R, u); eye(g, s * 19, 16, 3.6, '#7ac81f', R, u, false); }
       teeth(g, 0, 33, 16, 8, 4, R, u); for (let y = -36; y < 8; y += 8) line(g, R, u, INK, .6, -12, y, -4, y + 3, 4, y + 3, 12, y);
-      note(g, 'POISON!', -48, -86, 12, '#5a8a10', -.2); if (!jointed) arrow(g, R, u, -30, -88, -13, -92);
+      note(g, 'longer', -48, -86, 12, '#5a8a10', -.2); if (!jointed) arrow(g, R, u, -30, -88, -13, -92);
       for (const [x, y] of [[13, -104], [20, -94], [15, -84]]) { g.fillStyle = '#8fe02c'; g.beginPath(); g.moveTo(x, y - 5); g.quadraticCurveTo(x + 4, y + 2, x, y + 3); g.quadraticCurveTo(x - 4, y + 2, x, y - 5); g.fill(); g.strokeStyle = INK; g.lineWidth = .7; g.stroke(); }
     },
     boss_mantis(g, R, u) {
@@ -138,13 +137,13 @@
         for (let i = 0; i < 5; i++) { const x = s * (58 - i * 5), y = 40 + i * 10, t = [x, y - 4, x - s * 8, y + 1, x - s * 1, y + 5]; polyPath(g, t); g.fillStyle = PAPER; g.fill(); outline(g, t, false, R, u, INK, .7, .5); }
         line(g, R, u, INK, 1, s * 6, -104, s * 18, -120 + (s > 0 ? 4 : 0));
       }
-      line(g, R, u, INK, 1.1, -10, 49, -4, 53, 0, 49, 4, 53, 10, 49); note(g, 'hi :)', -44, -74, 12, INK, -.25);
+      line(g, R, u, INK, 1.1, -10, 49, -4, 53, 0, 49, 4, 53, 10, 49); note(g, 'follows you', -44, -74, 12, INK, -.25);
     },
     boss_cryo(g, R, u) {
       eye(g, 0, -16, 13, '#19bde8', R, u, false); line(g, R, u, INK, 2.2, -19, -35, 0, -26, 19, -35);
       teeth(g, 0, 10, 36, 13, 6, R, u);
       for (const s of [-1, 1]) { eye(g, s * 7, -54, 3.6, '#19bde8', R, u, false); for (const [x, y] of [[62, -30], [95, 22], [30, -50]]) for (let k = 0; k < 3; k++) { const a = k * TAU / 6 + .3; line(g, R, u, '#2c6fb0', .9, s * x - Math.cos(a) * 7, y - Math.sin(a) * 7, s * x + Math.cos(a) * 7, y + Math.sin(a) * 7); } }
-      note(g, 'BRRR', 62, 34, 14, '#2c6fb0', .18);
+      note(g, 'ice, 40 cm', 62, 34, 14, '#2c6fb0', .18);
     },
     boss_furnace(g, R, u) {
       for (const s of [-1, 1]) {
@@ -152,7 +151,7 @@
         g.strokeStyle = PENCIL; g.lineWidth = 1; for (let i = 0; i < 3; i++) { g.beginPath(); loop(g, s * (30 + i * 5), -98 - i * 5, 6 + i * 2, 5 + i, R, 2); g.stroke(); }
       }
       for (let x = -24; x <= 24; x += 8) { const t = [x - 4, 8, x + 4, 8, x, 19]; polyPath(g, t); g.fillStyle = PAPER; g.fill(); outline(g, t, false, R, u, INK, .7, .5); }
-      rivets(g, R, u, mirrored([50, -46, 50, -16, 50, 16, 44, 36, 32, -70])); note(g, 'HOT!!', 0, -66, 14, '#d8341a', -.1); note(g, 'do not touch', 0, 55, 10, INK, .05);
+      rivets(g, R, u, mirrored([50, -46, 50, -16, 50, 16, 44, 36, 32, -70])); note(g, '900 C', 0, -66, 14, '#d8341a', -.1); note(g, 'door opens', 0, 55, 10, INK, .05);
     },
     boss_valkyrie(g, R, u) {
       for (const s of [-1, 1]) {
@@ -160,26 +159,26 @@
         for (let i = 0; i < 4; i++) line(g, R, u, INK, .7, s * 16, -16 + i * 1.6, s * (68 - i * 9), -52 + i * 13);
       }
       line(g, R, u, INK, .8, -3, -28, 0, -29, 3, -28); doodleStar(g, 0, -8, 6, '#ffc83d', R, u); doodleStar(g, -40, 40, 5, '#ff8ad0', R, u); doodleStar(g, -52, 22, 3.5, '#ffc83d', R, u);
-      note(g, 'the Queen', -44, 56, 12, '#a81e5a', -.18); rivets(g, R, u, mirrored([30, 11, 44, 11]));
+      note(g, 'x6 legs', -44, 56, 12, '#a81e5a', -.18); rivets(g, R, u, mirrored([30, 11, 44, 11]));
     },
     boss_satellite(g, R, u) {
       eye(g, 0, 0, 16, '#ff3d5a', R, u, false); line(g, R, u, INK, 2.4, -20, -21, 0, -13, 20, -21);
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dot(g, Math.cos(a) * 44, Math.sin(a) * 44, 2, '#fff'); }
       g.strokeStyle = PENCIL; g.lineWidth = .8; for (const r of [57, 62]) { g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * TAU / 4 - .25; g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.arc(0, 0, r, a, a + .5); } g.stroke(); }
-      note(g, 'beep', -30, -72, 13, INK, -.2); note(g, 'BOOP', 30, 72, 13, INK, -.2);
+      note(g, 'antenna', -30, -72, 13, INK, -.2); note(g, '2.4 m', 30, 72, 13, INK, -.2);
     },
     boss_hive(g, R, u) {
       for (const s of [-1, 1]) {
         eye(g, s * 19, 34, 10, '#7ac81f', R, u); eye(g, s * 8, 23, 4.2, '#7ac81f', R, u, false);
         for (let i = 0; i < 5; i++) line(g, R, u, PENCIL, .7, s * 28, -40 + i, s * (108 - i * 9), -68 + i * 11);
       }
-      teeth(g, 0, 44, 24, 10, 5, R, u); note(g, 'bzzz', 78, -100, 14, INK, .25); note(g, 'BZZ!', -76, 46, 15, '#8a3a14', -.2);
+      teeth(g, 0, 44, 24, 10, 5, R, u); note(g, 'cable', 78, -100, 14, INK, .25); note(g, 'turbine', -76, 46, 15, '#8a3a14', -.2);
       for (const [x, y] of [[-24, -92], [24, -92], [0, -60]]) { dot(g, x - 2, y, 1.2, INK); dot(g, x + 2, y, 1.2, INK); line(g, R, u, INK, .7, x - 3, y + 4, x, y + 2.5, x + 3, y + 4); }
     },
     boss_omega(g, R, u) {
       eye(g, 0, -4, 11, '#ff4fd8', R, u, false); line(g, R, u, INK, 2.5, -17, -20, 0, -10, 17, -20);
       for (const s of [-1, 1]) { eye(g, s * 8, -48, 5, '#ff2f7d', R, u); eye(g, s * 50, -40, 7.5, '#ff6a13', R, u); rivets(g, R, u, [s * 36, 0, s * 98, -30, s * 92, -70, s * 26, 44]); }
-      teeth(g, 0, 17, 24, 12, 5, R, u); note(g, 'FINAL BOSS!!', 0, 62, 14, '#c4143a', -.06);
+      teeth(g, 0, 17, 24, 12, 5, R, u); note(g, 'level 10', 0, 62, 14, '#c4143a', -.06);
       doodleStar(g, -108, -52, 6, '#ffc83d', R, u); doodleStar(g, 108, -52, 6, '#ffc83d', R, u); line(g, R, u, '#c4143a', 1.6, -112, 36, -102, 46, -96, 38, -88, 50);
     }
   };
@@ -451,15 +450,15 @@
   }
   // theme-specific scribbles, placed at (0,0)
   const SIGNS = [
-    [(g, R) => { for (const s of [-7, 7]) for (let y = -60; y < 60; y += 9) line(g, R, 1, '#7a6a5a', 1, s - 4, y, s + 4, y + 4); }, (g, R) => { words(g, 'junk ->', 0, 0, 20, '#6a5040', -.1, null); }, (g, R) => { for (const r of [18, 9]) { g.strokeStyle = '#5f5046'; g.lineWidth = 1.4; g.beginPath(); loop(g, 0, 0, r, r, R, 2); g.stroke(); } }],
+    [(g, R) => { for (const s of [-7, 7]) for (let y = -60; y < 60; y += 9) line(g, R, 1, '#7a6a5a', 1, s - 4, y, s + 4, y + 4); }, (g, R) => { words(g, 'to press', 0, 0, 20, '#6a5040', -.1, null); }, (g, R) => { for (const r of [18, 9]) { g.strokeStyle = '#5f5046'; g.lineWidth = 1.4; g.beginPath(); loop(g, 0, 0, r, r, R, 2); g.stroke(); } }],
     [(g, R) => { for (let k = 0; k < 3; k++) line(g, R, 1, '#2f78a8', 1.3, -30 + k * 6, k * 11, -20 + k * 6, k * 11 - 6, -10 + k * 6, k * 11, k * 6, k * 11 - 6, 10 + k * 6, k * 11); }, (g, R) => { const hull = [-26, 0, 26, 0, 16, 14, -18, 14], sail = [0, -30, 0, -3, 20, -3]; shape(g, hull, '#c0756a', R); shape(g, sail, '#f4e6b0', R); line(g, R, 1, PENCIL, 1, 0, 0, 0, -30); }, (g, R) => { const f = [-16, 0, -4, -8, 10, -5, 16, 0, 10, 5, -4, 8, -16, 0, -25, -8, -25, 8, -16, 0]; line(g, R, 1, '#2f6890', 1.2, ...f); dot(g, 9, -1, 1.5, '#2f6890'); }],
-    [(g, R) => { line(g, R, 1, '#7a3a20', 1.6, -40, 10, -22, -26, -8, -22, 4, -4, 18, -18, 40, 10); }, (g, R) => { g.strokeStyle = '#8a4428'; g.lineWidth = 1.2; g.beginPath(); loop(g, 0, 0, 7, 7, R, 1); g.stroke(); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; line(g, R, 1, '#8a4428', 1.2, Math.cos(a) * 11, Math.sin(a) * 11, Math.cos(a) * 18, Math.sin(a) * 18); } }, (g, R) => { words(g, 'here be snakes', 0, 0, 16, '#6a3a22', .12, null); line(g, R, 1, '#6a3a22', 1.1, -30, 14, -18, 8, -6, 16, 6, 10, 18, 16); }],
-    [(g, R) => { for (const [x, y, s] of [[-18, 6, 1], [6, -8, 1.3], [24, 12, .8]]) { const t = [x, y - 20 * s, x + 12 * s, y + 6 * s, x - 12 * s, y + 6 * s]; shape(g, t, '#7faa70', R); line(g, R, 1, PENCIL, 1.2, x, y + 6 * s, x, y + 13 * s); } }, (g, R) => { for (let k = 0; k < 5; k++) { g.strokeStyle = '#c0607a'; g.lineWidth = 1.2; g.beginPath(); loop(g, Math.cos(k * 1.256) * 7, Math.sin(k * 1.256) * 7, 4.5, 4.5, R, 1); g.stroke(); } dot(g, 0, 0, 3, '#d8a030'); }, (g, R) => words(g, 'shhh...', 0, 0, 18, '#3a6048', -.15, null)],
+    [(g, R) => { line(g, R, 1, '#7a3a20', 1.6, -40, 10, -22, -26, -8, -22, 4, -4, 18, -18, 40, 10); }, (g, R) => { g.strokeStyle = '#8a4428'; g.lineWidth = 1.2; g.beginPath(); loop(g, 0, 0, 7, 7, R, 1); g.stroke(); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; line(g, R, 1, '#8a4428', 1.2, Math.cos(a) * 11, Math.sin(a) * 11, Math.cos(a) * 18, Math.sin(a) * 18); } }, (g, R) => { words(g, 'dry river', 0, 0, 16, '#6a3a22', .12, null); line(g, R, 1, '#6a3a22', 1.1, -30, 14, -18, 8, -6, 16, 6, 10, 18, 16); }],
+    [(g, R) => { for (const [x, y, s] of [[-18, 6, 1], [6, -8, 1.3], [24, 12, .8]]) { const t = [x, y - 20 * s, x + 12 * s, y + 6 * s, x - 12 * s, y + 6 * s]; shape(g, t, '#7faa70', R); line(g, R, 1, PENCIL, 1.2, x, y + 6 * s, x, y + 13 * s); } }, (g, R) => { for (let k = 0; k < 5; k++) { g.strokeStyle = '#c0607a'; g.lineWidth = 1.2; g.beginPath(); loop(g, Math.cos(k * 1.256) * 7, Math.sin(k * 1.256) * 7, 4.5, 4.5, R, 1); g.stroke(); } dot(g, 0, 0, 3, '#d8a030'); }, (g, R) => words(g, 'dense here', 0, 0, 18, '#3a6048', -.15, null)],
     [(g, R) => { for (let k = 0; k < 3; k++) { const a = k * TAU / 6, c = Math.cos(a) * 20, s = Math.sin(a) * 20; line(g, R, 1, '#4a80b8', 1.2, -c, -s, c, s); for (const q of [-.6, .6]) { line(g, R, 1, '#4a80b8', 1, c * q, s * q, c * q * 1.35 - s * .25 * q, s * q * 1.35 + c * .25 * q); } } }, (g, R) => { line(g, R, 1, '#3a6090', 1.3, -30, 0, -12, -4, -4, 8, 12, 2, 18, 16, 34, 14); line(g, R, 1, '#3a6090', 1, -4, 8, -14, 22); }, (g, R) => { shape(g, [-14, 12, -12, -4, -5, -12, 6, -12, 13, -3, 14, 12], '#ffffff', R, 1, { line: '#4a6a90' }); line(g, R, 1, '#3a5070', 1, -5, -3, -3, -3); line(g, R, 1, '#3a5070', 1, 4, -3, 6, -3); line(g, R, 1, '#e07040', 2, -10, 4, 12, 4); }],
-    [(g, R) => { const p = [-70, -12, -30, 6, 10, -8, 70, 10, 66, 26, 8, 8, -32, 22, -72, 4]; shape(g, p, '#f08a30', R, 1, { gap: 2.6, line: '#9a3a20' }); line(g, R, 1, '#ffd040', 2.4, -60, -2, -30, 12, 8, 0, 60, 16); }, (g, R) => { for (const r of [22, 14]) { g.strokeStyle = '#7a4a44'; g.lineWidth = 1.2; g.beginPath(); loop(g, 0, 0, r, r, R, 1.5); g.stroke(); } for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; line(g, R, 1, '#7a4a44', 4, Math.cos(a) * 23, Math.sin(a) * 23, Math.cos(a) * 29, Math.sin(a) * 29); } }, (g, R) => words(g, 'DANGER: lava', 0, 0, 17, '#a83018', -.12, null)],
-    [(g, R) => { const p = []; for (let k = 0; k <= 10; k++) { const a = Math.PI + k / 10 * Math.PI, q = k % 2 ? 1.18 : .95; p.push(Math.cos(a) * 44 * q, Math.sin(a) * 22 * q); } p.push(40, 8, -40, 8); shape(g, p, '#cfe0f6', R, 1, { line: '#6a84b8', gap: 3.4 }); }, (g, R) => { for (const x of [-14, 8]) line(g, R, 1, '#4a5c90', 1.2, x - 9, x * .4 - 4, x, x * .4, x + 9, x * .4 - 4); }, (g, R) => { shape(g, [-10, -20, 0, -34, 10, -20, 10, 10, -10, 10], '#f0dcb0', R, 1, { line: '#4a5c90' }); line(g, R, 1, '#4a5c90', 1, 0, -34, 0, -46, 12, -42, 0, -39); words(g, 'castle!', 26, 4, 14, '#4a5c90', .1, null); }],
+    [(g, R) => { const p = [-70, -12, -30, 6, 10, -8, 70, 10, 66, 26, 8, 8, -32, 22, -72, 4]; shape(g, p, '#f08a30', R, 1, { gap: 2.6, line: '#9a3a20' }); line(g, R, 1, '#ffd040', 2.4, -60, -2, -30, 12, 8, 0, 60, 16); }, (g, R) => { for (const r of [22, 14]) { g.strokeStyle = '#7a4a44'; g.lineWidth = 1.2; g.beginPath(); loop(g, 0, 0, r, r, R, 1.5); g.stroke(); } for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; line(g, R, 1, '#7a4a44', 4, Math.cos(a) * 23, Math.sin(a) * 23, Math.cos(a) * 29, Math.sin(a) * 29); } }, (g, R) => words(g, 'lava, moving', 0, 0, 17, '#a83018', -.12, null)],
+    [(g, R) => { const p = []; for (let k = 0; k <= 10; k++) { const a = Math.PI + k / 10 * Math.PI, q = k % 2 ? 1.18 : .95; p.push(Math.cos(a) * 44 * q, Math.sin(a) * 22 * q); } p.push(40, 8, -40, 8); shape(g, p, '#cfe0f6', R, 1, { line: '#6a84b8', gap: 3.4 }); }, (g, R) => { for (const x of [-14, 8]) line(g, R, 1, '#4a5c90', 1.2, x - 9, x * .4 - 4, x, x * .4, x + 9, x * .4 - 4); }, (g, R) => { shape(g, [-10, -20, 0, -34, 10, -20, 10, 10, -10, 10], '#f0dcb0', R, 1, { line: '#4a5c90' }); line(g, R, 1, '#4a5c90', 1, 0, -34, 0, -46, 12, -42, 0, -39); words(g, 'gate', 26, 4, 14, '#4a5c90', .1, null); }],
     [(g, R) => { shape(g, starPts(0, 0, 9, 4, 5, -1.5), '#e8d878', R, 1, { line: '#f4f0d0' }); }, (g, R) => { const p = []; for (let k = 0; k < 16; k++) p.push(Math.cos(k / 16 * TAU) * 30, Math.sin(k / 16 * TAU) * 30); shape(g, p, '#7a68b8', R, 1, { disc: true, line: '#d8d8f4', gap: 3 }); g.strokeStyle = '#d8d8f4'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(0, 0, 50, 13, -.3, -.5, Math.PI + .5); g.stroke(); }, (g, R) => { const p = [-40, 10, -18, -14, 2, 4, 26, -20, 44, 0]; line(g, R, 1, '#8a90c0', .8, ...p); for (let k = 0; k < p.length; k += 2) { line(g, R, 1, '#fff', 1.2, p[k] - 4, p[k + 1], p[k] + 4, p[k + 1]); line(g, R, 1, '#fff', 1.2, p[k], p[k + 1] - 4, p[k], p[k + 1] + 4); } }],
-    [(g, R) => { for (const [x, y] of [[0, 0], [24, 14], [0, 28], [-24, 14], [24, -14]]) { const p = []; for (let k = 0; k < 6; k++) p.push(x + Math.cos(k / 6 * TAU) * 15, y + Math.sin(k / 6 * TAU) * 15); shape(g, p, '#e8b858', R, 1, { gap: 4, line: '#8a5030' }); } }, (g, R) => { shape(g, [-30, -6, -6, -16, 20, -8, 30, 8, 12, 10, 10, 26, 2, 12, -14, 16, -28, 8], '#c8d870', R, 1, { gap: 3, line: '#6a7a30' }); }, (g, R) => words(g, 'ew.', 0, 0, 22, '#7a3440', -.2, null)],
+    [(g, R) => { for (const [x, y] of [[0, 0], [24, 14], [0, 28], [-24, 14], [24, -14]]) { const p = []; for (let k = 0; k < 6; k++) p.push(x + Math.cos(k / 6 * TAU) * 15, y + Math.sin(k / 6 * TAU) * 15); shape(g, p, '#e8b858', R, 1, { gap: 4, line: '#8a5030' }); } }, (g, R) => { shape(g, [-30, -6, -6, -16, 20, -8, 30, 8, 12, 10, 10, 26, 2, 12, -14, 16, -28, 8], '#c8d870', R, 1, { gap: 3, line: '#6a7a30' }); }, (g, R) => words(g, 'wet', 0, 0, 22, '#7a3440', -.2, null)],
     [(g, R) => { for (let k = 0; k < 4; k++) { const x = k * 11 - 18; line(g, R, 1, '#4a50a0', 1.2, x, -40 + k * 5, x, -4 + k * 8, x + 16, 12 + k * 8, x + 16, 40); g.strokeStyle = '#4a50a0'; g.lineWidth = 1; g.beginPath(); loop(g, x + 16, 43, 3, 3, R, .6); g.stroke(); } }, (g, R) => { words(g, '01101001', 0, -9, 17, '#3a5a50', 0, null); words(g, '10011 <3', 0, 9, 17, '#3a5a50', 0, null); }, (g, R) => { const a = [-20, -10, 4, -10, 4, 14, -20, 14], b = [-8, -22, 16, -22, 16, 2, -8, 2]; outline(g, a, false, R, 1, '#8a3a90', 1.1); outline(g, b, false, R, 1, '#8a3a90', 1.1); for (const [x, y] of [[-20, -10], [4, -10], [4, 14], [-20, 14]]) line(g, R, 1, '#8a3a90', 1, x, y, x + 12, y - 12); words(g, 'fig. 1', 0, 28, 14, '#8a3a90', 0, null); }]
   ];
   // big landmarks so each page reads as its own place. All of them loop vertically.
@@ -805,22 +804,20 @@
     // sun, clouds, stars
     const sun = L.wide ? [w * .47, h * .13] : [w * .88, h * .045], sr = L.wide ? 40 * u : 17 * u;
     { const p = []; for (let i = 0; i < 16; i++) p.push(sun[0] + Math.cos(i / 16 * TAU) * sr, sun[1] + Math.sin(i / 16 * TAU) * sr); shape(g, p, '#ffc41f', R, 1.3, { disc: true, gap: 2.4 }); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; line(g, R, 1, '#d98a10', 2, sun[0] + Math.cos(a) * sr * 1.3, sun[1] + Math.sin(a) * sr * 1.3, sun[0] + Math.cos(a) * sr * 1.75, sun[1] + Math.sin(a) * sr * 1.75); } }
-    for (let i = 0; i < 16; i++) { const x = L.wide ? w * (.4 + R() * .58) : mx + 12 + R() * (w - mx - 24), y = h * (.04 + R() * (L.wide ? .8 : .44)); doodleStar(g, x, y, (3 + R() * 6) * Math.max(.7, u), ['#ffd02e', '#ff7aa8', '#62c8f0'][i % 3], R, 1); }
+    for (let i = 0; i < 5; i++) { const x = L.wide ? w * (.4 + R() * .58) : mx + 12 + R() * (w - mx - 24), y = h * (.04 + R() * (L.wide ? .8 : .44)); doodleStar(g, x, y, (3 + R() * 6) * Math.max(.7, u), ['#ffd02e', '#ff7aa8', '#62c8f0'][i % 3], R, 1); }
     // crayon sky strokes behind the boss
     g.save(); g.globalAlpha = .26; g.translate(BX, BY); g.beginPath(); g.ellipse(0, 0, 150 * bk, 105 * bk, 0, 0, TAU); g.clip(); hatch(g, [-150 * bk, -105 * bk, 150 * bk, 105 * bk], '#8a5ad8', -.75, 6.5, 3.4, R); g.restore();
     // notes in the margin
     const fs = 25 * Math.max(.66, L.wide ? u : u * .8);
     if (L.wide) {
-      words(g, 'me!!', X + 215 * s, Y - 6 * s, fs, '#2247b8', .1, null); arrow(g, R, 1.7, X + 195 * s, Y + 6 * s, X + 152 * s, Y + 14 * s, '#2247b8');
-      words(g, 'pew! pew!', X - 215 * s, Y - 130 * s, fs, '#c4282f', -.2, null);
-      words(g, 'BOSS (very mean)', BX - 215 * bk, BY + 4 * bk, fs * .85, '#c4282f', -.1, null); arrow(g, R, 1.7, BX - 148 * bk, BY - 4 * bk, BX - 86 * bk, BY - 16 * bk, '#c4282f');
-      words(g, 'math homework: later', w * .22, h * .09, fs * .72, '#6a6478', -.04, null); line(g, R, 1, '#6a6478', 1.3, w * .13, h * .09 + 3, w * .31, h * .09 - 6);
+      words(g, 'player', X + 215 * s, Y - 6 * s, fs, '#2247b8', .1, null); arrow(g, R, 1.7, X + 195 * s, Y + 6 * s, X + 152 * s, Y + 14 * s, '#2247b8');
+      words(g, 'two barrels', X - 215 * s, Y - 130 * s, fs, '#c4282f', -.2, null);
+      words(g, 'boss, level 1', BX - 215 * bk, BY + 4 * bk, fs * .85, '#c4282f', -.1, null); arrow(g, R, 1.7, BX - 148 * bk, BY - 4 * bk, BX - 86 * bk, BY - 16 * bk, '#c4282f');
+      words(g, 'page 12, new version', w * .22, h * .09, fs * .72, '#6a6478', -.04, null); line(g, R, 1, '#6a6478', 1.3, w * .13, h * .09 + 3, w * .31, h * .09 - 6);
     } else {
-      words(g, 'me!!', X + 232 * s, Y - 52 * s, fs, '#2247b8', .1, null); arrow(g, R, 1.4, X + 222 * s, Y - 34 * s, X + 170 * s, Y - 2 * s, '#2247b8');
-      words(g, 'pew!', X - 222 * s, Y - 68 * s, fs, '#c4282f', -.2, null); words(g, 'pew!', X - 208 * s, Y - 30 * s, fs * .85, '#c4282f', .1, null);
+      words(g, 'player', X + 232 * s, Y - 52 * s, fs, '#2247b8', .1, null); arrow(g, R, 1.4, X + 222 * s, Y - 34 * s, X + 170 * s, Y - 2 * s, '#2247b8');
+      words(g, 'x2', X - 222 * s, Y - 68 * s, fs, '#c4282f', -.2, null); words(g, 'x2', X - 208 * s, Y - 30 * s, fs * .85, '#c4282f', .1, null);
     }
-    // tape
-    g.fillStyle = 'rgba(232,214,150,.6)'; for (const [x, y, r] of [[w - 34, 16, .7], [mx + 26, 12, -.55]]) { g.save(); g.translate(x, y); g.rotate(r); g.fillRect(-44, -12, 88, 24); g.restore(); }
     return { c, L, mech: big('mech', k), boss: big('boss_compactor', bk) };
   }
   function title(g, w, h, t) {

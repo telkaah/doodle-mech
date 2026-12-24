@@ -12,10 +12,10 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   Game.stats = save => {
     const l = id => save.lv[id] || 0, e = save.era;
     return {
-      hull: 3 + l('hull') + Math.min(4, e.mech) + (e.mech > 5), shieldMax: l('shield') ? (l('shield') >= 4 ? 2 : 1) : 0, shieldTime: 17 - l('shield') * 2,
+      hull: 3 + l('hull'), dash: 2.6 * (1 - .06 * e.mech) * (e.hud >= 8 ? .9 : 1), chain: 3 + (e.hud >= 1), shieldMax: l('shield') ? (l('shield') >= 4 ? 2 : 1) : 0, shieldTime: 17 - l('shield') * 2,
       speed: 265 * (1 + .09 * l('thruster')), dmg: 1 + .12 * l('core'), rate: 1 + .08 * l('coolant'),
-      magnet: 60 + 32 * l('magnet'), bombs: 2 + (e.hud >= 6) + (l('bomb') >= 1) + (l('bomb') >= 3) + (l('bomb') >= 5), blast: (1 + .2 * l('bomb')) * (1 + .2 * e.sound),
-      graze: (1 + .2 * l('graze')) * (e.hud >= 5 ? 1.25 : 1), grazeR: 20 + (e.hud >= 3 ? 8 : 0), keep: .5 + .1 * l('insurance'), sides: 2 + l('hardpoint'),
+      magnet: 95 + 32 * l('magnet'), bombs: 2 + (e.hud >= 6) + (l('bomb') >= 1) + (l('bomb') >= 3) + (l('bomb') >= 5), blast: (1 + .2 * l('bomb')) * (1 + .2 * e.sound),
+      graze: (1 + .2 * l('graze')) * (e.hud >= 5 ? 1.25 : 1), grazeR: 25 + (e.hud >= 3 ? 8 : 0), keep: .5 + .1 * l('insurance'), sides: 2 + l('hardpoint'),
       bolts: 1 + .12 * e.enemies, hitScale: 1 - .05 * e.bullets, wipe: e.effects ? 16 + e.effects * 7 : 0, podLuck: .12 * e.world, weak: e.hud >= 7 ? 1.1 : 1
     };
   };
@@ -26,13 +26,13 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     S = save; const st = Game.stats(S), rank = S.rank || 0, D = [[.8, .78, 2], [1, 1, 0], [1.12, 1.25, 0]][S.opt.diff ?? 1]; st.hull += D[2];
     G = Game.G = {
       li, L: LEVELS[li], quick: !!opt.boss, st, rank, t: 0, scroll: R() * 900, state: 'play', stateT: 0, lvl: li + rank * 3,
-      hp: LEVELS[li].hp * (1 + rank * .9), spd: (1 + li * .036 + rank * .1) * D[0], haste: (1 + li * .045 + rank * .15) * D[1], prog: 0,
-      p: { model: 'mech', acts: [], kick: 0, vy: 0, x: 240, y: 600, vx: 0, hull: st.hull, shield: st.shieldMax, shieldT: 0, bombs: st.bombs, meter: 0, inv: 2, heat: 0, cd: {}, orbit: [], trail: [], bank: 0 },
+      hp: LEVELS[li].hp * (1 + rank * .9), spd: (.86 + li * .062 + rank * .1) * D[0], haste: (.88 + li * .085 + rank * .15) * D[1], prog: 0,
+      p: { model: 'mech', acts: [], kick: 0, vy: 0, x: 240, y: 600, vx: 0, hull: st.hull, shield: st.shieldMax, shieldT: 0, bombs: st.bombs, meter: 0, inv: 2, heat: 0, cd: {}, orbit: [], trail: [], bank: 0, dashT: 0, dashCd: 0, dashes: 1, dx: 0, dy: -1, pend: 0 },
       foes: [], shots: [], bullets: [], items: [], lasers: [], booms: [], sparks: [], rings: [], notes: [], beams: [], arcs: [], holes: [], marks: [], debris: [], fistsOut: 0, bots: [],
-      supers: {}, supT: {}, bolts: 0, pixels: 0, kills: 0, grazes: 0, hits: 0, boss: null, bossPhase: 0, banner: null, shake: 0, flash: 0, slow: 1, eraOverride: null, tasks: []
+      supers: {}, supT: {}, bolts: 0, pixels: 0, kills: 0, grazes: 0, hits: 0, boss: null, bossPhase: 0, banner: null, shake: 0, flash: 0, slow: 1, eraOverride: null, tasks: [], intro: null, freeze: 0, slowmo: 0, mods: {}, chain: 0, chainT: 0, chainMax: 0, chainAt: -9, score: 0, bombsUsed: 0, slowT: 0, buzz: 0, hack: li === 9 ? Hack.fresh() : null
     };
     S.bot.forEach((id, i) => G.bots.push({ id, model: 'bot_' + id, acts: [], kick: 0, seed: i, lv: lv(id), x: 240, y: 650, cd: 1, slot: i ? 1 : -1, home: 0 }));
-    G.tasks.push({ gen: script(), wait: 0 });
+    G.tasks.push({ gen: script(), wait: 0 }); if (G.hack) G.tasks.push({ gen: Hack.task(G, sfx), wait: 0 }); G.introKind = opt.intro || (opt.boss ? 0 : 1);
     return G;
   };
 
@@ -40,39 +40,49 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   const runTask = (k, dt) => { if (k.until) { if (!k.until()) return true; k.until = null; } k.wait -= dt; let n = 0; while (k.wait <= 0) { const r = k.gen.next(); if (r.done) return false; if (typeof r.value === 'function') { k.until = r.value; k.wait = 0; return true; } k.wait += r.value || DT; if (++n > 50) { k.wait = DT; break; } } return true; };
 
   function* script() {
-    banner(THEMES[G.li].name, 'Level ' + (G.li + 1), 2.4); yield 2.4;
+    banner(THEMES[G.li].name, 'Level ' + (G.li + 1), 1.7); yield 1.4;
     const all = G.quick ? [] : G.L.waves.split('|'); for (const w of all) { G.prog += 1 / all.length;
       const [type, form, wait] = w.split(' ');
       if (type === 'mini') { yield calm(6); banner(FOES[form].name, 'Elite incoming', 1.8); sfx('warn'); yield 1.6; const m = spawn(form, 240, -70); m.tx = 240; m.ty = 125; yield () => !m.alive; yield 1.2; continue; }
       if (type === 'pod') { yield pod(); yield 1; continue; }
-      wave(type, form); yield +wait * .92 + .25;
+      wave(type, form); const t0 = G.t, long = +wait * .92 + .25; yield () => G.t - t0 > long || (G.t - t0 > .9 && !G.foes.some(f => !f.gone)); // an empty sky brings the next wave
     }
     yield calm(7);
     if (!G.quick && R() < G.st.podLuck) { yield pod(); }
     if (!G.quick && !Object.keys(G.supers).length) yield pod();
-    yield .6; const B = BOSSES[G.L.boss]; G.state = 'warning'; G.stateT = 0; banner(B.name, 'Warning', 3.2, true); sfx('warn'); if (window.Sound && !Game.silent) window.Sound.music(G.li === 9 ? 'final' : 'boss', G.li); yield 2.6;
-    G.state = 'play'; spawnBoss(B); yield () => !G.foes.some(f => f.boss); yield 2.4; finish();
+    if (!G.quick && !G.hits) { modDrop(240, 150); note(240, 120, 'No hits: bonus mod', '#8ff3ff'); yield 3.5; }
+    yield .6; const B = BOSSES[G.L.boss]; G.state = 'warning'; G.stateT = 0; if (!G.introKind) banner(B.name, 'Warning', 3.2, true); else banner('Warning', 'Large target ahead', 1.7, true); sfx('warn'); if (window.Sound && !Game.silent) window.Sound.music(G.li === 9 ? 'final' : 'boss', G.li); yield G.introKind ? 1.7 : 2.6;
+    G.state = 'play'; spawnBoss(B); if (G.introKind) yield* introduce(B, G.introKind === 2); yield () => !G.foes.some(f => f.boss); yield 2.4; finish();
+  }
+  // The boss enters, the camera pushes in (view.js), the name lands, the line types itself. Bomb skips. Short version once you have met.
+  function* introduce(B, short) {
+    const n = (B.line || '').length, life = short ? 1.7 : 2.4 + n * .045 + 1, I = G.intro = { B, t: 0, life, short, typed: 0 }; for (const e of G.boss.list) { e.inv = life + .25; e.stun = 0; }
+    yield .75; sfx('slam'); G.shake = 10; G.flash = .25; yield .45;
+    while (I.t < I.life && !I.skip) { const k = Math.floor((I.t - 1.2) / .045); if (!short && k > I.typed && I.typed < n) { I.typed = Math.min(n, k); if (B.line[I.typed - 1] !== ' ' && I.typed % 2) sfx('type'); } yield DT; }
+    if (I.skip) for (const e of G.boss.list) e.inv = .5; G.intro = null;
   }
   const calm = max => { const t = G.t; return () => !G.foes.some(f => !f.gone) || G.t - t > max; };
   const pod = () => { const f = spawn('courier', R() < .5 ? -40 : W + 40, 120); f.tx = 140 + R() * 200; return .5; };
 
   function wave(type, form) {
     const f = form[0], n = +form.slice(1), mid = (n - 1) / 2;
-    if (type === 'snake') { const s = R() < .5 ? 1 : -1; for (let i = 0; i < n; i++) { const e = spawn(i ? 'snakebody' : 'snakehead', 240, -40); e.delay = i * .3; e.side = s; e.idx = i; } return; }
+    if (type === 'snake') type = 'snakehead'; const spawn = (t, x, y) => { const [k, era] = t.split('~'), e = make(k, x, y); if (era) e.era = +era; return e; }, D = FOES[type.split('~')[0]]; // 'drone~1' = a drone from the 8-bit era
+    if (D.chain) { const s = R() < .5 ? 1 : -1; for (let i = 0; i < n; i++) { const e = spawn(i ? type.replace(/^\w+/, D.chain) : type, 240, -40); e.delay = i * .3; e.side = s; e.idx = i; } return; }
     for (let i = 0; i < n; i++) {
       const spread = Math.min(62, 400 / n); let e;
       if (f === 'v') e = spawn(type, 240 + (i - mid) * spread, -30 - Math.abs(i - mid) * 24);
       else if (f === 'l') e = spawn(type, 240 + (i - mid) * Math.min(130, 420 / n), -30);
       else if (f === 's') { e = spawn(type, 40 + R() * 400, -30); e.delay = i * .33; }
       else if (f === 'c') { e = spawn(type, 240, -30); e.delay = i * .5; }
-      else if (f === 'h') { e = spawn(type, 240 + (i - mid) * Math.min(130, 400 / n), -30); e.delay = i * .15; e.ty = (FOES[type].ty || 110) + (i % 2) * 46; if (FOES[type].move === 'fall' || FOES[type].move === 'sine') e.move = 'hover', e.hold = 5; e.tx = e.x; }
-      else { const s = f === 'a' ? -1 : 1; e = spawn(type, s < 0 ? -30 : W + 30, 70 + (i % 2) * 24); e.side = s; e.delay = i * .32; if (FOES[type].move !== 'cross') e.move = 'swoop'; }
+      else if (f === 'h') { e = spawn(type, 240 + (i - mid) * Math.min(130, 400 / n), -30); e.delay = i * .15; e.ty = (D.ty || 110) + (i % 2) * 46; if (!D.step && (D.move === 'fall' || D.move === 'sine')) e.move = 'hover', e.hold = 5; e.tx = e.x; }
+      else { const s = f === 'a' ? -1 : 1; e = spawn(type, s < 0 ? -30 : W + 30, 70 + (i % 2) * 24); e.side = s; e.delay = i * .32; if (D.move !== 'cross' && !D.step) e.move = 'swoop'; }
     }
   }
 
   // ---------- enemies ----------
+  const make = (...q) => spawn(...q);
   function spawn(type, x, y) {
-    const D = FOES[type], e = { type, model: type, x, y, x0: x, r: D.r, hp: D.hp * G.hp, v: D.v, move: D.move, vy: D.vy, hold: D.hold || 5, tx: x, ty: D.ty || 110, t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: 1, seed: R() * 6, mini: D.mini, D, acts: [], kick: 0, lean: 0, lx: 0, ly: 1 };
+    const D = FOES[type], soft = D.mini ? 1 : 1 - .035 * G.li, e = { type, model: type, x, y, x0: x, r: D.r, hp: D.hp * G.hp * soft, v: D.v, move: D.move, vy: D.vy, hold: D.hold || 5, tx: x, ty: D.ty || 110, t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: 1, seed: R() * 6, mini: D.mini, D, acts: [], kick: 0, lean: 0, lx: 0, ly: 1 };
     if (D.mini) { e.hp = D.hp * G.hp; e.move = 'glide'; }
     e.max = e.hp; const f = MINIS[type] || FIRE[type]; if (f) e.task = { gen: f(e, api), wait: D.mini ? 1.2 : 0 };
     G.foes.push(e); return e;
@@ -80,7 +90,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   function spawnBoss(B) {
     G.boss = { B, list: [], phase: 0 }; if (B.eras) G.eraOverride = 0;
     for (const s of B.twins ? [-1, 1] : [1]) {
-      const hp = 2300 * G.hp * (B.twins ? .58 : 1) * (B.eras ? 1.35 : 1);
+      const hp = 2300 * (1.1 + .09 * G.li) * G.hp * (B.twins ? .58 : 1) * (B.eras ? 1.35 : 1);
       const e = { type: 'boss', model: B.model, boss: true, B, x: 240 + (B.twins ? s * 110 : 0), y: -130, tx: 240 + (B.twins ? s * 110 : 0), ty: B.y, r: 60, hp, max: hp, v: 0, move: 'glide', t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: s, seed: 0, phase: 0, inv: 2, task: null, D: {}, acts: [], kick: 0, lean: 0, lx: 0, ly: 1, stun: 0 };
       G.foes.push(e); G.boss.list.push(e); if (RIGS[e.model] && RIGS[e.model].moves.intro) RIG.start(e, 'intro');
     }
@@ -113,12 +123,12 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     lose(e, joint) { loseJoint(e, joint); }, // break a joint off
     get p() { return G.p; }, get t() { return G.t; },
     laser(e, o) { G.lasers.push({ e, ang: DOWN, w: 14, warn: .8, life: 1, rot: 0, off: [0, 0], from: 0, t: 0, len: 900, pace, ...o }); sfx('warn'); },
-    column(x, w, warn, life) { G.lasers.push({ e: null, x, y: -20, ang: DOWN, w, warn, life, rot: 0, off: [0, 0], from: 0, t: 0, len: 800, pace }); }
+    column(x, w, warn, life, color) { G.lasers.push({ e: null, color, x, y: -20, ang: DOWN, w, warn, life, rot: 0, off: [0, 0], from: 0, t: 0, len: 800, pace }); }
   };
 
   function moveFoe(e, dt) {
     const p = G.p, t = e.t;
-    switch (e.move) {
+    if (e.D.step) e.D.step(e, dt, api); else switch (e.move) {
       case 'fall': e.y += e.vy * dt; e.x += Math.sin(t * 1.4 + e.seed) * 14 * dt; break;
       case 'ground': e.y += 40 * dt; break;
       case 'sine': e.y += e.vy * dt; e.x = clamp(e.x0 + Math.sin(t * 1.5 + e.seed) * 52, 20, W - 20); break;
@@ -126,7 +136,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       case 'hover': if (t < e.hold) { e.x += (e.tx - e.x) * 2.2 * dt; e.y += (e.ty + Math.sin(t * 1.7 + e.seed) * 9 - e.y) * 2.2 * dt; } else { e.y -= 130 * dt; if (e.y < -50) e.gone = true; } break;
       case 'cross': e.x += -e.side * 105 * dt; e.y = e.ty + Math.sin(t * 2) * 16; if (e.x < -45 || e.x > W + 45) { if (t > 1) { if (e.back) e.gone = true; e.back = true; e.side = -e.side; e.ty += 50; e.x = clamp(e.x, -44, W + 44); } } break;
       case 'swoop': { const g = clamp((t - .7) / 1.7) * Math.PI * .72, v = 165; e.x += -e.side * Math.cos(g) * v * dt; e.y += (Math.sin(g) * v + 16) * dt; e.rot = 0; break; }
-      case 'snake': { const q = t; e.x = 240 + e.side * Math.sin(q * 1.05) * 175; const ny = -40 + q * 62; e.y = ny; e.rot = e.type === 'snakehead' ? clamp(-Math.cos(q * 1.05) * e.side * 1.1, -1.2, 1.2) : 0; break; }
+      case 'snake': { const q = t; e.x = 240 + e.side * Math.sin(q * 1.05) * 175; const ny = -40 + q * 62; e.y = ny; e.rot = e.D.chain ? clamp(-Math.cos(q * 1.05) * e.side * 1.1, -1.2, 1.2) : 0; break; }
       case 'glide': { const q = Math.min(1, (e.rate || 1.9) * dt); e.x += (e.tx - e.x) * q; e.y += (e.ty - e.y) * q; break; }
     }
     if (e.y > H + 50 || (e.t > 3 && (e.x < -70 || e.x > W + 70))) e.gone = true;
@@ -141,12 +151,12 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
 
   function hurtFoe(e, d, x = e.x, y = e.y, quiet) {
     if (!e.alive || e.delay > 0) return; if (e.inv > 0) return;
-    if (sup('golden')) d *= 1.2 + .25 * sup('golden');
+    if (sup('golden')) d *= 1.2 + .25 * sup('golden'); if (G.mods.overload) d *= 1.35;
     if (e.boss) d *= G.st.weak; e.hp -= d * G.st.dmg; if (G.t > (e.nextFlash || 0)) { e.hit = .06; e.nextFlash = G.t + (e.boss || e.mini ? .2 : .1); } G.dealt = (G.dealt || 0) + d;
     if (!quiet) { sfx('hit'); if (R() < .3) spark(x, y, 1, '#fff2b0', 60, 3); }
     if (e.boss) {
       const n = e.B.phases.length, k = Math.max(0, e.hp) / e.max;
-      if (e.hp > 0 && k < 1 - (e.phase + 1) / n) { e.phase++; e.inv = 1.4; e.stun = 1.2; e.acts = []; e.rate = 0; G.marks = []; e.ty = e.B.y; const br = RIGS[e.model] && RIGS[e.model].breaks[e.phase]; if (br) for (const j of br) loseJoint(e, j); e.task = null; G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 900, true); boom(e.x, e.y, 1); ring(e.x, e.y, 260, '#ffffff'); sfx('phase'); G.shake = 8; drop(e.x, e.y, 14, 4); if (e.B.eras) { G.eraOverride = e.phase; G.flash = 1; banner(ERA_NAMES[Math.min(e.phase, ERA_NAMES.length - 1)] + ' build', 'Loading', 1.4); } if (!e.B.twins && e.phase === 1) drop(e.x, e.y, 0, 0, 'repair'); }
+      if (e.hp > 0 && k < 1 - (e.phase + 1) / n) { e.phase++; e.inv = 1.4; e.stun = 1.2; e.acts = []; e.rate = 0; G.marks = []; e.ty = e.B.y; const br = RIGS[e.model] && RIGS[e.model].breaks[e.phase]; if (br) for (const j of br) loseJoint(e, j); e.task = null; G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 900, true); boom(e.x, e.y, 1); ring(e.x, e.y, 260, '#ffffff'); sfx('phase'); G.shake = 8; drop(e.x, e.y, 14, 4); G.freeze = .1; if (e.B.eras) { G.eraOverride = e.phase; if (G.hack) { Hack.burst(G.hack, ['tear', 'mosaic', 'roll'][e.phase % 3], .9); G.hack.wins = []; sfx('glitch'); } banner(ERA_NAMES[Math.min(e.phase, ERA_NAMES.length - 1)], 'Omega loads', 1.4); } if (!e.B.twins && e.phase === 1) drop(e.x, e.y, 0, 0, 'repair'); }
     }
     if (e.hp <= 0) killFoe(e);
   }
@@ -161,17 +171,18 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   const R_ = Math.random;
   function killFoe(e) {
     if (RIGS[e.model] && (e.boss || e.mini)) { const l = RIGS[e.model].list.filter(q => q.parent >= 0); l.forEach((q, i) => loseJoint(e, q.id, .05 + i / l.length * (e.boss ? .95 : .3), e.boss ? .9 : .7)); G.debris.push({ model: e.model, i: 0, root: true, x: e.x, y: e.y, r: e.rot || 0, vx: 0, vy: 26, vr: .25, t: 0, delay: 0, life: e.boss ? 1.5 : .5, big: true }); }
-    e.alive = false; e.gone = true; G.kills++; const big = e.boss ? 2 : e.mini ? 2 : e.r > 16 ? 1 : 0;
+    e.alive = false; e.gone = true; G.kills++; G.score += Math.round((e.boss ? 3000 : e.v * 20) * (1 + G.li * .2) * tier()); chain(e.boss ? 20 : e.mini ? 10 : 2); if (G.mods.shock && G.kills % 10 === 0) { wipe(G.p.x, G.p.y, 170); ring(G.p.x, G.p.y, 170, '#8ff3ff'); sfx('zap'); } const big = e.boss ? 2 : e.mini ? 2 : e.r > 16 ? 1 : 0;
     boom(e.x, e.y, big); sfx(['boom0', 'boom1', 'boom2'][big]); spark(e.x, e.y, [6, 14, 40][big], ['#ffb52e', '#ff5a3c', '#ffffff'][G.kills % 3], [150, 200, 330][big], 5);
     if (G.st.wipe) wipe(e.x, e.y, G.st.wipe * (1 + big * .5));
     if (e.boss) {
       G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 1200, true); G.shake = 16; drop(e.x, e.y, 60 * bossPay(), 12); for (let i = 0; i < 7; i++) later(.12 + i * .13, () => { boom(e.x + (R() - .5) * 150, e.y + (R() - .5) * 130, 1); sfx('boom1'); });
       for (const o of G.boss.list) if (o.alive) { o.inv = .6; }
-      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; const n = pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; }
+      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; }
       return;
     }
-    drop(e.x, e.y, e.v * boltPay(), e.mini ? 8 : e.v > 5 ? 2 : 1);
-    if (e.mini) { wipe(e.x, e.y, 700, true); G.shake = 9; drop(e.x, e.y, 0, 0, 'pixel'); drop(e.x, e.y, 0, 0, 'repair'); }
+    drop(e.x, e.y, e.v * boltPay() * Math.min(1.5, tier()), e.mini ? 8 : e.v > 5 ? 2 : 1);
+    if (e.mini) { wipe(e.x, e.y, 700, true); G.shake = 9; drop(e.x, e.y, 0, 0, 'pixel'); drop(e.x, e.y, 0, 0, 'repair'); modDrop(e.x, e.y); }
+    if (e.D.die) e.D.die(e, api);
     if (e.type === 'splitter') for (const s of [-1, 1]) { const k = spawn('splitling', e.x + s * 14, e.y); k.t = .5; }
     if (e.type === 'mine') api.ring(e, 8, 120, 'orb', BULLET_COLORS.orange, R());
     if (e.type === 'jelly' && G.lvl > 5) api.ring(e, 7, 105, 'ring', BULLET_COLORS.cyan, R());
@@ -179,9 +190,23 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   }
   const boltPay = () => 1.15 * Math.pow(1.23, G.li) * (1 + G.rank * .5), bossPay = () => boltPay();
   const pixelPrize = () => { const first = G.rank ? !(S.best[G.li + ':' + G.rank]) : S.cleared <= G.li; return first ? 5 + 2 * G.li : 3; };
+  // ---------- chain: near misses, kills and just-dodges in a row ----------
+  const tier = () => G.chain >= 100 ? 3 : G.chain >= 50 ? 2 : G.chain >= 20 ? 1.5 : 1;
+  Game.tier = () => tier();
+  const chain = n => { const a = tier(); G.chain += n; G.chainT = G.st.chain; G.chainMax = Math.max(G.chainMax, G.chain); if (tier() > a) { note(G.p.x, G.p.y - 54, 'x' + tier(), '#ffc83d'); sfx('tier'); } };
+  // rank for the results screen: hits hurt most, bombs a little, a long chain makes up for some of it
+  Game.grade = G => { const q = 100 - G.hits * 13 - G.bombsUsed * 4 + Math.min(30, G.chainMax * .2); return q >= 108 ? 'S' : q >= 82 ? 'A' : q >= 55 ? 'B' : 'C'; };
+  // ---------- dash ----------
+  function dash() {
+    const p = G.p, max = G.mods.twin ? 2 : 1; if (p.dashes < 1 || p.dashT > 0 || G.state === 'dead' || G.intro) return; const l = Math.hypot(p.vx, p.vy); if (l > 25) { p.dx = p.vx / l; p.dy = p.vy / l; } else { p.dx = 0; p.dy = -1; }
+    if (p.dashes === max) p.dashCd = G.st.dash; p.dashes--; p.dashT = .15; p.perfect = false; p.trail = []; sfx('dash'); ring(p.x, p.y, 34, '#8ff3ff');
+  }
+  function perfect() { const p = G.p; if (p.perfect) return; p.perfect = true; p.dashT += .08; G.slowmo = .3; p.meter += .2; p.dashCd *= .5; chain(5); G.score += 100; ring(p.x, p.y, 90, '#ffffff'); note(p.x, p.y - 46, 'Just', '#8ff3ff'); sfx('perfect');
+    if (G.mods.counter) for (const b of G.bullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < 150 * 150) { b.dead = true; if (R() < .6) add({ spr: 'shot_shard', kind: 'home', x: b.x, y: b.y, vx: 0, vy: -200, dmg: 12 * power(), r: 6, turn: 8, v: 520, life: 3 }); } }
+  function modDrop(x, y) { const ids = Object.keys(MODS).filter(k => !G.mods[k] && (k !== 'overload' || G.st.shieldMax)), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], pair = {}; [pick(), pick()].forEach((id, i) => { if (id) G.items.push({ kind: 'mod', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); }); }
   function superDrop(x, y) {
     const ids = Object.keys(SUPERS).filter(k => sup(k) < 3), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], a = pick(), b = pick(), pair = {};
-    [a, b].forEach((id, i) => { if (id) G.items.push({ kind: 'super', id, pair, x: clamp(x + (i ? 55 : -55), 60, W - 60), y, vx: 0, vy: 48, t: 0, r: 26 }); });
+    [a, b].forEach((id, i) => { if (id) G.items.push({ kind: 'super', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); });
   }
   function drop(x, y, bolts, n, kind = 'bolt') {
     if (kind !== 'bolt') { G.items.push({ kind, x, y, vx: (R() - .5) * 220, vy: -120 - R() * 130, t: 0, r: 14 }); return; }
@@ -256,25 +281,28 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
 
   // ---------- being hit ----------
   function hurtPlayer() {
-    const p = G.p; if (p.inv > 0 || G.state === 'dead' || G.bossDown || Game.god) return; G.hits++; G.shake = 9; p.meter *= .5;
+    const p = G.p; if (p.pend > 0) return; if (p.dashT > 0) return perfect(); if (p.inv > 0 || G.state === 'dead' || G.bossDown || Game.god) return; p.pend = .13; G.freeze = .09; G.shake = 9; G.buzz = 80; }
+  // a bomb pressed in that last instant still saves you
+  function takeHit() {
+    const p = G.p; G.hits++; p.meter *= .5; G.chain = 0; G.slowmo = .4;
     if (p.shield > 0) { p.shield--; p.shieldT = G.st.shieldTime; p.inv = 1.1; wipe(p.x, p.y, 110); ring(p.x, p.y, 110, '#58d8ff'); sfx('shieldbreak'); return; }
     p.hull--; p.inv = 1.9; p.shieldT = G.st.shieldTime; wipe(p.x, p.y, 150); ring(p.x, p.y, 150, '#ff4a5c'); boom(p.x, p.y, 1); G.flash = .35; sfx('hurt');
     if (p.hull <= 0) { G.state = 'dead'; G.stateT = 0; p.inv = 99; boom(p.x, p.y, 2); spark(p.x, p.y, 40, '#ffb52e', 320, 6); sfx('boom2'); if (window.Sound && !Game.silent) window.Sound.music('dead'); }
   }
   function useBomb() {
-    const p = G.p; if (p.bombs <= 0 || p.bombCd > 0 || G.state === 'dead') { return; } p.bombs--; p.bombCd = 1; p.inv = Math.max(p.inv, 2.2); G.shake = 14; G.flash = .5; wipe(p.x, p.y, 1200, true); boom(p.x, p.y - 90, 2); ring(p.x, p.y, 420, '#ffffff'); ring(p.x, p.y, 300, '#ffd23f'); sfx('bomb'); if (window.Sound && !Game.silent) window.Sound.duck();
+    const p = G.p; if (p.bombs <= 0 || p.bombCd > 0 || G.state === 'dead') { return; } p.bombs--; G.bombsUsed++; if (p.pend > 0) { p.pend = 0; note(p.x, p.y - 46, 'Saved', '#ffc83d'); } G.chain = Math.floor(G.chain / 2); if (G.mods.fuse) G.slowT = 5; p.bombCd = 1; p.inv = Math.max(p.inv, 2.2); G.shake = 14; G.flash = .5; wipe(p.x, p.y, 1200, true); boom(p.x, p.y - 90, 2); ring(p.x, p.y, 420, '#ffffff'); ring(p.x, p.y, 300, '#ffd23f'); sfx('bomb'); if (window.Sound && !Game.silent) window.Sound.duck();
     for (let i = 0; i < 5; i++) later(i * .14, () => { boom(60 + R() * 360, 60 + R() * 420, 1); }); for (const e of [...G.foes]) if (onScreen(e) || e.boss) hurtFoe(e, (130 + 95 * G.li) * G.st.blast, e.x, e.y, true);
   }
 
   function finish() {
     if (G.state === 'clear') return; G.state = 'clear'; G.stateT = 0; for (const i of G.items) if (i.kind === 'pixel') G.pixels++; else if (i.kind === 'bolt') G.bolts += i.v; G.items = []; sfx('clear'); if (window.Sound && !Game.silent) window.Sound.music('clear');
-    G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.flawless) G.pixels++;
+    G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.p.bombs * 15 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.flawless) G.pixels++;
   }
 
   // ---------- one step ----------
   // input: { ax, ay (-1..1 keys), tx, ty (pointer target or null), focus, fire, bomb }
   Game.step = input => {
-    if (!G) return; const dt = DT, p = G.p; G.t += dt; G.stateT += dt; G.scroll += (G.state === 'warning' ? 150 : 40) * dt; const alive = G.state !== 'dead';
+    if (!G) return; const dt = DT, p = G.p; if (G.freeze > 0) { G.freeze -= dt; return; } if (G.slowmo > 0) G.slowmo -= dt; if (G.intro) { G.intro.t += dt; if (input.bomb && G.intro.t > .3) G.intro.skip = true; input = { ...input, bomb: false }; } if (G.hack) Hack.step(G, dt); G.t += dt; G.stateT += dt; G.scroll += (G.state === 'warning' ? 150 : 40) * dt; const alive = G.state !== 'dead';
     G.shake = Math.max(0, G.shake - 24 * dt); G.flash = Math.max(0, G.flash - 1.6 * dt); if (G.banner && (G.banner.t += dt) > G.banner.life) G.banner = null;
     G.beams = []; p.ghosts = null; p.balls = null; p.blades = null; p.field = 0;
     // tasks
@@ -282,15 +310,18 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     // player movement
     if (alive) {
       const sp = G.st.speed * (input.focus ? .45 : 1); let vx = 0, vy = 0;
-      if (input.tx != null) { const dx = input.tx - p.x, dy = input.ty - p.y, d = Math.hypot(dx, dy), v = Math.min(d / dt * .5, sp * 1.7); if (d > .5) { vx = dx / d * v; vy = dy / d * v; } }
+      if (input.tx != null) { const dx = input.tx - p.x, dy = input.ty - p.y, d = Math.hypot(dx, dy), v = Math.min(d / dt * .6, sp * 3); if (d > .5) { vx = dx / d * v; vy = dy / d * v; } }
       else { const l = Math.hypot(input.ax, input.ay); if (l > 0) { vx = input.ax / Math.max(1, l) * sp; vy = input.ay / Math.max(1, l) * sp; } }
-      p.x = clamp(p.x + vx * dt, 18, W - 18); p.y = clamp(p.y + vy * dt, 40, H - 38); p.vx = vx; p.vy = vy; p.focus = input.focus; p.kick = Math.max(0, p.kick - dt * 9); RIG.step(p, dt); p.bank += (clamp(vx / 130, -2, 2) - p.bank) * .2;
-      p.inv -= dt; p.bombCd = (p.bombCd || 0) - dt; if (input.bomb) useBomb();
-      if (p.shield < G.st.shieldMax && (p.shieldT -= dt) <= 0) { p.shield++; p.shieldT = G.st.shieldTime; ring(p.x, p.y, 44, '#58d8ff'); }
+      if (p.dashT > 0) { p.dashT -= dt; const x0 = p.x, y0 = p.y; vx = p.dx * 780; vy = p.dy * 780; p.trail.push([x0, y0, .22]); if (G.mods.trail) { for (const b of G.bullets) if ((b.x - x0) ** 2 + (b.y - y0) ** 2 < 46 * 46) b.dead = true; for (const e of G.foes) if (touches(e, x0, y0, 30)) hurtFoe(e, 14 * power(), x0, y0, true); } p.moved = [(p.moved ? p.moved[0] : 0) + clamp(x0 + vx * dt, 34, W - 34) - x0, (p.moved ? p.moved[1] : 0) + clamp(y0 + vy * dt, 40, H - 38) - y0]; }
+      if (p.trail.length) { for (const q of p.trail) q[2] -= dt; p.trail = p.trail.filter(q => q[2] > 0); }
+      p.x = clamp(p.x + vx * dt, 34, W - 34); p.y = clamp(p.y + vy * dt, 40, H - 38); p.vx = vx; p.vy = vy; p.focus = input.focus; p.kick = Math.max(0, p.kick - dt * 9); RIG.step(p, dt); p.bank += (clamp(vx / 130, -2, 2) - p.bank) * .2;
+      p.inv -= dt; p.bombCd = (p.bombCd || 0) - dt; if (input.bomb) useBomb(); if (p.pend > 0 && (p.pend -= dt) <= 0) takeHit(); if (input.dash) dash();
+      if (p.dashes < (G.mods.twin ? 2 : 1) && (p.dashCd -= dt) <= 0) { p.dashes++; p.dashCd = G.st.dash; sfx('ready'); }
+      if (G.chain) { const b = G.boss && G.boss.list.some(e => e.alive && e.inv > 0); if (!b && !G.intro && (G.chainT -= dt) <= 0) G.chain = 0; } if (G.mods.overload) p.shield = 0; else if (p.shield < G.st.shieldMax && (p.shieldT -= dt) <= 0) { p.shield++; p.shieldT = G.st.shieldTime; ring(p.x, p.y, 44, '#58d8ff'); }
       // weapons
-      const tick = (k, cd) => { p.cd[k] = (p.cd[k] ?? .4) - dt; if (p.cd[k] <= 0) { p.cd[k] = cd / G.st.rate; return true; } return false; };
+      const tick = (k, cd) => { p.cd[k] = (p.cd[k] ?? .4) - dt; if (p.cd[k] <= 0) { p.cd[k] = cd / (G.st.rate * (G.mods.last && p.hull === 1 ? 1.6 : 1)); return true; } return false; };
       for (const id in G.supers) SUPER[id](p, G.supers[id], dt, tick);
-      const firing = input.fire !== false && G.state !== 'clear' && !G.bossDown; p.firing = firing;
+      const firing = input.fire !== false && !G.intro && G.state !== 'clear' && !G.bossDown; p.firing = firing;
       if (firing) {
         const M = MAIN[S.main], L = lv(S.main); p.heat = Math.min(1, p.heat + dt * .9);
         if (M.tick) { M.tick(p, L, G.st.rate, dt); if (p.ghosts) for (const g of p.ghosts) M.tick({ x: p.x + g[0], y: p.y + g[1] }, Math.min(4, L), .5, dt); }
@@ -339,7 +370,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     for (const s of G.shots) if (s.done && s.kind === 'fist') G.fistsOut--; G.shots = G.shots.filter(s => !s.done);
   }
   function stepBullets(dt0) {
-    const p = G.p, alive = G.state !== 'dead', L = sup('slow'), base = L ? [1, .74, .64, .55][L] : 1, hs = G.st.hitScale, add2 = []; G.slow = base; const gr = G.st.grazeR, field = p.field * p.field;
+    const p = G.p, alive = G.state !== 'dead', L = sup('slow'), base = (L ? [1, .74, .64, .55][L] : 1) * (G.slowT > 0 ? .55 : 1), hs = G.st.hitScale, add2 = []; G.slow = base; const gr = G.st.grazeR, field = p.field * p.field;
     for (const b of G.bullets) {
       if (b.dead) continue; let dt = dt0 * base; const dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy; if (field && d2 < field) dt *= .58;
       b.t += dt;
@@ -350,9 +381,9 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       }
       if (b.spin) b.rot += 4 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < -40 || b.x > W + 40 || b.y > H + 30 || b.y < -140) { b.dead = true; continue; }
-      if (!alive) continue; const hr = b.r * .68 * hs + 3; if (d2 < hr * hr) { if (p.inv <= 0) { b.dead = true; hurtPlayer(); } continue; }
+      if (!alive) continue; const hr = b.r * .68 * hs + 3; if (d2 < hr * hr) { if (p.dashT > 0) perfect(); else if (p.inv <= 0 && !(p.pend > 0)) { b.dead = true; hurtPlayer(); } continue; }
       const g = b.r + gr; if (!b.grazed && d2 < g * g && p.inv < 1.2) {
-        b.grazed = true; G.grazes++; p.meter += G.st.graze / 70; sfx('graze'); spark(b.x, b.y, 1, '#ffffff', 60, 3);
+        b.grazed = true; G.grazes++; p.meter += G.st.graze / 42; chain(1); G.score += 10; if (G.mods.live) shock(b.x, b.y); sfx('graze'); spark(b.x, b.y, 1, '#ffffff', 60, 3);
         const E = sup('eater'); if (E && R() < .4 + E * .2) { b.dead = true; add({ spr: 'shot_shard', kind: 'home', x: b.x, y: b.y, vx: 0, vy: -200, dmg: 11 * power(), r: 6, turn: 8, v: 520, life: 3 }); }
         if (p.meter >= 1) { p.meter = 0; if (p.bombs < G.st.bombs + 1) { p.bombs++; note(p.x, p.y - 40, 'Bomb ready', '#ffb52e'); sfx('super'); } else { G.bolts += 10 * boltPay(); note(p.x, p.y - 40, 'Bolts', '#ffc83d'); } }
       }
@@ -377,11 +408,13 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
       if (on) hurtPlayer();
     } G.marks = G.marks.filter(m => !m.done);
   }
+  // Live wire: an arc from a near miss to the closest enemy
+  function shock(x, y) { let t = null, m = 300 * 300; for (const e of G.foes) if (e.alive && onScreen(e)) { const d = (e.x - x) ** 2 + (e.y - y) ** 2; if (d < m) { m = d; t = e; } } if (!t) return; const pts = []; for (let i = 0; i <= 6; i++) pts.push(lerp(x, t.x, i / 6) + (i % 6 ? (R() - .5) * 22 : 0), lerp(y, t.y, i / 6) + (i % 6 ? (R() - .5) * 22 : 0)); G.arcs.push({ pts, color: '#8ff3ff', t: 0 }); hurtFoe(t, 9 * power(), t.x, t.y, true); }
   function stepItems(dt, alive) {
-    const p = G.p, mag = G.st.magnet * (S.bot.includes('magnus') ? 1.6 + lv('magnus') * .4 : 1), all = G.bossDown || p.y < 170;
+    if (G.slowT > 0) G.slowT -= dt; const p = G.p, calmSky = !G.boss && !G.foes.some(f => f.alive && !f.gone), mag = G.st.magnet * (S.bot.includes('magnus') ? 1.6 + lv('magnus') * .4 : 1), all = G.bossDown || p.y < 170 || calmSky || G.mods.tractor;
     for (const i of G.items) {
       i.t += dt; const dx = p.x - i.x, dy = p.y - i.y, d = Math.hypot(dx, dy) || 1;
-      if (i.kind === 'super') { i.y += i.vy * dt; if (i.y > H - 60) i.vy = -30; if (i.y < 90) i.vy = 48; if (i.t > 22) i.done = true; if (alive && d < i.r + 16 && i.t > .5) { i.done = true; for (const o of G.items) if (o.pair === i.pair) o.done = true; const n = G.supers[i.id] = Math.min(3, sup(i.id) + 1), q = SUPERS[i.id]; banner(q.name + (n > 1 ? ' ' + 'I'.repeat(n) : ''), q.d, 2); ring(i.x, i.y, 120, '#ffd23f'); wipe(p.x, p.y, 120); p.inv = Math.max(p.inv, 1); sfx('super'); G.supChanged = true; } continue; }
+      if (i.kind === 'super' || i.kind === 'mod') { i.y += i.vy * dt; if (i.y > H - 60) i.vy = -30; if (i.y < 90) i.vy = 48; if (i.t > 22) i.done = true; if (alive && d < i.r + 16 && i.t > .5) { i.done = true; for (const o of G.items) if (o.pair === i.pair) o.done = true; if (i.kind === 'mod') { G.mods[i.id] = 1; if (i.id === 'twin') p.dashes++; const q = MODS[i.id]; banner(q.name, q.d, 2); ring(i.x, i.y, 120, '#8ff3ff'); wipe(p.x, p.y, 120); p.inv = Math.max(p.inv, 1); sfx('super'); G.supChanged = true; continue; } const n = G.supers[i.id] = Math.min(3, sup(i.id) + 1), q = SUPERS[i.id]; banner(q.name + (n > 1 ? ' ' + 'I'.repeat(n) : ''), q.d, 2); ring(i.x, i.y, 120, '#ffd23f'); wipe(p.x, p.y, 120); p.inv = Math.max(p.inv, 1); sfx('super'); G.supChanged = true; } continue; }
       if (alive && i.t > .45 && (all || d < mag || i.pull)) { i.pull = true; const v = 330 + i.t * 260; i.vx = dx / d * v; i.vy = dy / d * v; } else { i.vx *= .97; i.vy = Math.min(95, i.vy + 260 * dt); } i.x += i.vx * dt; i.y += i.vy * dt; if (i.kind !== 'bolt') i.x = clamp(i.x, 14, W - 14);
       if (alive && d < 20 + i.r * .3) { i.done = true; if (i.kind === 'bolt') { G.bolts += i.v; sfx('bolt'); } else if (i.kind === 'pixel') { G.pixels++; note(i.x, i.y - 10, '+1 pixel', '#ff9ad5'); sfx('pixel'); } else { if (p.hull < G.st.hull) { p.hull++; note(p.x, p.y - 40, '+1 hull', '#6dff9e'); } else G.bolts += 15 * boltPay(); sfx('pixel'); } }
       if (i.y > H + 30) { if (i.kind === 'pixel' || i.kind === 'repair') { i.y = H - 40; i.pull = true; } else i.done = true; }

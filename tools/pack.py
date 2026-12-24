@@ -1,0 +1,12 @@
+# Copies the game into out/doodle-mech, the folder that is pushed to GitHub. python3 tools/pack.py
+import re, shutil, pathlib
+root = pathlib.Path(__file__).resolve().parent.parent; to = root / 'out/doodle-mech'
+for d in ('js', 'css', 'tools'):
+    for f in (to / d).glob('*'):
+        if f.is_file() and not (root / d / f.name).exists(): f.unlink()
+    for f in (root / d).glob('*'):
+        if f.is_file(): shutil.copy2(f, to / d / f.name)
+text = 'A bullet hell shooter where the upgrades include the game itself. Fly a mech through ten levels and take the graphics from pencil sketch to vector arcade, through the console generations and beyond.'
+s = (root / 'index.html').read_text()
+s = re.sub(r'<meta name="claude:search"[^>]*>', f'<meta name="description" content="{text}">\n<meta property="og:title" content="Upgrade Upgrade Upgrade">\n<meta property="og:description" content="{text}">\n<meta property="og:image" content="docs/eras.jpg">', s)
+(to / 'index.html').write_text(s); shutil.copy2(root / 'gallery.html', to / 'gallery.html'); shutil.copy2(root / 'CONTRACT.md', to / 'docs/art-and-code-guide.md')

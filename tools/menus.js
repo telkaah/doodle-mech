@@ -1,0 +1,8 @@
+// Pictures of the hangar in one or more art packs: node tools/menus.js "0,1,2" out/menus [w] [h] [tabs]
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), root = path.resolve(__dirname, '..');
+(async () => { const [packs = '0', dir = 'out/menus', w = 1280, h = 800, tabs = 'arsenal,era,play'] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  await Promise.all(packs.split(',').map(async n => { const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.on('pageerror', e => console.log('ERR', n, e.message)); await p.goto(`file://${root}/index.html`); await p.waitForTimeout(400);
+    await p.evaluate(n => { const s = freshSave(), e = LINE.indexOf(+n); for (const c in s.era) s.era[c] = s.show[c] = e; s.show.sound = 0; Object.assign(s, { cleared: 3, bolts: 640, pixels: 14, lv: { pea: 2, gatling: 3, missiles: 2, buzz: 1, core: 2, hull: 1 }, main: 'gatling', side: ['missiles'], bot: ['buzz'], best: { '0:0': { bolts: 512, grade: 'S', score: 18400, chain: 143 }, '1:0': { bolts: 700, grade: 'B', score: 21000, chain: 61 }, '2:0': { bolts: 900, grade: 'A', score: 30500, chain: 88 } } }); s.seen.b0 = s.seen.b1 = s.seen.b2 = 1; DM.S = s; DM.garage('arsenal'); }, n);
+    for (const t of tabs.split(',')) { await p.evaluate(t => DM.garage(t), t); await p.waitForTimeout(t === 'era' ? 1500 : 700); await p.screenshot({ path: `${dir}/${n}-${t}-${w}.png` }); } await p.close(); }));
+  await b.close(); })();
