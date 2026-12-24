@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Icon sheet</title>
+<style>body{margin:0;background:#1d1f2a}canvas{display:block}</style></head><body><canvas id="cv"></canvas>
+<script src="../js/util.js"></script><script src="../js/models.js"></script><script src="../js/icons.js"></script><script src="../js/draw.js"></script>
+<script src="../js/era0.js"></script><script src="../js/era1.js"></script><script src="../js/era2.js"></script><script src="../js/era3.js"></script><script src="../js/era4.js"></script>
+<script>
+// Every group:'icons' model at 4x with its name, then the same set at true 56 px for legibility.
+(() => {
+  const names = Object.keys(MODELS).filter(n => MODELS[n].group === 'icons');
+  const P = Era(9), S = 4, BOX = 34;
+  const cell = BOX * S + 24, cols = 8, rows = Math.ceil(names.length / cols);
+  const c56 = 76, cols56 = Math.floor(cols * cell / c56), rows56 = Math.ceil(names.length / cols56);
+  const cv = document.getElementById('cv');
+  cv.width = cols * cell; cv.height = rows * (cell + 26) + 16 + rows56 * c56 + 16;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#1d1f2a'; g.fillRect(0, 0, cv.width, cv.height);
+  names.forEach((n, i) => {
+    const x = (i % cols) * cell + cell / 2, y = Math.floor(i / cols) * (cell + 26) + cell / 2 + 6;
+    g.fillStyle = '#262a38'; g.fillRect(x - BOX * S / 2 - 6, y - BOX * S / 2 - 6, BOX * S + 12, BOX * S + 12);
+    g.save(); g.translate(x, y); g.scale(S, S); drawSprite(g, P.sprite(n), 0, 0, { frame: 0 }); g.restore();
+    g.font = '13px sans-serif'; g.fillStyle = '#dfe6f5'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(n, x, y + BOX * S / 2 + 8);
+  });
+  const y0 = rows * (cell + 26) + 16;
+  names.forEach((n, i) => {
+    const x = (i % cols56) * c56 + c56 / 2, y = y0 + Math.floor(i / cols56) * c56 + c56 / 2;
+    g.save(); g.translate(x, y); g.scale(56 / BOX, 56 / BOX); drawSprite(g, P.sprite(n), 0, 0, { frame: 0 }); g.restore();
+  });
+  document.body.dataset.done = 1;
+})();
+</script></body></html>
