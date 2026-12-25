@@ -77,6 +77,10 @@ const Menu = {};
 
   // what one more level changes, straight from the numbers the game uses
   const pct = v => Math.round(v * 100) + '%', STATS = { hull: ['Hull', v => v], dmg: ['Damage', pct], rate: ['Fire rate', pct], speed: ['Speed', v => pct(v / 265)], magnet: ['Pickup range', v => Math.round(v)], bombs: ['Bombs', v => v], blast: ['Bomb strength', pct], graze: ['Bomb charge from near misses', pct], keep: ['Bolts kept when shot down', pct], sides: ['Side systems', v => v], shieldMax: ['Hits absorbed', v => v], shieldTime: ['Shield recharge', v => v + ' s'] };
+  // guns, side systems and helpers: what they do now and at the next level, from js/numbers.js
+  const FACTS = [['one', 'Damage to one enemy'], ['group', 'Damage to a group'], ['stops', 'Bullets it stops', v => v + '%'], ['orbit', 'Missiles around you'], ['repair', 'Repairs one hull every', v => v + ' s']];
+  const facts = id => { const l = NUMBERS[id] || [], n = S.lv[id] || 0, a = l[Math.max(0, n - 1)] || {}, b = n ? l[n] : null, extra = ITEMS[id].kind !== 'main', mine = !extra && id !== S.main && NUMBERS[S.main][S.lv[S.main] - 1];
+    return FACTS.filter(([k]) => a[k] || (b && b[k])).map(([k, t, f = fmt]) => `<dt>${extra && (k === 'one' || k === 'group') ? t.replace('Damage', 'Extra damage') : t}</dt><dd>${b && b[k] !== a[k] ? `${f(a[k] || 0)} <i>to</i> <b>${f(b[k] || 0)}</b>` : f(a[k])}</dd>`).join('') + (mine ? `<dt>With your ${ITEMS[S.main].name.toLowerCase()}</dt><dd>${mine.one} and ${mine.group}</dd>` : ''); };
   const change = id => { const a = Game.stats(S), b = Game.stats({ ...S, lv: { ...S.lv, [id]: (S.lv[id] || 0) + 1 } }); return Object.entries(STATS).filter(([k]) => a[k] !== b[k] && !(k === 'shieldTime' && !S.lv.shield)).map(([k, [n, f]]) => `<dt>${n}</dt><dd>${f(a[k])} <i>to</i> <b>${f(b[k])}</b></dd>`).join(''); };
   function detail() {
     const d = $('#detail'), id = sel[tab]; let h;
@@ -85,7 +89,7 @@ const Menu = {};
       h = `<div class="art"><canvas class="${met ? '' : 'unmet'}" data-s="${B.model}" data-era="${S.show.enemies}"></canvas></div><div class="txt"><h2>${THEMES[i].name}</h2><p>${met ? `${B.name}: “${B.line}”` : open ? 'Reach the end to meet the boss.' : `Clear level ${S.cleared + 1} first.`}</p>${b ? `<dl class="rows"><dt>Best rank</dt><dd>${b.grade || 'C'}</dd>${b.score ? `<dt>Best score</dt><dd>${fmt(b.score)}</dd>` : ''}${b.chain ? `<dt>Longest chain</dt><dd>${b.chain}</dd>` : ''}<dt>Most bolts</dt><dd>${fmt(b.bolts)}</dd></dl>` : ''}</div><div class="act"><button class="btn primary" data-k="act" id="act" ${open ? '' : 'disabled'}>${b ? 'Play again' : 'Launch'}</button></div>`;
       d.innerHTML = h; $('#act').onclick = () => on.fly(i); return;
     }
-    const it = ITEMS[id], n = S.lv[id] || 0, cap = capOf(id), p = priceOf(S, id), can = S.bolts >= p, on1 = eq(id), dl = n < cap ? change(id) : '', gear = it.kind !== 'chassis';
+    const it = ITEMS[id], n = S.lv[id] || 0, cap = capOf(id), p = priceOf(S, id), can = S.bolts >= p, on1 = eq(id), gear = it.kind !== 'chassis', dl = gear ? facts(id) : n < cap ? change(id) : '';
     h = `<div class="art"><canvas data-s="${it.icon}"></canvas></div><div class="txt"><h2>${it.name}</h2>${lvl(n, cap)}<p>${it.d}</p>${it.max && n < cap ? `<p>${it.max}</p>` : ''}${dl ? `<dl class="rows">${dl}</dl>` : ''}</div>
       <div class="act">${n < cap ? `<button class="btn primary" data-k="act" id="act" ${can ? '' : 'disabled'}>${can ? (n ? 'Upgrade' : 'Buy') : `Need ${fmt(p - S.bolts)} more`} ${price(p, 'bolt')}</button>` : '<span>Fully upgraded</span>'}${n && gear ? `<button class="btn" data-k="equip" id="equip" aria-pressed="${on1}" ${on1 && it.kind === 'main' ? 'disabled' : ''}>${on1 ? (it.kind === 'main' ? 'Equipped' : 'Unequip') : 'Equip'}</button>` : ''}</div>`;
     d.innerHTML = h; const a = $('#act'), q = $('#equip'); if (a) a.onclick = () => buy(id); if (q) q.onclick = () => equip(id);
