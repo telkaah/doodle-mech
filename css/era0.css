@@ -69,7 +69,7 @@
 [data-skin="0"] .btn:active:not([disabled]){transform:translateY(2px)}
 [data-skin="0"] .btn.primary{background:var(--hl);color:var(--hot-ink);border-color:var(--edge)}
 [data-skin="0"] .btn.primary:hover:not([disabled]){background:#ffe34d}
-[data-skin="0"] .btn[disabled]{opacity:1;color:#645e70;border-style:dashed;border-color:#8a8496}
+[data-skin="0"] .btn[disabled],[data-skin="0"] .btn.primary[disabled]{background:#fffdf6;opacity:1;color:#645e70;border-style:dashed;border-color:#8a8496}
 [data-skin="0"] .btn:focus-visible,[data-skin="0"] .tab:focus-visible,[data-skin="0"] .row:focus-visible,[data-skin="0"] .chip:focus-visible,[data-skin="0"] input:focus-visible{outline:3px dashed var(--red);outline-offset:2px}
 [data-skin="0"] .price canvas{width:20px;height:20px}
 [data-skin="0"] .chip{border:2px solid var(--edge);border-radius:var(--radius);background:transparent;font-size:17px}

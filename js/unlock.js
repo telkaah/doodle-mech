@@ -26,6 +26,7 @@ const Unlock = {};
   Unlock.tab = (t, S) => !TAB[t] || Unlock.has(TAB[t][0], S);
   Unlock.gate = t => TAB[t][0];
   Unlock.fresh = (t, S) => !!TAB[t] && TAB[t].some(k => Unlock.has(k, S) && !(S.seen.open || {})[k]);
+  Unlock.newest = (t, S) => TAB[t].find(k => Unlock.has(k, S) && !(S.seen.open || {})[k]);
   Unlock.visit = (t, S) => { for (const k of TAB[t] || []) if (Unlock.has(k, S)) (S.seen.open = S.seen.open || {})[k] = 1; };
   Unlock.all = S => { S.built = 1; S.stage = LAST; S.seen = { ...S.seen, open: Object.fromEntries(Object.keys(STEP).map(k => [k, 1])) }; };
 }

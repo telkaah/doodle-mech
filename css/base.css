@@ -87,7 +87,7 @@ h1,h2,h3,p{margin:0}
 .side h2{font-size:18px}.side ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .side li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px}.side li canvas{width:32px;height:32px}
 @media(max-width:1060px),(max-aspect-ratio:11/10){.play{grid-template-columns:1fr}.side{display:none}.stage{width:min(100vw,calc(100vh*2/3));height:min(100vh,150vw)}}
-@media(max-aspect-ratio:3/5){.play{align-items:start}#play #b-bomb{bottom:-92px;left:50%;right:auto;transform:translateX(-50%);min-width:min(80vw,300px);opacity:1}}
+@media(max-aspect-ratio:3/5){.play{align-items:start}#play #b-bomb{bottom:-92px;right:auto;transform:none;left:16px;min-width:min(66vw,280px);opacity:1}#play #b-pause{top:auto;bottom:-92px;right:16px;width:72px;height:72px;opacity:1}}
 #play .mini-btn{position:absolute;z-index:2}
 #b-pause{top:6px;right:6px;width:44px;height:44px;padding:0;opacity:.75}
 @media(min-width:1061px) and (min-aspect-ratio:11/10){#b-pause{right:-54px}}
@@ -108,7 +108,7 @@ h1,h2,h3,p{margin:0}
 #lab h2{font-size:24px;line-height:1.1}#lab h3{font-size:16px;margin-top:6px}#lab p{font-size:15px}
 .lab-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .lab-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;align-items:center;font-size:15px}
-.lab-row .chips{flex-wrap:nowrap}#lab .lab-row .chip{flex:1;padding:4px 0;min-width:0;text-align:center;letter-spacing:0;justify-content:center}
+.lab-row .chips{flex-wrap:nowrap}#lab .lab-row:has(.chip:nth-child(7)){grid-template-columns:minmax(0,1fr);gap:2px}#lab .lab-row .chip{flex:1;padding:4px 0;min-width:0;text-align:center;letter-spacing:0;justify-content:center}
 select{font:inherit;font-size:16px;min-height:44px;max-width:62%;padding:6px 8px;border:2px solid var(--edge);border-radius:var(--radius);background:var(--panel);color:var(--ink)}
 option{background:#fff;color:#111}
 @media(max-width:700px){.play.lab-on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:start}.lab-on .stage{grid-row:1;height:56vh;width:calc(56vh*2/3)}#lab{grid-row:2}}
@@ -129,3 +129,9 @@ option{background:#fff;color:#111}
 /* not open yet */
 .tab.closed{opacity:.6}.shut{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}.shut canvas{width:140px;height:140px;opacity:.45}.shut h2{font-size:28px}.shut p{font-size:18px;background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:var(--radius)}
 .later{padding:4px 12px 14px;opacity:.85}.nextup .say small{display:block;font-size:14px;opacity:.85}.new{font-size:18px}
+@media(max-width:760px){.dialog .rows{grid-template-columns:minmax(0,1fr) auto}.dialog .rows.keys{grid-template-columns:max-content minmax(0,1fr)}.detail{max-height:36vh}.nextup:not(.is-all){min-height:44px}.nextup:not(.is-all) .looks,.nextup:not(.is-all) small,.nextup:not(.is-all) .meter{display:none}}
+/* four looks have no room for a note under each weapon; what you carry says so all the same */
+@media(min-width:761px){.menu:is([data-skin="8"],[data-skin="1"]):is([data-tab=arsenal]) .row.on .nm::after{content:"Equipped";margin-left:10px;font-size:.72em;color:var(--hot)}.menu:is([data-skin="2"],[data-skin="3"])[data-tab=arsenal] .row.on .nm::after{content:"Equipped";display:block;font-size:12px;color:var(--hot)}}
+@media(max-width:760px){.field input[type=checkbox]{width:40px;height:40px}.nextup:not(.is-all):not(.is-part){display:none}#lab .lab-row .chips:has(.chip:nth-child(7)){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#lab .lab-row .chip{min-height:40px}}
+/* Open world: the list ends above the launch button instead of running under it */
+@media(min-width:761px){.menu[data-skin="6"]:not([data-tab=era]):not([data-tab=play]) .list{margin-bottom:68px;padding-bottom:14px}}

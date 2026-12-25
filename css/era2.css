@@ -47,7 +47,6 @@
 [data-skin="2"] .row[aria-current=true] .nm { color: #ffe070; }
 [data-skin="2"] .row .nm, [data-skin="2"].menu .row .nm { font-size: 16px; line-height: 1.15; }
 [data-skin="2"] .row .nt { font-size: 16px; color: #c4ccf4; }
-[data-skin="2"] .row.on::after { content: "E"; position: absolute; top: 2px; right: 3px; font: 13px var(--head); background: #7dffa8; color: #06240f; padding: 0 4px; text-shadow: none; border-radius: 2px; }
 [data-skin="2"] .row { position: relative; }
 [data-skin="2"] .row.locked { background: #15172e; border-color: #3a3e60; }
 [data-skin="2"] .row.locked .nm { color: #a4a8c4; }
