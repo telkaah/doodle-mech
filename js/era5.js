@@ -2,7 +2,7 @@
 // and honest jaggies, round shadows, plain tiled ground, cheerful fog. No bloom, no grain. Mech, enemies, bosses and ground are live WebGL; flat things are pre-rendered.
 {
   const DISP = '"Exo 2", "Arial Black", system-ui, sans-serif';
-  const memo = new Map(), once = (k, f) => { let v = memo.get(k); if (v === undefined) memo.set(k, v = f()); return v; };
+  const memo = new Shelf(), once = (k, f) => { let v = memo.get(k); if (v === undefined) memo.set(k, v = f()); return v; };
   const ctx2 = c => c.getContext('2d');
 
   // =====================================================================
@@ -179,8 +179,8 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
   const bullet = (type, color) => once('b' + type + color, () => {
     if (color === '#12b5f5') color = '#48dcff'; // the shared cyan is as bright as sea, ice and sky here: lighter, it stands out on all three
     const r = BULLET_TYPES[type], R = r + 1.6, long = type === 'needle' || type === 'shard';
-    const s = Math.ceil((type === 'needle' ? r * 2.7 : type === 'star' ? r * 1.6 : R) * 2 + 7), S = 4, n = type === 'ring' || type === 'star' ? 12 : 8, frames = [];
-    for (let i = 0; i < n; i++) {
+    const s = Math.ceil((type === 'needle' ? r * 2.7 : type === 'star' ? r * 1.6 : R) * 2 + 7), S = 4, n = type === 'ring' || type === 'star' ? 12 : type === 'orb' ? 1 : 8;
+    const frames = onDemand(n, i => {
       const a = i / n, w = Math.sin(a * TAU), c = mkCanvas(s * S, s * S), g = ctx2(c); g.scale(S, S); g.translate(s / 2, s / 2);
       const halo = (rx, ry) => { g.save(); g.scale(1, ry / rx); oval(g, 0, 0, rx + 3.2, rx + 3.2, radial(g, 0, 0, rx * .6, 0, 0, rx + 3.2, [[0, rgba(color, .55)], [1, rgba(color, 0)]])); g.restore(); };
       if (type === 'orb' || type === 'big') {
@@ -203,8 +203,8 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
         for (let k = 0; k < nn; k++) { const p = pts[k], q = pts[(k + 1) % nn], right = k < half; poly(g, [[o, -hh * .1], p, q], right ? mixHex(color, '#2a0840', .12 + .1 * (k % 2)) : mixHex(color, '#ffffff', .5 - .2 * (k % 2))); }
         const cw = hw * .5, ch = hh * .58; poly(g, [[0, -ch], [cw, -ch * .1], [0, ch], [-cw, -ch * .1]], '#fffef6');
       }
-      frames.push(c);
-    }
+      return c;
+    });
     return { frames, fps: type === 'ring' ? 14 : type === 'star' ? 16 : 12, px: .5, smooth: true, w: s, h: s, ox: s / 2, oy: s / 2 };
   });
 
@@ -528,7 +528,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   });
   const shadeMesh = () => GL3.make('e5shade', m => { const o = paintOf('#000000', 19), up = [0, -1, 0]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, b = (i + 1) / 24 * TAU; m.tri([0, 0, 0], [Math.cos(a) * 100, 0, Math.sin(a) * 100], [Math.cos(b) * 100, 0, Math.sin(b) * 100], up, up, up, o); } });
   // sky, sea and islands beyond the door: one wide picture that slides as the camera drifts
-  const skyArt = new Map();
+  const skyArt = new Shelf();
   function sky(w, h, hy) {
     const key = w + 'x' + h; let c = skyArt.get(key); if (c) return c;
     const X = w * 1.5, res = Math.min(1, 1400 / Math.max(X, h)); c = mkCanvas(X * res, h * res); const g = ctx2(c), r = rng(31), u = Math.min(w, h); g.scale(res, res);
@@ -569,7 +569,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   }
 
   // a still of the real ground, for the shop
-  const shots = new Map();
+  const shots = new Shelf();
   function worldShot(i) {
     if (!GL3.ok()) return ERAS[4].world(i).base;
     let c = shots.get(i); if (c) return c;
@@ -597,7 +597,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
     fonts: ['italic 800 16px "Exo 2"', '600 16px "Nunito"'],
     fontUrl: 'https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,800;1,800;1,900&family=Nunito:wght@600;700;800&display=swap',
     sprite, bullet, boom, spark, beam, bolt, telegraph, ring, flame, shield, charge, danger, weather, title, hud, worldShot,
-    live: { ...cast, add(name, ...a) { if (name === 'mech') withMech = true; cast.add(name, ...a); }, flush(ctx, free) { cast.flush(ctx, free); if (withMech) { withMech = false; farewell(ctx); } } }, liveWorld, warmWorld: () => { GL3.warm(style); if (!GL3.ok()) ERAS[4].world(0); },
+    live: { ...cast, add(name, ...a) { if (name === 'mech') withMech = true; cast.add(name, ...a); }, flush(ctx, free) { cast.flush(ctx, free); if (withMech) { withMech = false; farewell(ctx); } } }, liveWorld, warmWorld: () => { GL3.warm(style, snapStyle, fxStyle); if (!GL3.ok()) ERAS[4].world(0); },
     world: i => ERAS[4].world(i)
   };
   // without WebGL the ground, the joints and the flat shadows are the HD era's

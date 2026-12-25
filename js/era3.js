@@ -1,7 +1,7 @@
 // ERA 3: "32-bit" polygons. A small software rasteriser turns the flat models into lit, textured, snapped 3D meshes.
 {
   const PX = 2, ZK = 1.6, PITCH = .38;
-  const cache = new Map(), memo = (k, f) => { let v = cache.get(k); if (v === undefined) cache.set(k, v = f()); return v; };
+  const cache = new Shelf(), memo = (k, f) => { let v = cache.get(k); if (v === undefined) cache.set(k, v = f()); return v; };
   const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
   const L = norm([-.55, -.6, .58]), HV = norm([L[0], L[1], L[2] + 1]), RIM = norm([.75, .6, .12]);
   const hash = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
@@ -704,7 +704,7 @@
   const FOG = { scrapyard: ['#c8b0a0', .2], harbour: ['#d8f0ff', .2], canyon: ['#ffc890', .2], forest: ['#a8e8c8', .2], ice: ['#ffffff', .24], foundry: ['#b06868', .17], clouds: ['#ffffff', .3], orbit: ['#9a70d8', .13], hive: ['#d8e890', .14], grid: ['#4a70d8', .15], core: ['#4a70d8', .15] };
   // an egg sac at one of six sizes
   const podArt = n => memo('pod' + n, () => { const c = mkCanvas(22, 22), g = c.getContext('2d'), r = (4 + n * .8) / PX, E = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); }; E(11, 11, r + 1.4, r * .85 + 1.4, '#5a1e3a'); E(10.3, 10.3, r * .75, r * .6, '#8a9e48'); g.fillStyle = '#d8e8a0'; g.fillRect(Math.round(11 - r * .45), Math.round(11 - r * .45), 1, 1); return c; });
-  const scenes = new Map();
+  const scenes = new Shelf();
   function scene(i) {
     let v = scenes.get(i); if (v) return v;
     const id = THEMES[i].id, items = [], seed = 900 + i * 23;

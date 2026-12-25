@@ -248,7 +248,7 @@
     for (const [rows, x, y, mir] of det) { stamp(r, P, rows, x, y, 0, mir); stamp(B, P, rows, x, y, 1, mir); }
     return pack2([outline(r.G), outline(B.G)], m.boss ? 4 : 6, r.ox + 1, r.oy + 1);
   };
-  const sprites = new Map();
+  const sprites = new Shelf();
   const PICKUP = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 };
   const shine = s => {
     const [A, B] = s.frames, frames = [A, A, B, B, A, A, B, B].map((src, i) => { if (i > 3) return src; const c = mkCanvas(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fcfcfc'; const d = (i + .5) / 4 * (c.width + c.height); for (let y = 0; y < c.height; y++) g.fillRect(Math.round(d - y) - 1, y, 2, 1); return c; });
@@ -287,7 +287,7 @@
     shard: [['..w..', '..w..', '.1w1.', '11w11', '11.11', '1...1'], ['..1..', '..w..', '.1w1.', '11w11', '11.11', '1...1']]
   };
   const BCOL = { '#ff2f7d': ['#e40058', '#f8a4c0'], '#12b5f5': ['#0078f8', '#a4e4fc'], '#ffb700': ['#f8b800', '#fce0a8'], '#22c55e': ['#00b800', '#b8f818'], '#9b4dff': ['#6844fc', '#d8b8f8'], '#ff6a13': ['#f83800', '#fca044'] };
-  const bullets = new Map();
+  const bullets = new Shelf();
   const bullet = (type, color) => {
     const key = type + color; let s = bullets.get(key); if (s) return s;
     const [c1, c2] = BCOL[color] || [snap(color), mixHex(snap(color), '#ffffff', .6)].map(snap), ink = { 1: c1, 2: c2, w: '#fcfcfc', k: '#000000' };
@@ -406,7 +406,7 @@
 
   // ---------------- worlds: black-dominant tile maps ----------------
   const TW = 176, TH = 320; // texels; stretched to 512 x 960 as a 3x grid
-  const worlds = new Map();
+  const worlds = new Shelf();
   const make = () => {
     const c = mkCanvas(TW, TH), g = c.getContext('2d');
     const R = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; y = ((y % TH) + TH) % TH; g.fillRect(x, y, w, h); if (y + h > TH) g.fillRect(x, y - TH, w, h); };
@@ -418,7 +418,7 @@
     const tile = (rows, cols, x, y) => { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const v = cols[rows[j][i]]; if (v) R(v, x + i, y + j); } };
     return { c, g, R, stampC, tile };
   };
-  const propCache = new Map();
+  const propCache = new Shelf();
   // scenery sprite in three flat dark tones, picked by part brightness
   const prop = (name, tones, T) => {
     const key = name + tones.join() + T; let p = propCache.get(key);
@@ -659,7 +659,7 @@
   const markBox = m => m.shape === 'circle' ? [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r] : m.shape === 'cone' ? [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r] : [Math.min(m.x1, m.x2) - m.w / 2, Math.min(m.y1, m.y2) - m.w / 2, Math.max(m.x1, m.x2) + m.w / 2, Math.max(m.y1, m.y2) + m.w / 2];
   const markMid = m => m.shape === 'circle' ? [m.x, m.y] : m.shape === 'cone' ? [m.x + Math.cos(m.ang) * m.r * .6, m.y + Math.sin(m.ang) * m.r * .6] : [(m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2];
   const BANG = ['...kkk...', '..kYYYk..', '..kYYYk..', '..kYYYk..', '..kYYYk..', '...kYk...', '...kYk...', '....k....', '...kkk...', '..kYYYk..', '...kkk...'];
-  const bangs = new Map();
+  const bangs = new Shelf();
   const bang = col => { let c = bangs.get(col); if (!c) { const G = grid(BANG[0].length, BANG.length); BANG.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] !== '.') put(G, x, y, r[x] === 'k' ? '#000000' : col); }); bangs.set(col, c = paint(outline(G, '#fcfcfc'))); } return c; };
   const danger = (g, m, k, t, hit) => {
     const S = 4 * P, [x0, y0, x1, y1] = markBox(m), f = Math.floor(t * (4 + 14 * k * k)) & 1;
@@ -686,7 +686,7 @@
   };
 
   // ---------------- things that move on the ground: little pixel sprites on the scrolling map ----------------
-  const films = new Map();
+  const films = new Shelf();
   // film(key, [rows, rows...], colours) -> one canvas per frame, one canvas pixel per art pixel
   const film = (key, frames, cols) => { let v = films.get(key); if (!v) films.set(key, v = frames.map(rows => { const G = grid(Math.max(...rows.map(r => r.length)), rows.length); rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (cols[r[x]]) put(G, x, y, cols[r[x]]); }); return paint(G); })); return v; };
   const FILM = {
@@ -719,7 +719,7 @@
   const texels = (i, test) => { const b = world(i).base, d = b.getContext('2d').getImageData(0, 0, TW * P, TH * P).data, out = new Uint8Array(TW * TH); for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const n = ((y * P + 1) * TW * P + x * P + 1) * 4; out[y * TW + x] = test(d[n], d[n + 1], d[n + 2]) ? 1 : 0; } return out; };
   // well-spread points, optionally only where `ok`
   const spread = (seed, n, gap, ok, x0 = 4, x1 = TW - 4) => { const r = rng(seed), out = []; for (let k = 0; k < n * 40 && out.length < n; k++) { const x = x0 + r() * (x1 - x0) | 0, y = r() * TH | 0; if ((!ok || ok(x, y)) && out.every(p => Math.hypot(p.x - x * P, Math.min(Math.abs(p.y - y * P), 960 - Math.abs(p.y - y * P))) > gap)) out.push({ x: x * P, y: y * P, ph: r() * 20, s: r() }); } return out; };
-  const scenes = new Map();
+  const scenes = new Shelf();
   const scene = i => {
     let v = scenes.get(i); if (v) return v;
     const id = THEMES[i].id, items = [], add = (kind, list, o) => list.forEach(p => items.push({ kind, ...p, ...o })), seed = 600 + i * 13;
@@ -791,7 +791,7 @@
 
   // ---------------- HUD ----------------
   const FONT = '8px "Press Start 2P"';
-  const glyphs = new Map();
+  const glyphs = new Shelf(true);
   // one 8x8 character, thresholded to hard pixels, with a 1 texel black outline
   const glyph = (ch, col) => {
     const key = ch + col; let c = glyphs.get(key); if (c) return c;
@@ -836,7 +836,7 @@
     bolt: [['..kkk..', '.k111k.', 'k1wk11k', 'k1kkk1k', 'k11k11k', '.k111k.', '..kkk..'], '#f8b800'],
     pixel: [['kkkkkkk', 'k11k22k', 'k1wk22k', 'kkkkkkk', 'k33k44k', 'k33k44k', 'kkkkkkk'], '#e40058']
   };
-  const pips = new Map();
+  const pips = new Shelf();
   const pip = (g, x, y, size, kind, full) => {
     const key = kind + !!full; let c = pips.get(key);
     if (!c) {
@@ -856,7 +856,7 @@
 
   // ---------------- title screen: a cartridge's own, star field in a tile border, one small mech ----------------
   // The logo and buttons are DOM, over the lower left (wide) or lower half (tall), so the picture keeps to the upper right / top.
-  const titles = new Map();
+  const titles = new Shelf();
   const EDGE = ['kkkkkkkk', 'kBBBBBnk', 'kBWBBBnk', 'kBBnnBnk', 'kBBnnBnk', 'kBBBBBnk', 'knnnnnnk', 'kkkkkkkk'];
   const titleArt = (w, h) => {
     const key = w + 'x' + h; let art = titles.get(key); if (art) return art;

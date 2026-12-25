@@ -3,7 +3,33 @@ const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); Shelf.made += c.width * c.height; return c; };
+const freeCanvas = c => { c.width = c.height = 0; }; // gives the memory back now, not when the browser gets round to it. Only for a canvas nobody else holds
+
+// ---------- the picture shelf ----------
+// Every cache of drawn pictures is a Shelf: a Map that notes when each entry was last asked for. Phones refuse canvases past a total of a few hundred MB, so Shelf.tidy()
+// (called by View) lets go of what has not been asked for longest while all shelves together hold more than Shelf.LIMIT pixels. It is drawn again when somebody asks.
+// An entry marked `spent` was only needed to make another picture and goes at once. `quick` shelves hold pictures that take a moment to draw (single frames, hit flashes): they go first.
+class Shelf extends Map {
+  constructor(quick = false) { super(); this.quick = quick; Shelf.all.push(this); }
+  get(k) { const v = super.get(k); if (v !== null && typeof v === 'object') { v.usedAt = Shelf.now; if (v.spent) v.spent = false; } return v; }
+  set(k, v) { if (v !== null && typeof v === 'object') v.usedAt = Shelf.now; return super.set(k, v); }
+}
+Shelf.all = []; Shelf.now = 0; Shelf.made = 0; Shelf.LIMIT = 26e6; // 26 million pixels = 100 MB
+Shelf.pics = (v, out, deep = 0) => { // the canvases inside an entry. Getters are left alone: they would draw
+  if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v) || deep > 4) return out; if (v.getContext) { out.add(v); return out; } if (Array.isArray(v) ? typeof v[0] === 'number' : Object.getPrototypeOf(v) !== Object.prototype) return out;
+  for (const k of Object.keys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if (d.value !== undefined) Shelf.pics(d.value, out, deep + 1); } return out;
+};
+// since = keep everything used after this moment (ms). Returns the pixels that are left.
+Shelf.tidy = (since = Shelf.now - 4000, limit = Shelf.LIMIT) => {
+  const l = [], seen = new Set(); let sum = 0; Shelf.made = 0;
+  for (const s of Shelf.all) for (const [k, v] of s.entries()) { if (v && v.spent) { s.delete(k); continue; } const c = Shelf.pics(v, new Set()); if (!c.size) continue; let n = 0; for (const q of c) if (!seen.has(q)) { seen.add(q); n += q.width * q.height; } sum += n; l.push([s, k, v, n]); }
+  if (sum <= limit) return sum; const at = o => o[2].usedAt - (o[0].quick ? 60000 : 0);
+  for (const o of l.sort((a, b) => at(a) - at(b))) { if (sum <= limit) break; if (o[2].usedAt >= since) continue; o[0].delete(o[1]); if (o[2].free) o[2].free(); sum -= o[3]; } return sum;
+};
+// A list of n frames, each drawn by draw(i) the first time it is shown. draw may not depend on the order.
+const onDemand = (n, draw) => { const l = []; for (let i = 0; i < n; i++) { const key = {}; Object.defineProperty(l, i, { enumerable: true, get() { let e = FRAMES.get(key); if (!e) { const pic = draw(i); FRAMES.set(key, e = { pic, free: () => freeCanvas(pic) }); } return e.pic; } }); } return l; };
+const FRAMES = new Shelf(true);
 // Seeded random generator: const r = rng(5); r() -> 0..1
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };

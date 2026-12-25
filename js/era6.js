@@ -2,7 +2,7 @@
 // with cloud shadows, drifting mist, wind and long cast shadows below; the fighters above it are clean lacquered armour that mirrors the sky they fly through.
 // Three values, always: ground in the middle, enemies dark, the hero and every bullet heart bright.
 {
-  const DISP = '"Jost", "Century Gothic", "Segoe UI", system-ui, sans-serif', memoMap = new Map(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
+  const DISP = '"Jost", "Century Gothic", "Segoe UI", system-ui, sans-serif', memoMap = new Shelf(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
   const rgba = (h, a) => { const c = hexRgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
   const frame = (w, h, k) => { const c = mkCanvas(w * k, h * k), g = c.getContext('2d'); g.scale(k, k); return [c, g]; };
 
@@ -299,8 +299,7 @@ vec4 post(vec2 uv, vec4 c){
     else if (type === 'star') { for (let i = 0; i < 12; i++) { const q = -TAU / 4 + a + i / 12 * TAU, k = i % 2 ? r * .74 : r * 1.35; g.lineTo(Math.cos(q) * k, Math.sin(q) * k); } g.closePath(); }
     else g.arc(0, 0, r, 0, TAU); };
   const bullet = (type, color) => memo('b' + type + color, () => {
-    const r = BULLET_TYPES[type], h = Math.ceil(r * (type === 'needle' ? 2.2 : 1.8) + 8), frames = [], n = 8, long = type === 'needle' || type === 'shard' ? 1.7 : 1;
-    for (let f = 0; f < n; f++) { const [c, g] = frame(h * 2, h * 2, 3), ph = f / n * TAU, rot = type === 'star' ? f / n * TAU / 6 : 0; g.translate(h, h); g.lineJoin = 'round';
+    const r = BULLET_TYPES[type], h = Math.ceil(r * (type === 'needle' ? 2.2 : 1.8) + 8), n = 8, long = type === 'needle' || type === 'shard' ? 1.7 : 1, frames = onDemand(n, f => { const [c, g] = frame(h * 2, h * 2, 3), ph = f / n * TAU, rot = type === 'star' ? f / n * TAU / 6 : 0; g.translate(h, h); g.lineJoin = 'round';
       g.save(); g.scale(1, long > 1 ? 1.5 : 1); let q = g.createRadialGradient(0, 0, r * .6, 0, 0, r + 6.5); q.addColorStop(0, 'rgba(10,4,24,.75)'); q.addColorStop(.45, 'rgba(10,4,24,.42)'); q.addColorStop(1, 'rgba(10,4,24,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r + 6.5, 0, TAU); g.fill(); g.restore();
       outline(g, type, r + .4, rot); g.lineWidth = 2.8; g.strokeStyle = '#0d0418'; g.stroke(); g.fillStyle = color; g.fill();
       g.save(); outline(g, type, r + .4, rot); g.clip();
@@ -308,7 +307,7 @@ vec4 post(vec2 uv, vec4 c){
       g.strokeStyle = rgba(mixHex(color, '#ffffff', .75), .9); g.lineWidth = Math.max(.9, r * .13); g.beginPath(); g.ellipse(0, 0, r * .82, r * .82 * long, 0, ph, ph + 1.5); g.stroke(); g.restore();
       if (type === 'ring') { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * .72, 0, TAU); g.arc(0, 0, r * .42, 0, TAU, true); g.fill(); g.fillStyle = '#0d0418'; g.beginPath(); g.arc(0, 0, r * .4, 0, TAU); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(0, 0, r * .2 + .5 * Math.sin(ph), 0, TAU); g.fill(); }
       else { g.save(); g.shadowColor = '#fff'; g.shadowBlur = 5; g.fillStyle = '#ffffff'; const k = .5 + .04 * Math.sin(ph); if (type === 'star') { outline(g, type, r * k, rot); } else { g.beginPath(); g.ellipse(0, 0, r * k * (long > 1 ? .8 : 1), r * k * long, 0, 0, TAU); } g.fill(); g.restore(); }
-      frames.push(c); }
+      return c; });
     return { frames, fps: 18, px: .5, smooth: true, w: h * 2, h: h * 2, ox: h, oy: h };
   });
 

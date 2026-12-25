@@ -2,7 +2,7 @@
 {
   const S = 2; // device px per logical px
   const FONT = '"Chakra Petch", "Rajdhani", "Segoe UI", system-ui, sans-serif';
-  const memoMap = new Map(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
+  const memoMap = new Shelf(), memo = (k, f) => { let v = memoMap.get(k); if (v === undefined) memoMap.set(k, v = f()); return v; };
   const ctx2 = c => c.getContext('2d');
 
   // ---- fast lattice noise, optionally periodic in y (period in cells) ----
@@ -134,7 +134,7 @@
     return { base, glow: any ? glow : null, x0, y0, W, H, sc };
   }
   function pulse(r, levels) {
-    return levels.map(a => { const c = mkCanvas(r.W, r.H), g = ctx2(c); g.drawImage(r.base, 0, 0); if (r.glow) { g.globalAlpha = a; g.drawImage(r.glow, 0, 0); } return c; });
+    const made = {}; return levels.map(a => { if (made[a]) return made[a]; const c = made[a] = mkCanvas(r.W, r.H), g = ctx2(c); g.drawImage(r.base, 0, 0); if (r.glow) { g.globalAlpha = a; g.drawImage(r.glow, 0, 0); } return c; });
   }
 
   // ---- hand detail for the hero: guns, pods, core and knees. Everything else stays plain. ----
@@ -1159,7 +1159,7 @@
   ];
   // Everything alive on the ground is drawn under a thin veil of the place's own dark, so actors and bullets own the bright range.
   const VEIL = THEMES.map(T => rgba(mixHex(T.ramp[1], '#141030', .35), 1)), HAZE = [.14, .14, .16, .16, .2, .34, .14, .06, .2, .18];
-  const scenes = new Map(); // the few most recent themes
+  const scenes = new Shelf(); // the few most recent themes
   function world(i) {
     let w = scenes.get(i);
     if (!w) { if (scenes.size > 3) scenes.delete(scenes.keys().next().value); scenes.set(i, w = buildWorld(i)); }
@@ -1281,7 +1281,7 @@
   // =====================================================================
   // TITLE: a very small machine over a very large place
   // =====================================================================
-  const titleCache = new Map();
+  const titleCache = new Shelf();
   function titleArt(w, h) {
     const key = w + 'x' + h; let art = titleCache.get(key); if (art) return art;
     const wide = w > h * .95, hz = h * (wide ? .64 : .47), rand = rng(77), res = Math.min(2, 1800 / Math.max(w, h)), u = wide ? h : Math.min(h * .72, w * 1.5); // u = the measure of far things

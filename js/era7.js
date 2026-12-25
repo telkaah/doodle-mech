@@ -199,12 +199,12 @@ vec4 post(vec2 u, vec4 c){
   const dab = (g, x1, y1, x2, y2, w, belly = .35, bend = 0) => { const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, mx = x1 + dx * belly + nx * bend, my = y1 + dy * belly + ny * bend; g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(mx + nx * w, my + ny * w, x2, y2); g.quadraticCurveTo(mx - nx * w, my - ny * w, x1, y1); g.closePath(); };
   const inkFill = (g, col, edge) => { if (edge) { g.lineWidth = edge * 2; g.strokeStyle = BLK; g.stroke(); } g.fillStyle = col; g.fill(); };
   // a circle in one sweep of a drying brush
-  const ensos = new Map();
+  const ensos = new Shelf();
   const enso = (col, w) => memo(ensos, col + w, () => { const [c, g] = frame(200, 200, 2), r = rng(w * 7 + 3); g.translate(100, 100); g.lineCap = 'butt'; for (let i = 0; i < 26; i++) { const q = (i / 25 - .5) * w, a0 = -.3 + r() * .25 + Math.abs(q / w) * .5, a1 = TAU * (.95 - r() * r() * .5) - Math.abs(q / w) * .8; g.lineWidth = w / 25 * (.7 + r() * .9); g.strokeStyle = col; g.beginPath(); g.arc(q * .15, 0, 88 + q, a0, a1); g.stroke(); if (r() < .5) { const b = a1 + .06 + r() * .2; g.beginPath(); g.arc(q * .15, 0, 88 + q, b, b + r() * .25); g.stroke(); } } return c; });
   const drawEnso = (g, x, y, r, col, w, rot) => { const s = r / 88; g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s); g.drawImage(enso(col, w), -100, -100, 200, 200); g.restore(); };
 
   // ------------------------------------------------------------------ sprites
-  const sprites = new Map(), SPIN = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 }, DASH = { shot_pea: [32, 4], shot_tracer: [40, 3.2], shot_pellet: [20, 3.4] };
+  const sprites = new Shelf(), SPIN = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 }, DASH = { shot_pea: [32, 4], shot_tracer: [40, 3.2], shot_pellet: [20, 3.4] };
   const sprite = n => memo(sprites, n, () => {
     if (DASH[n]) { const [l, w] = DASH[n], frames = []; for (let f = 0; f < 4; f++) { const [c, g] = frame(16, l + 8), b = (hsh(f + 3) - .5) * 1.6; g.translate(8, 4); dab(g, 0, 0, b, l, w * (.85 + .3 * hsh(f)), .24, b); inkFill(g, '#fff', 1); g.fillStyle = BLK; dab(g, .3, l * .42, b, l * .95, w * .26, .5, b); g.fill(); frames.push(c); } return { frames, fps: 14, px: .5, smooth: true, w: 16, h: l + 8, ox: 8, oy: 14 }; }
     if (!ok()) return ERAS[0].sprite(n);
@@ -216,10 +216,10 @@ vec4 post(vec2 u, vec4 c){
   });
 
   // ------------------------------------------------------------------ enemy bullets: white heart, one flat loud ring, black cut line
-  const bullets = new Map();
+  const bullets = new Shelf();
   const bullet = (type, color) => memo(bullets, type + color, () => {
-    const R = BULLET_TYPES[type], s = R * 3 + 16, frames = [], hot = mixHex(color === '#ff2f7d' ? '#ff36d2' : color, '#ffffff', .12);
-    for (let f = 0; f < 3; f++) {
+    const R = BULLET_TYPES[type], s = R * 3 + 16, hot = mixHex(color === '#ff2f7d' ? '#ff36d2' : color, '#ffffff', .12);
+    const frames = onDemand(3, f => {
       const [c, g] = frame(s, s, 3), r = rng(hashStr(type) + f * 77); g.translate(s / 2, s / 2);
       const shape = k => {
         if (type === 'needle') { const l = R * 2.2 + k, w = R * .74 + k * .8; g.beginPath(); g.moveTo(0, -l); g.quadraticCurveTo(w * 1.5, l * .1, w * .5, l * .75); g.quadraticCurveTo(0, l * .95, -w * .5, l * .75); g.quadraticCurveTo(-w * 1.5, l * .1, 0, -l); g.closePath(); }
@@ -232,13 +232,13 @@ vec4 post(vec2 u, vec4 c){
       if (type === 'needle') { g.scale(.5, .64); shape(0); g.fill(); } else if (type === 'shard') { g.scale(.52, .56); shape(0); g.fill(); }
       else if (type === 'ring') { blob(g, 0, 0, R * .66, R * .66, r, .06); g.fillStyle = BLK; g.fill(); blob(g, 0, 0, R * .34, R * .34, r, .08); g.fillStyle = '#fff'; g.fill(); }
       else { const q = type === 'star' ? .58 : .62; blob(g, 0, 0, R * q, R * q, r, .1); g.fill(); }
-      g.restore(); frames.push(c);
-    }
+      g.restore(); return c;
+    });
     return { frames, fps: 10, px: .5, smooth: true, w: s, h: s, ox: s / 2, oy: s / 2 };
   });
 
   // ------------------------------------------------------------------ explosions: a loaded brush slapped on the page, then it runs dry
-  const booms = new Map(), turn = [0, 0, 0], seen = [0, 0, 0], VAR = 3;
+  const booms = new Shelf(), turn = [0, 0, 0], seen = [0, 0, 0], VAR = 3;
   function splash(g, R, k, r, size) { // k 0 hit .. 1 dry. One heavy splat of white, eaten away by dry bristles, never faded
     const e = 1 - Math.pow(1 - Math.min(1, k * 3), 3), n = [8, 13, 21][size], q0 = R * (.34 + .2 * e), rays = [];
     for (let i = 0; i < n; i++) { const a = (i + r() * .7) / n * TAU, l = R * (r() < .34 ? .86 + r() * .16 : .5 + r() * .22) * (.45 + .55 * e); rays.push([Math.cos(a), Math.sin(a), l, R * (.05 + r() * .08) * [1.5, 1.2, 1][size], r()]); }
@@ -253,13 +253,12 @@ vec4 post(vec2 u, vec4 c){
   }
   const boom = size => {
     const now = performance.now(); if (now - seen[size] > 220) turn[size] = (turn[size] + 1) % VAR; seen[size] = now;
-    return memo(booms, size + ':' + turn[size], () => { const d = [58, 128, 300][size], n = [8, 11, 17][size], frames = [], v = turn[size];
-      for (let i = 0; i < n; i++) { const [c, g] = frame(d, d, size === 2 ? 2 : 3), k = i / (n - 1), R = d * [.42, .42, .38][size]; g.translate(d / 2, d / 2); splash(g, R, k, rng(31 + v * 17 + size), size);
+    return memo(booms, size + ':' + turn[size], () => { const d = [58, 128, 300][size], n = [8, 11, 17][size], v = turn[size], frames = onDemand(n, i => { const [c, g] = frame(d, d, size === 2 ? 2 : 3), k = i / (n - 1), R = d * [.42, .42, .38][size]; g.translate(d / 2, d / 2); splash(g, R, k, rng(31 + v * 17 + size), size);
         if (size && i < 3 + size) { const r = rng(7 + v + i); for (let j = 0; j < 10 + size * 14; j++) { const a = r() * TAU, a0 = d * (.36 + r() * .05 + i * .02), a1 = d * .5; if (a1 <= a0) continue; dab(g, Math.cos(a) * a1, Math.sin(a) * a1, Math.cos(a) * a0, Math.sin(a) * a0, .5 + size * .5, .12); g.fillStyle = PAP; g.fill(); } }
-        frames.push(c); }
+        return c; });
       return { frames, fps: [22, 20, 18][size], px: .5, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 }; });
   };
-  const stamps = new Map(), stampOf = v => memo(stamps, v, () => { const [c, g] = frame(24, 12, 3); g.translate(12, 6); if (v === 2) { blob(g, 0, 0, 3.4, 2.6, rng(4), .3, 8); inkFill(g, PAP, 1.2); } else { dab(g, 10, 0, -10, 0, v ? 2.2 : 3.4, .3); inkFill(g, PAP, 1); } return c; });
+  const stamps = new Shelf(), stampOf = v => memo(stamps, v, () => { const [c, g] = frame(24, 12, 3); g.translate(12, 6); if (v === 2) { blob(g, 0, 0, 3.4, 2.6, rng(4), .3, 8); inkFill(g, PAP, 1.2); } else { dab(g, 10, 0, -10, 0, v ? 2.2 : 3.4, .3); inkFill(g, PAP, 1); } return c; });
   function spark(g, x, y, size, color, life, rot = 0) { const s = size * (.5 + life * .9) / 4; g.save(); g.translate(x, y); g.rotate(rot); if (life < .25) g.globalAlpha *= life * 4; g.drawImage(stampOf((size * 7 + color.charCodeAt(1)) % 3 | 0), -12 * s, -6 * s, 24 * s, 12 * s); g.restore(); }
 
   // ------------------------------------------------------------------ strokes
@@ -316,7 +315,7 @@ vec4 post(vec2 u, vec4 c){
   // ------------------------------------------------------------------ the world: shared scenery, most of it left out, plus ink that stays where things died
   const OUT = /^w3:(puff|flow|glint|ripple|wake|gull|fly|fern|lily|beam|bubble|splash|drip|slag|glass|slat|under|pile|tyres)/, hidden = new WeakMap();
   const scenery = (i, scroll, t) => { const mk = GL3.make; GL3.make = (k, fn) => { const m = mk(k, fn); if (!hidden.has(m)) hidden.set(m, OUT.test(k)); return m; }; try { return WORLD3.items(i, scroll, t).filter(q => (q.alpha === undefined || q.alpha > .9) && !hidden.get(q.mesh)); } finally { GL3.make = mk; } };
-  const spots = new Map(), spot = v => memo(spots, v, () => { const [c, g] = frame(200, 200, 1.5), r = rng(60 + v); g.translate(100, 100); g.fillStyle = PAP; for (let i = 0; i < 24; i++) { const a = (i + r()) / 24 * TAU, l = 38 + r() * r() * 56, c1 = Math.cos(a), s = Math.sin(a); dab(g, c1 * 16, s * 16, c1 * l, s * l, 5 + r() * 6, .3, (r() - .5) * 14); g.fill(); blob(g, c1 * (l + 3), s * (l + 3), 1 + r() * 3.4, 1 + r() * 3, r, .3, 7); g.fill(); } blob(g, 0, 0, 33, 30, r, .4, 15); g.fill(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 26; i++) { const y = (r() - .5) * 120, x = (r() - .5) * 90; dab(g, x - 40, y - 22, x + 40, y + 22, .6 + r() * 1.7); g.fill(); } return c; });
+  const spots = new Shelf(), spot = v => memo(spots, v, () => { const [c, g] = frame(200, 200, 1.5), r = rng(60 + v); g.translate(100, 100); g.fillStyle = PAP; for (let i = 0; i < 24; i++) { const a = (i + r()) / 24 * TAU, l = 38 + r() * r() * 56, c1 = Math.cos(a), s = Math.sin(a); dab(g, c1 * 16, s * 16, c1 * l, s * l, 5 + r() * 6, .3, (r() - .5) * 14); g.fill(); blob(g, c1 * (l + 3), s * (l + 3), 1 + r() * 3.4, 1 + r() * 3, r, .3, 7); g.fill(); } blob(g, 0, 0, 33, 30, r, .4, 15); g.fill(); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 26; i++) { const y = (r() - .5) * 120, x = (r() - .5) * 90; dab(g, x - 40, y - 22, x + 40, y + 22, .6 + r() * 1.7); g.fill(); } return c; });
   let stains = [], known = new WeakSet(), lastS = 0, lastI = -1;
   const liveWorld = (ctx, i, scroll, shift, t, scene = {}) => {
     if (!ok()) return false; const r = GL3.render({ style, items: scenery(i, scroll, t), lights: scene.lights, world: { theme: i, scroll, shift }, view: [0, 0, W, H], scale: GL3.scale(ctx), t, clear: [.027, .027, .038, 1] }); if (!r) return false; ctx.imageSmoothingEnabled = true; ctx.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, W, H);
@@ -325,14 +324,14 @@ vec4 post(vec2 u, vec4 c){
     for (const q of stains) { const y = q.y + (scroll - q.s) / 1.236, a = t - q.t; if (y > H + 140 || a > 9) continue; ctx.save(); ctx.globalAlpha = .1 + .34 * Math.exp(-a * .9); if (a > 7) ctx.globalAlpha *= (9 - a) / 2; ctx.translate(q.x, y); ctx.rotate(q.r); ctx.scale(q.k, q.k); ctx.drawImage(spot(q.v), -100, -100, 200, 200); ctx.restore(); }
     return true;
   };
-  const shots = new Map(), worldShot = i => ok() ? memo(shots, i, () => { const c = mkCanvas(512, 960), r = GL3.render({ style, items: scenery(i, 660, 1.2), world: { theme: i, scroll: 660, shift: 0 }, view: [13, -8, 454, 851], scale: 512 / 454, t: 1.2 }); if (r) c.getContext('2d').drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, 512, 960); return c; }) : ERAS[0].world(i).base;
+  const shots = new Shelf(), worldShot = i => ok() ? memo(shots, i, () => { const c = mkCanvas(512, 960), r = GL3.render({ style, items: scenery(i, 660, 1.2), world: { theme: i, scroll: 660, shift: 0 }, view: [13, -8, 454, 851], scale: 512 / 454, t: 1.2 }); if (r) c.getContext('2d').drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, 512, 960); return c; }) : ERAS[0].world(i).base;
 
   // the player's side is lit by its own rules, so it stays the one white shape
   const foes = GL3.live(style), side = GL3.live(heroStyle), mine = n => n === 'mech' || n.startsWith('bot_');
   const live = { ok, style, items: () => [...foes.items(), ...side.items()], setLights(l) { foes.setLights(l); side.setLights(l); }, warm(n) { (mine(n) ? side : foes).warm(n); }, add(n, x, y, p, o) { if (n.startsWith('bot_')) o = { ...o, tint: [-.7, -.7, -.7] }; (mine(n) ? side : foes).add(n, x, y, p, o); }, flush(...a) { foes.flush(...a); side.flush(...a); } };
 
   // ------------------------------------------------------------------ title: one figure standing in a cut of light, seen from behind
-  const cuts = new Map();
+  const cuts = new Shelf();
   function cut(w, h, wide, v) { // the light itself: a door of white with bristle ends
     const [c, g] = frame(w, h, 1.5), r = rng(11 + v), u = wide ? h : Math.min(h * .62, w * 1.15), q = wide ? [w * .70, -20, w * .885, -20, w * 1.03, h + 20, w * .50, h + 20] : [w * .47, -20, w * .82, -20, w * 1.1, h * .64, w * .1, h * .64];
     g.fillStyle = PAP; poly(g, q); g.fill();
@@ -353,6 +352,6 @@ vec4 post(vec2 u, vec4 c){
 
   ERAS[7] = {
     name: 'Ink', px: .5, smoothWorld: true, fonts: ['16px "Zen Antique"', '700 16px "Zen Kaku Gothic New"'], fontUrl: 'https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap',
-    sprite, bullet, boom, spark, beam, bolt, telegraph, ring, flame, shield, charge, danger, weather, title, hud, worldShot, world: i => ERAS[0].world(i), live, liveWorld, warmWorld: () => { GL3.warm(style); GL3.warm(heroStyle); }, shadows: null
+    sprite, bullet, boom, spark, beam, bolt, telegraph, ring, flame, shield, charge, danger, weather, title, hud, worldShot, world: i => ERAS[0].world(i), live, liveWorld, warmWorld: () => GL3.warm(style, heroStyle), shadows: null
   };
 }

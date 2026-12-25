@@ -6,22 +6,25 @@ const View = {};
   const eraOf = ch => { const G = Game.G; return pick !== null ? pick : G && G.eraOverride != null ? G.eraOverride : G && G.hack && G.hack.show[ch] !== undefined ? G.hack.show[ch] : S.show[ch]; };
   const E = ch => Era(eraOf(ch));
 
-  // Build everything a level needs up front, a little per frame. Yields progress 0..1.
+  // Which guns fire which pictures. Super weapons and field mods can turn up in any level.
+  const SHOTS = { pea: ['pea', 'rail'], gatling: ['tracer'], scatter: ['pellet'], saw: ['saw'], rail: ['rail'], shieldmis: ['shieldmis'], mortar: ['mortar'], ball: ['ball'], buzz: ['tracer'] }, ANY = ['missile', 'shard', 'blade', 'fist'];
+  let room = Shelf.LIMIT; // how much the pictures may take while playing: at least what the level itself needs
+  // Build everything a level needs up front, a little per frame. Yields progress 0..1. What earlier levels and eras left behind goes when it gets too much (Shelf in util.js).
   View.warm = function* (li, save) {
-    S = save; const jobs = [], over = BOSSES[LEVELS[li].boss].eras, eras = ch => over ? ERA_NAMES.map((_, i) => i) : [S.show[ch]], add = (ch, f) => eras(ch).forEach(n => jobs.push(() => f(Era(n))));
-    add('world', p => p.warmWorld ? p.warmWorld(li) : p.world(li)); add('mech', p => { if (RIGS.mech) warmRig(p, 'mech'); else { const m = p.sprite('mech'); if (m.banks) for (let i = 0; i < 5; i++) m.banks[i]; } }); S.bot.forEach(b => add('mech', p => warmRig(p, 'bot_' + b)));
+    S = save; const from = Shelf.now = performance.now(), jobs = [], rig = (p, n) => { const R = RIGS[n]; if (!R || (p.live && p.live.ok())) jobs.push(() => warmRig(p, n)); else for (const i of R.order) jobs.push(() => limbSprite(p, R, R.list[i])); }, all = (ch, n) => eras(ch).forEach(q => rig(Era(q), n)), over = BOSSES[LEVELS[li].boss].eras, eras = ch => over ? ERA_NAMES.map((_, i) => i) : [S.show[ch]], add = (ch, f) => eras(ch).forEach(n => jobs.push(() => f(Era(n))));
+    add('world', p => p.warmWorld ? p.warmWorld(li) : p.world(li)); if (RIGS.mech) all('mech', 'mech'); else add('mech', p => { const m = p.sprite('mech'); if (m.banks) for (let i = 0; i < 5; i++) m.banks[i]; }); S.bot.forEach(b => all('mech', 'bot_' + b));
     const foes = new Set(['courier', BOSSES[LEVELS[li].boss].model]); cast = new Set(), odd = new Set(), join = n => { if (!FOES[n] || cast.has(n)) return; cast.add(n); if (FOES[n].chain) join(FOES[n].chain); (FOES[n].kids || []).forEach(join); };
     LEVELS[li].waves.split('|').forEach(w => { const [t, f] = w.split(' '), [n, era] = t.split('~'); if (era) { odd.add(t); if (FOES[n].chain) odd.add(FOES[n].chain + '~' + era); (FOES[n].kids || []).forEach(k => odd.add(k + '~' + era)); } else join(t === 'mini' ? f : t === 'snake' ? 'snakehead' : t); });
-    (BOSSES[LEVELS[li].boss].kids || []).forEach(join); cast.forEach(f => { if (!foes.has(f)) for (const n of new Set([S.show.enemies, ...(over ? ERA_NAMES.keys() : [])])) jobs.push(() => warmRig(Era(n), f)); }); odd.forEach(q => { const [n, era] = q.split('~'); jobs.push(() => warmRig(Pack(+era), n)); });
-    foes.forEach(f => add('enemies', p => warmRig(p, f))); for (const t in BULLET_TYPES) for (const c of Object.values(BULLET_COLORS)) add('bullets', p => p.bullet(t, c));
-    Object.keys(MODELS).filter(n => n.startsWith('shot_') && !MODELS[n].limb).forEach(n => add('bullets', p => p.sprite(n))); [0, 1, 2].forEach(n => add('effects', p => p.boom(n))); ['bolt', 'bigbolt', 'pixel', 'capsule', 'repair'].forEach(n => add('effects', p => p.sprite(n)));
-    for (let i = 0; i < jobs.length; i++) { jobs[i](); yield (i + 1) / jobs.length; }
+    (BOSSES[LEVELS[li].boss].kids || []).forEach(join); cast.forEach(f => { if (!foes.has(f)) for (const n of new Set([S.show.enemies, ...(over ? ERA_NAMES.keys() : [])])) rig(Era(n), f); }); odd.forEach(q => { const [n, era] = q.split('~'); rig(Pack(+era), n); });
+    foes.forEach(f => all('enemies', f)); for (const t in BULLET_TYPES) for (const c of Object.values(BULLET_COLORS)) add('bullets', p => p.bullet(t, c));
+    new Set([...ANY, ...[S.main, ...S.side, ...S.bot].flatMap(i => SHOTS[i] || [])]).forEach(n => add('bullets', p => p.sprite('shot_' + n))); [0, 1, 2].forEach(n => add('effects', p => p.boom(n))); ['bolt', 'bigbolt', 'pixel', 'capsule', 'repair'].forEach(n => add('effects', p => p.sprite(n)));
+    for (let i = 0; i < jobs.length; i++) { Shelf.now = performance.now(); jobs[i](); if (Shelf.made > 4e6) Shelf.tidy(from); yield (i + 1) / jobs.length; } room = Math.max(Shelf.LIMIT, Shelf.tidy(from) + 6e6);
   };
 
   View.icon = (ctx, pack, name, x, y, size) => { const b = MODELS[name].box, k = size / Math.max(b[2] - b[0], b[3] - b[1]); ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawSprite(ctx, pack.sprite(name), -(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2, { frame: 0 }); ctx.restore(); };
 
   View.draw = (g, save, time) => {
-    S = save; const G = Game.G; if (!G) return; const I = G.intro, h = G.hack; g.save();
+    S = save; const G = Game.G; if (!G) return; if (Shelf.made > 6e6) Shelf.tidy(Shelf.now - 4000, room); const I = G.intro, h = G.hack; g.save();
     if (I) { const q = clamp(Math.min(I.t / .8, (I.life + .1 - I.t) / .35)), k = q * q * (3 - 2 * q), l = G.boss.list.filter(e => e.alive), two = l.length > 1, z = 1 + (two ? .22 : .5) * k, fx = l.reduce((a, e) => a + e.x, 0) / l.length, fy = l.reduce((a, e) => a + e.y, 0) / l.length + 40, x = clamp(lerp(240, fx, k), 240 / z, 480 - 240 / z), y = clamp(lerp(360, fy + 60, k), 360 / z, 720 - 360 / z); g.translate(240, 360); g.scale(z, z); g.translate(-x, -y); }
     if (h && Math.abs(h.tilt) > .002) { g.translate(240, 360); g.rotate(h.tilt); g.scale(1 + Math.abs(h.tilt) * 1.5, 1 + Math.abs(h.tilt) * 1.5); g.translate(-240, -360); }
     scene(g, G);

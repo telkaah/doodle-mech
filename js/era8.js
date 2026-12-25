@@ -5,7 +5,7 @@
   const hot = new Map(), core = (c, k = .38) => { const n = c + k; let v = hot.get(n); if (!v) hot.set(n, v = mixHex(c, '#ffffff', k)); return v; };
   const hueOf = hex => { const [r, g, b] = hexRgb(hex), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; if (M < 40 || d / M < .2) return 'white'; let h = M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d; h = (h * 60 + 360) % 360;
     return h < 18 || h >= 338 ? 'red' : h < 47 ? 'amber' : h < 68 ? 'yellow' : h < 168 ? 'green' : h < 200 ? 'cyan' : h < 250 ? 'blue' : 'magenta'; };
-  const hue = hex => C[hueOf(hex)], memoOf = () => { const m = new Map(); return (k, f) => { let v = m.get(k); if (v === undefined) m.set(k, v = f()); return v; }; };
+  const hue = hex => C[hueOf(hex)], memoOf = () => { const m = new Shelf(); return (k, f) => { let v = m.get(k); if (v === undefined) m.set(k, v = f()); return v; }; };
   const poly = (g, p, close = true) => { g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); if (close) g.closePath(); };
   const ngon = (x, y, r, n, rot = 0, ry = r) => { const o = []; for (let i = 0; i < n; i++) { const a = rot + i / n * TAU; o.push(x + Math.cos(a) * r, y + Math.sin(a) * ry); } return o; };
   const flick = t => .93 + .07 * Math.sin(t * 83) * Math.sin(t * 31); // the beam is never quite steady
@@ -69,8 +69,7 @@
   };
   // a cached sprite from a drawing function; hit flashes redraw the lines hotter instead of tinting a block
   const make = (x0, y0, x1, y1, S, n, fps, draw, flat) => {
-    const w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), pic = (i, fl) => { const c = mkCanvas(w * S, h * S), g = c.getContext('2d'); g.scale(S, S); g.translate(-x0, -y0); draw(g, i, fl); return c; }, frames = [];
-    for (let i = 0; i < n; i++) { const c = pic(i, null), store = {}; frames.push(c); if (flat) flashCache.set(c, new Proxy(store, { get(o, k) { if (typeof k !== 'string') return undefined; const col = k.slice(0, 7), amt = +k.slice(7); if (!o[k]) { if (col === '#000000') { const s = mkCanvas(c.width, c.height), q = s.getContext('2d'); q.scale(S, S); q.translate(-x0, -y0); q.globalAlpha = amt; flat(q); o[k] = s; } else o[k] = pic(i, [col, amt]); } return o[k]; } })); }
+    const w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0), pic = (i, fl) => { const c = mkCanvas(w * S, h * S), g = c.getContext('2d'); g.scale(S, S); g.translate(-x0, -y0); draw(g, i, fl); return c; }, frames = onDemand(n, i => { const c = pic(i, null), store = {}; if (flat) flashCache.set(c, new Proxy(store, { get(o, k) { if (typeof k !== 'string') return undefined; const col = k.slice(0, 7), amt = +k.slice(7); if (!o[k]) { if (col === '#000000') { const s = mkCanvas(c.width, c.height), q = s.getContext('2d'); q.scale(S, S); q.translate(-x0, -y0); q.globalAlpha = amt; flat(q); o[k] = s; } else o[k] = pic(i, [col, amt]); } return o[k]; } })); return c; });
     return { frames, fps, px: 1, smooth: true, w, h, ox: -x0, oy: -y0 };
   };
   const PULSE = [1, .86, .97, .8];

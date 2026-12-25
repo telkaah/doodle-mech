@@ -13,12 +13,12 @@ function drawSprite(ctx, s, x, y, o = {}) {
   ctx.drawImage(o.flash ? flashOf(f, o.flash, o.flashAmt || .75) : f, -s.ox, -s.oy, s.w, s.h);
   ctx.restore();
 }
-// A tinted silhouette of a frame, for hit flashes. Cached per frame.
-const flashCache = new WeakMap();
+// A tinted silhouette of a frame, for hit flashes. Cached per frame; FLASHES only keeps count of them (see Shelf in util.js).
+const flashCache = new WeakMap(), FLASHES = new Shelf(true);
 function flashOf(f, color, amt) {
   let m = flashCache.get(f); if (!m) flashCache.set(f, m = {});
   const key = color + amt; if (!m[key]) { const c = mkCanvas(f.width, f.height), g = c.getContext('2d'); g.drawImage(f, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = amt; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); m[key] = c; }
-  return m[key];
+  const c = m[key]; if (!FLASHES.get(c)) FLASHES.set(c, { pic: c, free() { delete m[key]; freeCanvas(c); } }); return c;
 }
 // ---------- rigs in 2D ----------
 // A joint's picture: the era draws the joint's own parts, then every pixel of the era's full picture that shows this joint is copied on top,
@@ -28,12 +28,13 @@ function flashOf(f, color, amt) {
   const path = (g, p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i], p[i + 1]); g.closePath(); };
   const owners = new WeakMap(); // which part each pixel of a full picture belongs to
   window.limbSprite = (pack, R, q) => {
-    let by = cache.get(pack); if (!by) cache.set(pack, by = new Map()); let s = by.get(q.name); if (s) return s;
+    let by = cache.get(pack); if (!by) cache.set(pack, by = new Shelf()); let s = by.get(q.name); if (s) return s;
     const own = pack.sprite(q.name); if (pack.limbs === 'own') { by.set(q.name, own); return own; }
     const all = pack.sprite(R.name), k = all.frames[0].width / all.w, joint = new Set(q.parts), px = pack.px || 1, hard = !all.smooth;
     const parts = MODELS[R.name].parts.map((o, i) => [o, i]).sort((a, b) => a[0].z - b[0].z || a[1] - b[1]).map(o => o[0]);
     const W0 = all.frames[0].width, H0 = all.frames[0].height;
-    const mask = mkCanvas(W0, H0), g = mask.getContext('2d', { willReadFrequently: hard });
+    const n = Math.max(all.frames.length, own.frames.length), b = q.parts.length ? partsBox(q.parts) : [0, 0, 1, 1], pad = 10, X0 = Math.floor((b[0] - pad) / px) * px, Y0 = Math.floor((b[1] - pad) / px) * px, w = Math.ceil((b[2] + pad - X0) / px) * px, h = Math.ceil((b[3] + pad - Y0) / px) * px;
+    const at = o => [Math.round((-o.ox - X0) * k), Math.round((-o.oy - Y0) * k)], [ax, ay] = at(all), mask = mkCanvas(w * k, h * k), mw = mask.width, mh = mask.height, g = mask.getContext('2d', { willReadFrequently: hard }); // everything below happens in the joint's own small window; the full picture sits at ax, ay in it
     if (hard) { // every texel of the full picture belongs to exactly one part: the top one over it, else the nearest (so hand-drawn outlines travel with their limb)
       let own2 = owners.get(all); if (!own2) { own2 = new Array(W0 * H0); const bb = parts.map(o => partsBox([o]));
         for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) {
@@ -41,26 +42,28 @@ function flashOf(f, color, amt) {
           for (let i = 0; i < parts.length; i++) { const q = bb[i], far = Math.max(q[0] - X, X - q[2], q[1] - Y, Y - q[3]); if (far > px && far > nd) continue; const v = sdPoly(parts[i].p, X, Y); if (v < px * .3) top = parts[i]; if (v < nd) { nd = v; near = parts[i]; } }
           own2[y * W0 + x] = top || near;
         } owners.set(all, own2); }
-      const d = g.createImageData(W0, H0); for (let i = 0; i < own2.length; i++) if (joint.has(own2[i])) d.data[i * 4 + 3] = 255;
+      const d = g.createImageData(mw, mh); for (let y = Math.max(0, ay); y < Math.min(mh, H0 + ay); y++) for (let x = Math.max(0, ax); x < Math.min(mw, W0 + ax); x++) if (joint.has(own2[(y - ay) * W0 + x - ax])) d.data[(y * mw + x) * 4 + 3] = 255;
       g.putImageData(d, 0, 0);
     } else {
-      g.setTransform(k, 0, 0, k, all.ox * k, all.oy * k); g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = '#000';
+      g.setTransform(k, 0, 0, k, ax + all.ox * k, ay + all.oy * k); g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = '#000';
       for (const o of parts) { path(g, o.p); if (joint.has(o)) { g.globalCompositeOperation = 'source-over'; g.fill(); } else { g.globalCompositeOperation = 'destination-out'; g.fill(); g.lineWidth = px * 2.2; g.stroke(); } }
     }
-    const n = Math.max(all.frames.length, own.frames.length), b = q.parts.length ? partsBox(q.parts) : [0, 0, 1, 1], pad = 10, X0 = Math.floor((b[0] - pad) / px) * px, Y0 = Math.floor((b[1] - pad) / px) * px, w = Math.ceil((b[2] + pad - X0) / px) * px, h = Math.ceil((b[3] + pad - Y0) / px) * px;
     // Where the joint's own drawing may show: only where it is hidden at rest, or outside the whole model. Never as a rim over the parts below it.
     const me = R.list.indexOf(q), rank = R.order.indexOf(me), lower = new Set(); for (let r = 0; r < rank; r++) for (const o of R.list[R.order[r]].parts) lower.add(o);
     const rim = mkCanvas(w * k, h * k), e = rim.getContext('2d'); e.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k); e.fillStyle = '#000';
     for (const o of parts) if (hard ? !joint.has(o) : lower.has(o)) { path(e, o.p); e.fill(); }
     e.globalCompositeOperation = 'destination-out'; if (!hard) for (const o of parts) if (joint.has(o)) { path(e, o.p); e.fill(); }
-    const frames = []; for (let i = 0; i < n; i++) {
-      const c = mkCanvas(w * k, h * k), t = c.getContext('2d'); t.imageSmoothingEnabled = false; const at = o => [Math.round((-o.ox - X0) * k), Math.round((-o.oy - Y0) * k)]; const f = own.frames[i % own.frames.length]; t.drawImage(f, ...at(own), f.width * k * own.w / f.width, f.height * k * own.h / f.height);
+    const inside = hard ? mkCanvas(mw, mh) : rim, cut = mkCanvas(mw, mh), u = cut.getContext('2d'), frames = [];
+    if (hard) { const u2 = inside.getContext('2d'); u2.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k); for (const o of q.parts) { path(u2, o.p); u2.fill(); } u2.globalCompositeOperation = 'destination-in'; u2.setTransform(1, 0, 0, 1, 0, 0); u2.drawImage(rim, 0, 0); }
+    for (let i = 0; i < n; i++) {
+      const c = mkCanvas(w * k, h * k), t = c.getContext('2d'); t.imageSmoothingEnabled = false; const f = own.frames[i % own.frames.length]; t.drawImage(f, ...at(own), f.width * k * own.w / f.width, f.height * k * own.h / f.height);
       if (hard) { // keep the joint's own drawing only inside its polygons where another part covers it
-        t.globalCompositeOperation = 'destination-in'; const inside = mkCanvas(w * k, h * k), u2 = inside.getContext('2d'); u2.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k); for (const o of q.parts) { path(u2, o.p); u2.fill(); } u2.globalCompositeOperation = 'destination-in'; u2.setTransform(1, 0, 0, 1, 0, 0); u2.drawImage(rim, 0, 0); t.drawImage(inside, 0, 0); t.globalCompositeOperation = 'source-over';
+        t.globalCompositeOperation = 'destination-in'; t.drawImage(inside, 0, 0); t.globalCompositeOperation = 'source-over';
       } else { t.globalCompositeOperation = 'destination-out'; t.drawImage(rim, 0, 0); t.globalCompositeOperation = 'source-over'; }
-      const cut = mkCanvas(W0, H0), u = cut.getContext('2d'); u.drawImage(all.frames[i % all.frames.length], 0, 0); u.globalCompositeOperation = 'destination-in'; u.drawImage(mask, 0, 0); t.drawImage(cut, ...at(all)); frames.push(c);
+      u.globalCompositeOperation = 'copy'; u.drawImage(all.frames[i % all.frames.length], ax, ay); u.globalCompositeOperation = 'destination-in'; u.drawImage(mask, 0, 0); t.drawImage(cut, 0, 0); frames.push(c);
     }
-    s = { frames, fps: all.fps, px, smooth: all.smooth, w, h, ox: -X0, oy: -Y0 }; by.set(q.name, s); return s;
+    for (const c of [mask, rim, inside, cut]) freeCanvas(c); own.spent = q.name !== R.name;
+    s = { frames, fps: all.fps, px, smooth: all.smooth, w, h, ox: -X0, oy: -Y0, free: () => frames.forEach(freeCanvas) }; by.set(q.name, s); return s;
   };
   window.warmRig = (pack, name) => { const R = RIGS[name]; if (!R) return pack.sprite(name); if (pack.live && pack.live.ok()) return pack.live.warm(name); for (const i of R.order) limbSprite(pack, R, R.list[i]); };
   // o: t, rot, scale, alpha, flash (colour), flashAmt, glow (colour), lost (Set of joints to leave out), only (joint index)
@@ -83,7 +86,7 @@ function flashOf(f, color, amt) {
   };
 }
 {
-  const cache = new Map(), memo = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
+  const cache = new Shelf(), memo = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
   const poly = (g, p) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i], p[i + 1]); g.closePath(); };
   const FLAT = {
     name: 'Placeholder', px: .5, fonts: [], fontUrl: '',

@@ -294,7 +294,7 @@ const DETAIL = {
 
 // ---------------------------------------------------------------- sprites
 const ANIM = new Set(['mech', 'jelly', 'tank', 'bomber', 'capsule', 'bolt', 'bigbolt', 'pixel', 'bot_buzz', 'bot_patch', 'bot_zapper', 'bot_magnus']);
-const sprites = new Map();
+const sprites = new Shelf();
 function sprite(name) {
   let s = sprites.get(name); if (s) return s;
   const m = MODELS[name];
@@ -321,7 +321,7 @@ function paint(w, h, fn) {
   }
   g.putImageData(img, 0, 0); return c;
 }
-const bullets = new Map();
+const bullets = new Shelf();
 function bullet(type, color) {
   const key = type + color; let s = bullets.get(key); if (s) return s;
   const c = hex(color), edge = mix(mul(c, .22), [14, 4, 30], .55), deep = mix(mul(c, .74), [70, 20, 150], .2), lite = mix(c, [255, 244, 170], .45), core = mix(c, [255, 255, 244], .9), white = [255, 255, 255];
@@ -444,7 +444,7 @@ function flame(g, x, y, size, time) {
   rows(3, L, '#c8321e'); rows(2, Math.ceil(L * .82), '#ff8a1c'); rows(1.5, Math.ceil(L * .6), '#ffe14a'); rows(1, Math.ceil(L * .34), '#fffdf0');
   for (let i = 0; i < 3; i++) { const u = (time * 3.1 + i * .37 + x * .01) % 1; g.fillStyle = u < .4 ? '#fffdf0' : u < .7 ? '#ffe14a' : '#ff6a1c'; g.fillRect(a - 2 + ((i * 5 + (f >> 2)) % 3 - 1) * 4 * (.4 + u), snap(b + L * 2 + u * 18), 2, u < .5 ? 4 : 2); }
 }
-const bubbles = new Map();
+const bubbles = new Shelf();
 function bubble(r) {
   let fr = bubbles.get(r); if (fr) return fr;
   const R = Math.ceil(r / PX), D = R * 2 + 4; fr = [];
@@ -785,7 +785,7 @@ const PLACE = [
   { n: 9, turn: false, shadow: 5, mute: ['#2c1c2c', .5] }, { n: 3, shadow: 18, alpha: .95, mute: ['#7488bc', .65] }, { n: 10, shadow: 0, cap: '#5a6e96' }, { n: 10, turn: false, scale: .8, mute: ['#48203a', .45] }, { n: 9, turn: false, scale: .8 }
 ];
 const WASH = [['#54464f', .16], ['#1f5478', .1], ['#8a3c48', .12], ['#1a4444', .14], ['#8fb0d4', .1], ['#2c1c2c', .18], ['#7c9cd8', .08], ['#14123c', .08], ['#48203a', .24], ['#10143a', .14]];
-const worlds = new Map();
+const worlds = new Shelf();
 function world(i) {
   let w = worlds.get(i); if (w) return w;
   const T = THEMES[i], L = layer(); WORLD[i](L, T); L.flush();
@@ -818,7 +818,7 @@ function weather(g, i, t) {
 }
 
 // ---------------------------------------------------------------- attacks
-const films = new Map();
+const films = new Shelf();
 const film = (key, n, fn) => { let v = films.get(key); if (!v) films.set(key, v = Array.from({ length: n }, (_, i) => fn(i))); return v; };
 // put a pixel canvas, one canvas pixel = one art pixel, centred on x, y
 const put = (g, c, x, y, z = 1) => g.drawImage(c, snap(x - c.width * PX * z / 2), snap(y - c.height * PX * z / 2), c.width * PX * z, c.height * PX * z);
@@ -914,7 +914,7 @@ const points = (i, test, n, seed, clear = 0) => {
   for (let k = 0; k < n * 25 && out.length < n; k++) { const x = r() * WW | 0, y = r() * WH | 0; if (ok(x, y) && (!clear || ok(x - clear, y) && ok(x + clear, y) && ok(x, y - clear) && ok(x, y + clear))) out.push({ x: x * PX, y: y * PX, ph: r() * 20, s: r() }); }
   return out;
 };
-const scenes = new Map();
+const scenes = new Shelf();
 function scene(i) {
   let v = scenes.get(i); if (v) return v;
   const id = THEMES[i].id, items = [], seed = 800 + i * 19;
@@ -980,7 +980,7 @@ const hash2 = (a, b) => { let n = Math.imul(a + 7, 374761393) + Math.imul(b + 3,
 
 // ---------------------------------------------------------------- HUD
 const FAMILY = '"Silkscreen", monospace';
-const texts = new Map(); // finished strings cached as canvases, so a frame costs one drawImage each
+const texts = new Shelf(true); // finished strings cached as canvases, so a frame costs one drawImage each
 if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { texts.clear(); });
 function textImage(str, size, color) {
   const key = size + color + str; let c = texts.get(key); if (c) return c;
@@ -1002,7 +1002,7 @@ const ICONS = {
   pixel: ['kkkkkkkkk', 'kRRRkBBBk', 'kRWRkBWBk', 'kRRrkBBbk', 'kkkkkkkkk', 'kYYYkGGGk', 'kYWYkGWGk', 'kYYykGGgk', 'kkkkkkkkk']
 };
 const ICOL = { hull: '#ee3654', bomb: '#ff9a20', shield: '#2fb4f8', bolt: '#f8b820', pixel: '#ff4fa3' };
-const pips = new Map();
+const pips = new Shelf();
 function pipImage(kind, full) {
   const key = kind + full; let c = pips.get(key); if (c) return c;
   const R = ramp(full ? ICOL[kind] || '#ffffff' : '#4a4a6a');

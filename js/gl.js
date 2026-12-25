@@ -1,20 +1,20 @@
 // Real-time 3D for the later eras (WebGL2, no libraries). Turns the flat models into solid meshes, poses their joints, lights them and draws a live 3D ground.
 // The plane z = 0 lands exactly on the 2D playfield; higher things lean away from an eye that sits below the middle of the screen, so you see their fronts.
 // A style supplies the shaders: see "3D styles" in CONTRACT.md.
-const GL3 = { quality: 1 };
+const GL3 = { quality: 1, stale: false }; // stale: the context was lost or came back, so pictures made before no longer fit (main.js makes them again)
 {
-  let gl = null, cv = null, dead = false, tried = false, CW = 0, CH = 0, T = null, hdr = false, progs = new Map(), meshes = new Map(), quad, shadow = null;
+  let gl = null, cv = null, dead = false, tried = false, CW = 0, CH = 0, T = null, hdr = false, progs = new Map(), built = new Map(), meshes = new Map(), quad, shadow = null, grid = null;
   const D0 = 1100, EYE = [240, 640], ZN = 320, ZF = -700, SUN = [.42, .5];
   const err = m => { console.error('GL3: ' + m); };
 
   GL3.ok = () => {
-    if (tried) return !!gl && !dead; tried = true;
+    if (tried) return !!gl && !dead && !gl.isContextLost(); tried = true;
     try { cv = mkCanvas(16, 16); gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance' }); } catch { gl = null; }
-    if (!gl) return false; hdr = !!gl.getExtension('EXT_color_buffer_float');
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; }); cv.addEventListener('webglcontextrestored', () => { dead = false; progs = new Map(); meshes = new Map(); T = null; shadow = null; CW = CH = 0; setup(); });
+    if (!gl) return false;
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; fresh(); }); cv.addEventListener('webglcontextrestored', () => { dead = false; progs = new Map(); built = new Map(); meshes = new Map(); T = null; shadow = grid = null; CW = CH = 0; setup(); fresh(); });
     setup(); return true;
   };
-  const setup = () => { quad = gl.createVertexArray(); };
+  const setup = () => { hdr = !!gl.getExtension('EXT_color_buffer_float'); quad = gl.createVertexArray(); }, fresh = () => { GL3.stale = true; for (const s of Shelf.all) s.clear(); if (GL3.onchange) GL3.onchange(); };
 
   // ---------------------------------------------------------------- meshes
   // vertex: position 3, normal 3, colour 3, glow, seed, edge (0 rim .. 1 middle), material (index in 'abcdwg')
@@ -112,16 +112,19 @@ void main(){
 }`;
   const QV = `#version 300 es
 out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
-  const compile = (v, f, label) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(q), n = +(/0:(\d+)/.exec(log) || [])[1]; err(label + ' ' + log + '\n' + s.split('\n').slice(Math.max(0, n - 3), n + 1).join('\n')); return null; } gl.attachShader(p, q); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { err(label + ' ' + gl.getProgramInfoLog(p)); return null; } const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u }; };
+  // A program is started first and asked for its result as late as possible, so the browser can build several side by side. The same source is only built once.
+  const start = (v, f, label) => { const k = v + f; let q = built.get(k); if (q) return q; const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return [h, s]; }); gl.linkProgram(p); built.set(k, q = { p, sh, label, u: null }); return q; };
+  const finish = q => { if (q.u) return q; if (q.bad) return null; const { p, sh, label } = q; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { q.bad = true; if (gl.isContextLost()) return null; for (const [h, s] of sh) if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(h), n = +(/0:(\d+)/.exec(log) || [])[1]; err(label + ' ' + log + '\n' + s.split('\n').slice(Math.max(0, n - 3), n + 1).join('\n')); return null; } err(label + ' ' + gl.getProgramInfoLog(p)); return null; } const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } for (const [h] of sh) gl.deleteShader(h); q.u = u; q.sh = null; return q; };
   const PLAIN = { glsl: `vec4 shade(Surf s, float g){ float l = .35 + .65 * max(0., dot(s.n, sunDir())) * s.shadow; return vec4(s.base * l + s.base * (s.glow + g), 1); } vec4 terrain(Surf s){ return vec4(ramp(s.h / 90. + .5) * (.35 + .65 * max(0., dot(s.n, sunDir())) * s.shadow), 1); } vec4 outline(Surf s){ return vec4(0,0,0,1); }`, post: 'vec4 post(vec2 uv, vec4 c){ return c; }' };
-  const program = style => { let P = progs.get(style); if (P) return P; const G = (window.WORLD3 && WORLD3.glsl) || 'float level(){ return -9999.; } float ground(vec2 p){ return -170. + fbm(p / 90.) * 50.; }';
-    P = { mesh: compile(VS(G), FS(style, G), style.name + ' mesh') || compile(VS(G), FS(PLAIN, G), 'plain'), depth: compile(VS(G), '#version 300 es\nprecision mediump float; out vec4 o; void main(){ o = vec4(1); }', 'depth') };
+  // later = only start it
+  const program = (style, later) => { let P = progs.get(style); if (!P) { const G = (window.WORLD3 && WORLD3.glsl) || 'float level(){ return -9999.; } float ground(vec2 p){ return -170. + fbm(p / 90.) * 50.; }';
     const head = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBloom; uniform vec2 uPx, uMax, uSun; uniform highp int uTheme; uniform float uT, uOpaque; uniform vec4 uView; `, post = p => head + `vec4 col(vec2 u){ return texture(uCol, min(u, uMax - uPx * .5)); } vec4 dat(vec2 u){ return texture(uDat, min(u, uMax - uPx * .5)); } vec4 bloom(vec2 u){ return texture(uBloom, min(u, uMax - uPx * .5)); } float hash(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\n` + p + `\nvoid main(){ vec2 u = uv * uMax; o = post(u, col(u)); }`;
-    P.post = compile(QV, post(style.post || PLAIN.post), style.name + ' post') || compile(QV, post(PLAIN.post), 'plain post');
-    P.bright = compile(QV, head + `void main(){ vec2 u = uv * uMax; vec4 c = vec4(0); for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) c += texture(uCol, min(u + (vec2(x, y) * 2. - 1.) * uPx, uMax - uPx * .5)); c *= .25; float l = max(c.r, max(c.g, c.b)); o = vec4(c.rgb * smoothstep(${(style.bloomFrom || .8).toFixed(3)}, ${((style.bloomFrom || .8) + .5).toFixed(3)}, l), 1); }`, 'bright');
-    P.blur = compile(QV, head + `uniform vec2 uDir; void main(){ vec2 u = uv * uMax; vec4 c = texture(uCol, u) * .227; vec2 d = uDir * uPx; c += (texture(uCol, min(u + d * 1.38, uMax - uPx * .5)) + texture(uCol, u - d * 1.38)) * .316; c += (texture(uCol, min(u + d * 3.23, uMax - uPx * .5)) + texture(uCol, u - d * 3.23)) * .0702; o = c; }`, 'blur');
-    progs.set(style, P); return P; };
+    P = { wait: { mesh: [start(VS(G), FS(style, G), style.name + ' mesh'), () => start(VS(G), FS(PLAIN, G), 'plain')], post: [start(QV, post(style.post || PLAIN.post), style.name + ' post'), () => start(QV, post(PLAIN.post), 'plain post')] } };
+    if (style.shadows !== false) P.wait.depth = [start(VS(G), '#version 300 es\nprecision mediump float; out vec4 o; void main(){ o = vec4(1); }', 'depth')];
+    if (style.bloom) P.wait.bright = [start(QV, head + `void main(){ vec2 u = uv * uMax; vec4 c = vec4(0); for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) c += texture(uCol, min(u + (vec2(x, y) * 2. - 1.) * uPx, uMax - uPx * .5)); c *= .25; float l = max(c.r, max(c.g, c.b)); o = vec4(c.rgb * smoothstep(${(style.bloomFrom || .8).toFixed(3)}, ${((style.bloomFrom || .8) + .5).toFixed(3)}, l), 1); }`, 'bright')], P.wait.blur = [start(QV, head + `uniform vec2 uDir; void main(){ vec2 u = uv * uMax; vec4 c = texture(uCol, u) * .227; vec2 d = uDir * uPx; c += (texture(uCol, min(u + d * 1.38, uMax - uPx * .5)) + texture(uCol, u - d * 1.38)) * .316; c += (texture(uCol, min(u + d * 3.23, uMax - uPx * .5)) + texture(uCol, u - d * 3.23)) * .0702; o = c; }`, 'blur')];
+    progs.set(style, P); }
+    if (!later && P.wait) { for (const k in P.wait) { const [q, spare] = P.wait[k]; P[k] = finish(q) || (spare && finish(spare())); if (!P[k]) dead = true; } P.wait = null; } return dead ? null : P; }; // a graphics driver that cannot build even the plain one: play on without 3D
 
   // ---------------------------------------------------------------- targets
   const tex = (w, h, f, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
@@ -138,14 +141,15 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBl
   function single() { if (T.ss) return T.ss; const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, CW, CH); T.ss = fbo(T.c, T.d); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); T.rb.push(r); T.fb.push(T.ss); return T.ss; }
   const SH = [1024, 1400];
   function shadowMap() { if (shadow) return shadow; const t = tex(...SH, gl.DEPTH_COMPONENT24); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); return shadow = { t, f }; }
-  let grid = null; const GX = 11, GY = 11; // terrain cells in logical px
+  const GX = 11, GY = 11; // terrain cells in logical px
   const gridMesh = () => { if (grid && grid.gl === gl && gl.isVertexArray(grid.vao)) return grid; const nx = 64, ny = 108, v = [], x0 = -10, y0 = -23; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const a = [x + x0, y + y0], b = [a[0] + 1, a[1]], c = [a[0] + 1, a[1] + 1], d = [a[0], a[1] + 1]; for (const p of (x + y) % 2 ? [a, b, c, a, c, d] : [a, b, d, b, c, d]) v.push(p[0], p[1], 0); } const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); return grid = { vao, n: v.length / 3, gl }; };
 
   // ---------------------------------------------------------------- render
   // o: style, items [{ mesh, m, flash, glow, alpha, tint, stick, id }], view [x, y, w, h] in logical px, scale (device px per logical px),
+  //    at [x, y] + keep: put the picture there on the canvas and leave what is already on it (device px, for contact sheets),
   //    world: null | { theme, scroll, shift }, casters (extra items that only throw shadows), lights, t, eye, D, clear. Returns { canvas, w, h } (picture in the top-left corner).
   GL3.render = o => {
-    if (!GL3.ok()) return null; const st = o.style, P = program(st), pw = Math.max(1, Math.round(o.view[2] * o.scale)), ph = Math.max(1, Math.round(o.view[3] * o.scale)); size(pw, ph); shadowMap();
+    if (!GL3.ok()) return null; const st = o.style, P = program(st); if (!P) return null; const [ox, oy] = o.at || [0, 0], pw = Math.max(1, Math.round(o.view[2] * o.scale)), ph = Math.max(1, Math.round(o.view[3] * o.scale)); size(pw, ph); shadowMap();
     const W3 = o.world, themeI = W3 ? W3.theme : o.theme || 0, th = THEMES[themeI], sun = st.sun || SUN, eye = o.eye || st.eye || EYE, D = o.D || st.D || D0, shadows = st.shadows !== false && (W3 || st.selfShadow);
     const common = u => { gl.uniform1f(u.uT, o.t || 0); gl.uniform1f(u.uD, D); gl.uniform2f(u.uEye, eye[0], eye[1]); gl.uniform4f(u.uView, ...o.view); gl.uniform2f(u.uZ, ZN, ZF); gl.uniform1f(u.uScroll, W3 ? W3.scroll : 0); gl.uniform1f(u.uShift, W3 ? W3.shift || 0 : 0); gl.uniform1i(u.uKind, ['ground', 'water', 'lava', 'sky', 'space', 'organic', 'grid'].indexOf(th.kind)); gl.uniform1i(u.uTheme, themeI); gl.uniform3fv(u.uRamp, th.ramp.flatMap(rgb1)); gl.uniform3fv(u.uAcc, rgb1(th.accent)); gl.uniform2f(u.uSunXY, sun[0], sun[1]); if (u.uGrow) gl.uniform1f(u.uGrow, 0); const far = th.kind === 'space' || th.kind === 'sky' ? 1.45 : 1; gl.uniform2f(u.uGrid, GX * far, GY * far); };
     const drawAll = (u, list, full) => { for (const q of list) { if (!q.mesh) continue; gl.uniformMatrix4fv(u.uM, false, q.m); gl.uniform1f(u.uStick, q.stick ? 1 : 0); if (full) { const f = q.flash; gl.uniform4f(u.uFlash, f ? f[0] : 1, f ? f[1] : 1, f ? f[2] : 1, f ? f[3] : 0); gl.uniform1f(u.uGlow, q.glow || 0); gl.uniform1f(u.uAlpha, q.alpha === undefined ? 1 : q.alpha); gl.uniform3fv(u.uTint, q.tint || [1, 1, 1]); gl.uniform1f(u.uId, q.id || 0); } gl.bindVertexArray(q.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, q.mesh.n); } };
@@ -160,11 +164,11 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBl
     if (st.outline && u.uGrow) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.frontFace(gl.CCW); gl.uniform1f(u.uGrow, st.outline); drawAll(u, o.items, true); gl.uniform1f(u.uGrow, 0); gl.disable(gl.CULL_FACE); }
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.SCISSOR_TEST); if (!st.hard) for (const [i, f] of [[0, T.fc], [1, T.fd]]) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, f); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(0, 0, pw, ph, 0, 0, pw, ph, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
-    gl.bindVertexArray(quad); const unit = (i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }, qp = (p, f, w, h, px, y = 0) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, y, w, h); gl.useProgram(p.p); const v = p.u; if (v.uCol) gl.uniform1i(v.uCol, 0); if (v.uDat) gl.uniform1i(v.uDat, 1); if (v.uBloom) gl.uniform1i(v.uBloom, 2); if (v.uPx) gl.uniform2f(v.uPx, px[0], px[1]); if (v.uMax) gl.uniform2f(v.uMax, px[2], px[3]); if (v.uT) gl.uniform1f(v.uT, o.t || 0); if (v.uOpaque) gl.uniform1f(v.uOpaque, W3 ? 1 : 0); if (v.uView) gl.uniform4f(v.uView, ...o.view); if (v.uSun) gl.uniform2f(v.uSun, sun[0], sun[1]); if (v.uTheme) gl.uniform1i(v.uTheme, themeI); return v; }, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(quad); const unit = (i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }, qp = (p, f, w, h, px, x = 0, y = 0) => { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(x, y, w, h); gl.useProgram(p.p); const v = p.u; if (v.uCol) gl.uniform1i(v.uCol, 0); if (v.uDat) gl.uniform1i(v.uDat, 1); if (v.uBloom) gl.uniform1i(v.uBloom, 2); if (v.uPx) gl.uniform2f(v.uPx, px[0], px[1]); if (v.uMax) gl.uniform2f(v.uMax, px[2], px[3]); if (v.uT) gl.uniform1f(v.uT, o.t || 0); if (v.uOpaque) gl.uniform1f(v.uOpaque, W3 ? 1 : 0); if (v.uView) gl.uniform4f(v.uView, ...o.view); if (v.uSun) gl.uniform2f(v.uSun, sun[0], sun[1]); if (v.uTheme) gl.uniform1i(v.uTheme, themeI); return v; }, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
     const full = [1 / CW, 1 / CH, pw / CW, ph / CH], bw = Math.max(1, pw >> 2), bh = Math.max(1, ph >> 2), BW = CW >> 2, BH = CH >> 2, bp = [1 / BW, 1 / BH, bw / BW, bh / BH]; unit(2, T.b1); unit(1, T.d); unit(0, T.c);
     if (st.bloom) { unit(2, null); qp(P.bright, T.f1, bw, bh, full); tri(); for (let i = 0; i < 2; i++) for (const [f, t, d] of [[T.f2, T.b1, [1 + i, 0]], [T.f1, T.b2, [0, 1 + i]]]) { unit(0, t); const v = qp(P.blur, f, bw, bh, bp); gl.uniform2f(v.uDir, d[0], d[1]); tri(); } unit(0, T.c); unit(2, T.b1); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); // or the row past the picture bleeds in as a thin line
-    qp(P.post, null, pw, ph, full, CH - ph); tri(); return { canvas: cv, w: pw, h: ph };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!o.keep) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } // or the row past the picture bleeds in as a thin line
+    qp(P.post, null, pw, ph, full, ox, CH - ph - oy); tri(); return { canvas: cv, w: pw, h: ph };
   };
 
   // ---------------------------------------------------------------- posed models
@@ -192,8 +196,10 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBl
   GL3.scale = ctx => Math.max(.5, (ctx.canvas.width / W) * GL3.quality);
   // A sprite drawn once by the 3D renderer: GL3.snap(style, name, { frames: 12, spin: true, fps, tilt: f => [rx, ry, r], scale, tall }). For shots, pickups, icons.
   GL3.snap = (style, name, o = {}) => {
-    const b = MODELS[name].box, pad = o.pad || 12, k = o.scale || 1, x0 = b[0] * k - pad, y0 = b[1] * k - pad - 6, w = (b[2] - b[0]) * k + pad * 2, h = (b[3] - b[1]) * k + pad * 2 + 6, n = o.frames || 1, S = o.res || 2, frames = [];
-    for (let i = 0; i < n; i++) { const a = i / n, t = o.tilt ? o.tilt(a) : [0, 0, 0], pose = o.pose || (RIGS[name] ? new Float32Array(RIGS[name].list.length * RIG.N) : null), r = GL3.render({ style, items: GL3.pose(name, 0, 0, pose, { rx: t[0], ry: t[1], rot: t[2], scale: k, glow: o.glow ? o.glow(a) : 0 }), view: [x0, y0, w, h], scale: S, t: a, eye: o.eye || [0, 260], D: 1100 }); const c = mkCanvas(w * S, h * S); if (r) c.getContext('2d').drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, c.width, c.height); frames.push(c); }
+    const b = MODELS[name].box, pad = o.pad || 12, k = o.scale || 1, x0 = b[0] * k - pad, y0 = b[1] * k - pad - 6, w = (b[2] - b[0]) * k + pad * 2, h = (b[3] - b[1]) * k + pad * 2 + 6, n = o.frames || 1, S = o.res || 2, frames = [], pw = Math.round(w * S), ph = Math.round(h * S), gap = 2; if (!GL3.ok()) return { frames: [mkCanvas(1, 1)], fps: 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
+    size(Math.min(960, n * (pw + gap)), ph); const across = Math.max(1, Math.floor((CW + gap) / (pw + gap))), sheet = across * Math.max(1, Math.floor((CH + gap) / (ph + gap))); // many frames go on one sheet: copying from the GPU is the slow part
+    const place = i => [i % across * (pw + gap), Math.floor(i / across) * (ph + gap)];
+    for (let i = 0; i < n; i++) { const a = i / n, t = o.tilt ? o.tilt(a) : [0, 0, 0], pose = o.pose || (RIGS[name] ? new Float32Array(RIGS[name].list.length * RIG.N) : null), r = GL3.render({ style, items: GL3.pose(name, 0, 0, pose, { rx: t[0], ry: t[1], rot: t[2], scale: k, glow: o.glow ? o.glow(a) : 0 }), view: [x0, y0, w, h], scale: S, t: a, eye: o.eye || [0, 260], D: 1100, at: place(i % sheet), keep: i % sheet > 0 }); frames.push(mkCanvas(w * S, h * S)); if (r && (i === n - 1 || i % sheet === sheet - 1)) for (let j = i - i % sheet; j <= i; j++) { const [x, y] = place(j % sheet), c = frames[j]; c.getContext('2d').drawImage(r.canvas, x, y, r.w, r.h, 0, 0, c.width, c.height); } }
     return { frames, fps: o.fps || 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
   };
 
@@ -201,5 +207,5 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBl
   GL3.world = style => (ctx, i, scroll, shift, t, scene = {}) => {
     if (!GL3.ok()) return false; const items = WORLD3.items(i, scroll, t), r = GL3.render({ style, items, casters: scene.casters, lights: scene.lights, world: { theme: i, scroll, shift }, view: [0, 0, W, H], scale: GL3.scale(ctx), t, clear: [...rgb1(THEMES[i].ramp[0]), 1] }); if (!r) return false; ctx.imageSmoothingEnabled = true; ctx.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, W, H); return true;
   };
-  GL3.warm = style => { if (GL3.ok()) program(style); };
+  GL3.warm = (...styles) => { if (GL3.ok()) for (const s of styles) program(s, true); };
 }

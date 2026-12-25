@@ -203,7 +203,7 @@
     if (m.base) { const mine = new Set(m.parts); s.globalCompositeOperation = 'destination-out'; for (const q of MODELS[m.base].parts) if (!mine.has(q)) { polyPath(s, q.p); s.fill(); } s.globalCompositeOperation = 'source-over'; }
     g.globalAlpha = .34; g.drawImage(sil, S * u * 1.1, S * u * 1.7); g.globalAlpha = 1;
     s.globalCompositeOperation = 'source-in'; s.fillStyle = PAPER; s.setTransform(1, 0, 0, 1, 0, 0); s.fillRect(0, 0, sil.width, sil.height);
-    g.drawImage(sil, 0, 0);
+    g.drawImage(sil, 0, 0); freeCanvas(sil);
     g.scale(S, S); g.translate(pad - x0, pad - y0);
     const parts = m.parts.slice().sort((a, b) => a.z - b.z);
     parts.forEach((q, i) => {
@@ -217,7 +217,7 @@
     if (DECOR[name]) DECOR[name](g, R, u);
     return { c, w, h, ox: pad - x0, oy: pad - y0 };
   }
-  const sprites = new Map();
+  const sprites = new Shelf();
   const PICKUP = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 };
   const sprite = name => memo(sprites, name, () => {
     const live = PICKUP[name], f = (live ? [0, 1, 2, 3, 4, 5] : [0, 1, 2]).map(i => cutout(name, 2, live ? i % 3 : i));
@@ -232,7 +232,7 @@
   });
 
   // ---------- enemy bullets ----------
-  const bullets = new Map();
+  const bullets = new Shelf();
   function bulletPts(type, r) {
     if (type === 'needle') return [0, -11, 3.6, -3, 3, 7, 0, 10, -3, 7, -3.6, -3];
     if (type === 'shard') return [0, -9.5, 5, -1, 1.5, 8, -4.6, 1.5];
@@ -241,7 +241,7 @@
   }
   const bullet = (type, color) => memo(bullets, type + color, () => {
     const r = BULLET_TYPES[type], s = r * 3 + 10, p = bulletPts(type, r), round = type === 'orb' || type === 'big' || type === 'ring';
-    const frames = [0, 1, 2].map(f => {
+    const frames = onDemand(3, f => {
       const c = mkCanvas(s * 2, s * 2), g = c.getContext('2d'), R = rng(hashStr(type + color) + f * 331);
       g.scale(2, 2); g.translate(s / 2, s / 2); g.lineJoin = g.lineCap = 'round';
       polyPath(g, p); g.strokeStyle = 'rgba(255,253,245,.95)'; g.lineWidth = 5.6; g.stroke();
@@ -260,11 +260,11 @@
   });
 
   // ---------- explosions ----------
-  const booms = new Map();
+  const booms = new Shelf();
   const boom = size => memo(booms, size, () => {
-    const d = [50, 100, 200][size], N = [10, 11, 14][size], S = 2, u = [.9, 1.3, 2.1][size], frames = [];
+    const d = [50, 100, 200][size], N = [10, 11, 14][size], S = 2, u = [.9, 1.3, 2.1][size];
     const word = ['', 'POW!', 'KRAK!'][size];
-    for (let f = 0; f < N; f++) {
+    const frames = onDemand(N, f => {
       const c = mkCanvas(d * S, d * S), g = c.getContext('2d'), k = f / (N - 1), R = rng(91 + size * 13 + (f >> 1) * 7), B = rng(5 + size);
       g.scale(S, S); g.translate(d / 2, d / 2); g.lineCap = g.lineJoin = 'round';
       const grow = 1 - Math.pow(1 - Math.min(1, k * 1.7), 3), fade = 1 - smooth(.62, 1, k), r = d * .4 * (.35 + .65 * grow);
@@ -299,8 +299,8 @@
         g.restore();
         if (size === 2 && k > .25) words(g, 'BAM!', d * .2, d * .24, d * .11, '#2a52c4', .2);
       }
-      frames.push(c);
-    }
+      return c;
+    });
     return { frames, fps: [28, 22, 15.5][size], px: .5, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 };
   });
 
@@ -495,7 +495,7 @@
     if (i === 9) { g.strokeStyle = 'rgba(70,80,170,.36)'; g.lineWidth = 1.6; // circuit traces
       for (let k = 0; k < 16; k++) { const x = 24 + k * 31, y0 = R() * WH, len = 120 + R() * 220, turn = (R() < .5 ? -1 : 1) * 24; wraps(y0, len, y => { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + len * .4); g.lineTo(x + turn, y + len * .4 + 24); g.lineTo(x + turn, y + len); g.stroke(); for (const [a, b] of [[x, y], [x + turn, y + len]]) { g.beginPath(); g.arc(a, b, 4, 0, TAU); g.stroke(); } }); } }
   }
-  const worlds = new Map();
+  const worlds = new Shelf();
   const world = i => memo(worlds, i, () => {
     const T = THEMES[i], L = LOOK[i], dark = L.rule === 'black', R = rng(400 + i * 31);
     const base = mkCanvas(WW * WS, WH * WS), g = base.getContext('2d');
@@ -584,7 +584,7 @@
     else { const l = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1, nx = -(m.y2 - m.y1) / l * m.w / 2, ny = (m.x2 - m.x1) / l * m.w / 2; run(m.x1 + nx, m.y1 + ny, m.x2 + nx, m.y2 + ny); run(m.x2 + nx, m.y2 + ny, m.x2 - nx, m.y2 - ny); run(m.x2 - nx, m.y2 - ny, m.x1 - nx, m.y1 - ny); run(m.x1 - nx, m.y1 - ny, m.x1 + nx, m.y1 + ny); }
     return p;
   };
-  const hatches = new Map();
+  const hatches = new Shelf();
   // a seamless tile of jittery red pencil strokes, drawn once and reused as a fill
   const hatchPat = (g, gap, dir) => memo(hatches, gap + ':' + dir, () => {
     const S = 48, c = mkCanvas(S * 2, S * 2), q = c.getContext('2d'), R = rng(gap * 3 + dir + 5); q.scale(2, 2); if (dir < 0) { q.translate(S, 0); q.scale(-1, 1); }
@@ -617,7 +617,7 @@
   }
 
   // ---------- doodles that move, drawn live over the page ----------
-  const films = new Map();
+  const films = new Shelf();
   // n frames of a small drawing, w x h logical, centred
   const film = (key, w, h, n, fn) => memo(films, key, () => Array.from({ length: n }, (_, i) => { const c = mkCanvas(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2); g.translate(w / 2, h / 2); g.lineCap = g.lineJoin = 'round'; fn(g, i, rng(hashStr(key) + i * 53)); return { c, w, h }; }));
   const stamp = (g, f, x, y, rot = 0, sc = 1) => { if (!rot && sc === 1) return g.drawImage(f.c, x - f.w / 2, y - f.h / 2, f.w, f.h); g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc); g.drawImage(f.c, -f.w / 2, -f.h / 2, f.w, f.h); g.restore(); };
@@ -715,7 +715,7 @@
   const lum = col => col[0] === '#' && col.length === 7 ? hexRgb(col).reduce((a, v, i) => a + v * [.3, .59, .11][i], 0) / 255 : 0;
   // bright colours are pushed towards ink so they stay readable on the white halo
   const inkOf = col => { const l = lum(col); return l > .85 ? INK : l > .42 ? mixHex(col, '#4a1c08', clamp((l - .34) * .95)) : col; };
-  const pips = new Map();
+  const pips = new Shelf();
   function pipArt(size, kind, full) {
     const s = size * 1.3, c = mkCanvas(s * 2, s * 2), g = c.getContext('2d'), R = rng(hashStr(kind)); g.scale(2 * s / 20, 2 * s / 20); g.translate(10, 10); g.lineCap = g.lineJoin = 'round';
     const col = { hull: '#f0384c', bomb: '#4a4e66', shield: '#22a8e8', bolt: '#ffbc1f', pixel: '#ff4fa3' }[kind] || '#888';
@@ -772,7 +772,7 @@
   };
 
   // ---------- title poster ----------
-  const posters = new Map();
+  const posters = new Shelf();
   function layout(w, h) {
     if (w > h * .95) { const u = Math.min(w / 1200, h / 800); return { wide: true, u, mech: [w * .70, h * .66, 5.1 * u], boss: [w * .66, h * .25, 2.0 * u] }; }
     const u = Math.min(w / 390, h / 800);
