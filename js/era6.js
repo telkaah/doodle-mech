@@ -225,7 +225,7 @@ vec3 film(vec3 x){ x *= .92; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) 
 const vec3 SHAFTS[10] = vec3[10](vec3(.34,.17,.09), vec3(.22,.22,.15), vec3(.26,.14,.08), vec3(.34,.24,.11), vec3(.26,.15,.15), vec3(.13,.14,.19), vec3(.20,.10,.05), vec3(0.), vec3(.30,.17,.05), vec3(.26,.26,.08));
 vec4 post(vec2 uv, vec4 c){
   vec2 f = uv / uMax, lp = uView.xy + vec2(f.x, 1. - f.y) * uView.zw; float S = uMax.y / uPx.y / uView.w;
-  vec3 bl = bloom(uv).rgb;
+  vec3 bl = bloom(min(uv, uMax - uPx * 6.)).rgb; // the glow is kept at a lower resolution: closer to the edge it takes in what the sprite before left there
   if (uOpaque > .5) {
     vec3 k = c.rgb + bl * .5;
     // shafts of low sun falling through broken cloud
@@ -389,7 +389,7 @@ out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2)
   const WARN = '#ff3b30';
   function telegraph(g, x1, y1, x2, y2, width, k) {
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return; const h = width / 2, m = 1 - Math.pow(1 - k, 2);
-    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx)); g.fillStyle = WARN; g.globalAlpha = .16 + .1 * k; g.fillRect(0, -h, len, h * 2); g.globalAlpha = .22 + .3 * k; g.fillRect(0, -h * m, len, h * 2 * m); g.globalAlpha = 1;
+    g.save(); g.translate(x1, y1); g.rotate(Math.atan2(dy, dx)); g.fillStyle = '#2a0412'; g.globalAlpha = .4; g.fillRect(0, -h, len, h * 2); g.fillStyle = WARN; g.globalAlpha = .22 + .1 * k; g.fillRect(0, -h, len, h * 2); g.globalAlpha = .22 + .3 * k; g.fillRect(0, -h * m, len, h * 2 * m); g.globalAlpha = 1;
     for (const s of [-1, 1]) { g.fillStyle = DARK; g.globalAlpha = .6; g.fillRect(0, s * h - 1.8, len, 3.6); g.globalAlpha = 1; g.fillStyle = k > .82 ? '#ffffff' : WARN; g.fillRect(0, s * h - .9, len, 1.8); }
     g.fillStyle = '#ffffff'; for (let x = (k * 160) % 40; x < len; x += 40) for (const s of [-1, 1]) g.fillRect(x, s * h - .9, 9, 1.8); g.restore();
   }
@@ -401,8 +401,10 @@ out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2)
     const shape = f => { g.beginPath(); if (m.shape === 'circle') g.arc(m.x, m.y, Math.max(0, m.r * f), 0, TAU); else if (m.shape === 'cone') { g.moveTo(m.x, m.y); g.arc(m.x, m.y, m.r * f, m.ang - m.spread / 2, m.ang + m.spread / 2); g.closePath(); } else { const a = Math.atan2(m.y2 - m.y1, m.x2 - m.x1), n = -Math.sin(a) * m.w / 2 * f, o = Math.cos(a) * m.w / 2 * f; g.moveTo(m.x1 + n, m.y1 + o); g.lineTo(m.x2 + n, m.y2 + o); g.lineTo(m.x2 - n, m.y2 - o); g.lineTo(m.x1 - n, m.y1 - o); g.closePath(); } };
     g.save(); g.lineJoin = 'round';
     if (hit) { shape(1); g.globalAlpha = .75; g.fillStyle = '#fff4e6'; g.fill(); g.globalAlpha = 1; g.strokeStyle = WARN; g.lineWidth = 4; g.stroke(); g.restore(); return; }
-    shape(1); g.globalAlpha = .2 + .1 * k; g.fillStyle = WARN; g.fill(); g.globalAlpha = .34 + .16 * k; shape(k); g.fill(); g.globalAlpha = 1; // the inner shape grows until it fills the outer one
-    shape(k); g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.globalAlpha = .8; g.stroke(); g.globalAlpha = 1; shape(1); g.strokeStyle = rgba(DARK, .65); g.lineWidth = 5; g.stroke(); g.strokeStyle = k > .8 && Math.floor(t * 16) % 2 ? '#ffffff' : WARN; g.lineWidth = 2.4; g.stroke();
+    // the place is darkened first: on the red canyon and the pink sky a red glaze alone cannot be seen. Slanted bars mark it as closed, the inner shape grows until it fills the outer one
+    shape(1); g.globalAlpha = .5; g.fillStyle = '#2a0412'; g.fill(); g.globalAlpha = .26 + .1 * k; g.fillStyle = WARN; g.fill(); g.globalAlpha = .26 + .2 * k; shape(k); g.fill();
+    g.save(); shape(1); g.clip(); const lane = m.shape === 'lane', R = lane ? Math.hypot(m.x2 - m.x1, m.y2 - m.y1) / 2 + m.w : m.r; g.translate(lane ? (m.x1 + m.x2) / 2 : m.x, lane ? (m.y1 + m.y2) / 2 : m.y); g.rotate(-Math.PI / 4); g.globalAlpha = .3 + .15 * k; g.fillStyle = WARN; for (let x = -R + t * 22 % 22; x < R; x += 22) g.fillRect(x, -R, 8, R * 2); g.restore(); g.globalAlpha = 1;
+    shape(k); g.strokeStyle = '#ffffff'; g.lineWidth = 1.2; g.globalAlpha = .8; g.stroke(); g.globalAlpha = 1; shape(1); g.strokeStyle = rgba(DARK, .8); g.lineWidth = 6; g.stroke(); g.strokeStyle = k > .8 && Math.floor(t * 16) % 2 ? '#ffffff' : WARN; g.lineWidth = 3; g.stroke();
     g.setLineDash([10, 22]); g.lineDashOffset = -t * 40; g.strokeStyle = '#ffffff'; g.lineWidth = 1.4; g.stroke(); g.restore();
   }
   function ring(g, x, y, r, color, k) { if (r <= 0 || k <= 0) return; g.save(); const a = g.globalAlpha * Math.min(1, k * 1.5); g.globalAlpha = a * .5; g.strokeStyle = DARK; g.lineWidth = 2 + 5 * k; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.globalAlpha = a; g.strokeStyle = color; g.lineWidth = .8 + 3 * k; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = .5 + 1.2 * k; g.beginPath(); g.arc(x, y, Math.max(0, r - 1.2 * k), 0, TAU); g.stroke(); g.restore(); }

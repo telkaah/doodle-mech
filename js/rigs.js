@@ -21,7 +21,7 @@ let rig;
   const CH = ['x', 'y', 'r', 's', 'sx', 'sy', 'z', 'rx', 'ry', 'g'], N = CH.length, MIRROR = { x: 1, r: 1, ry: 1 }, IX = Object.fromEntries(CH.map((c, i) => [c, i]));
   const centre = p => { let x = 0; for (let i = 0; i < p.length; i += 2) x += p[i]; return x / (p.length / 2); };
   rig = (name, def) => {
-    const base = MODELS[name], jd = def.joints || {}, own = base.parts.map(() => null);
+    const base = MODELS[name], jd = def.joints || {}, own = base.parts.map(q => jd[q.joint] ? q.joint : null); // parts drawn under k.j(name) belong to that joint
     for (const j in jd) for (const i of jd[j].parts || []) own[i] = j;
     if (def.extra) { for (const q of modelParts(def.extra)) { base.parts.push(q); own.push(q.joint || null); } base.box = partsBox(base.parts); }
     if (def.drop) { const gone = new Set(def.drop); base.parts = base.parts.filter((q, i) => !gone.has(i)); for (let i = own.length - 1; i >= 0; i--) if (gone.has(i)) own.splice(i, 1); base.box = partsBox(base.parts); }
@@ -66,7 +66,8 @@ let rig;
       if (st === 'wind') { const f = ease(Math.min(1, k * 1.25)); for (const j in w) { q(j, w[j], f); q(j, { r: Math.sin(t * 61 + j.length) * .035 * k * k, x: Math.sin(t * 73 + j.length * 2) * 1.1 * k * k }); } for (const j of m.lit || []) q(j, { g: k * (.65 + .35 * Math.sin(t * (10 + 30 * k))) }); }
       else if (st === 'hit') { const f = back(k); for (const j in w) q(j, w[j], 1 - f); for (const j in s) q(j, s[j], f); for (const j of m.lit || []) q(j, { g: 1 }); }
       else if (st === 'hold') { for (const j in s) q(j, s[j]); for (const j of m.lit || []) q(j, { g: .7 + .3 * Math.sin(t * 30) }); if (m.live) m.live(q, k, a, t); }
-      else { const f = 1 - ease(k); for (const j in s) q(j, s[j], f); for (const j of m.lit || []) q(j, { g: f * f }); }
+      else { const f = 1 - ease(k); for (const j in s) q(j, s[j], f); for (const j of m.lit || []) q(j, { g: f * f });
+        if (m.live && a.hold > 0) m.live((n, o, v = 1) => q(n, o.r === undefined ? o : { ...o, r: Math.atan2(Math.sin(o.r), Math.cos(o.r)) }, v * f), a.hold, a, t); } // what the hold did fades out too, or a swung lance would be back in one frame; whole turns are not wound back
       if (m.always) m.always(q, st, k, a, t);
     }
     if (e.stun > 0) for (let i = 1; i < R.list.length; i++) { const k = Math.min(1, e.stun); P[i * N + 2] += Math.sin(t * 47 + i * 2.1) * .14 * k; P[i * N] += Math.sin(t * 59 + i) * 3 * k; }

@@ -32,6 +32,7 @@
 .title[data-skin="3"] .r2,.title[data-skin="3"] .r3{padding-right:.12em;background:linear-gradient(#fff,#cfe0f6 38%,#3f5f92 50%,#9fc0ea 58%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .title[data-skin="3"] .r2{background-image:linear-gradient(#ffe9c8,#ffb24a 40%,#8a3a08 52%,#ff9a30 60%,#ffe0a8)}.title[data-skin="3"] .r3{filter:drop-shadow(4px 5px 0 #ff7a14)}
 .title[data-skin="3"] .jp{font-style:normal;clip-path:polygon(0 4%,100% 0,100% 96%,0 100%)}
+.title[data-skin="3"] .track{flex-wrap:nowrap;width:auto}
 .title[data-skin="3"] .r1{color:#93a9dc;-webkit-text-fill-color:#93a9dc;-webkit-text-stroke:0}
 /* 3D: thick yellow plastic */
 .title[data-skin="5"]{--strip:#e8302c;--ls:clamp(52px,min(9vw,17vh),134px)}
@@ -46,7 +47,7 @@
 /* Open world: thin capitals and air */
 .title[data-skin="6"]{--jf:'Zen Kaku Gothic New';--strip:transparent;--kana:#fff;--ls:clamp(38px,min(7vw,14vh),104px)}
 .title[data-skin="6"] .logo{line-height:1.02}
-.title[data-skin="6"] .r1{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:0;opacity:.5}.title[data-skin="6"] .r2{opacity:.75}
+.title[data-skin="6"] .r1{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:0;opacity:.66}.title[data-skin="6"] .r2{opacity:.82}
 .title[data-skin="6"] .jp{border-right:1px solid rgba(255,255,255,.55);font-weight:500;letter-spacing:.12em;width:2em;padding:.2em .7em .2em 0;margin-right:.1em}
 /* Ink: a brushed strip and a seal's red */
 .title[data-skin="7"]{--jf:'Yuji Boku';--strip:#d3121f;--kana:#f5f0e4;--o:#f5f0e4;--ow:1.2px;--ls:clamp(58px,min(10vw,18vh),156px)}

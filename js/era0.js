@@ -776,7 +776,7 @@
   function layout(w, h) {
     if (w > h * .95) { const u = Math.min(w / 1200, h / 800); return { wide: true, u, mech: [w * .70, h * .66, 5.1 * u], boss: [w * .66, h * .25, 2.0 * u] }; }
     const u = Math.min(w / 390, h / 800);
-    return { wide: false, u, mech: [w * .53, h * .37, 3.0 * u], boss: [w * .5, h * .125, 1.2 * u] };
+    return { wide: false, u, mech: [w * .53, h * .345, 2.85 * u], boss: [w * .5, h * .12, 1.15 * u] };
   }
   const big = (name, k) => { const z = Math.max(1, Math.pow(k, .55)); return [0, 1, 2].map(f => cutout(name, k * 2, f, 1 / z * 1.15)); };
   function poster(w, h) {

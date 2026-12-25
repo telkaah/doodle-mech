@@ -195,11 +195,12 @@
   function capsule(g, r, nose, tail) { g.beginPath(); g.arc(0, -nose, r, Math.PI, 0); g.lineTo(r, tail * .35); g.quadraticCurveTo(r * .8, tail * .75, 0, tail); g.quadraticCurveTo(-r * .8, tail * .75, -r, tail * .35); g.closePath(); }
   function bullet(type, color) {
     return memo('b' + type + color, () => {
+      if (color === '#12b5f5') color = '#48dcff'; // the shared cyan is as bright as sea, ice and sky here: lighter, it stands out on all three
       const r = BULLET_TYPES[type], lite = mixHex(color, '#ffffff', .4), deep = mixHex(color, '#2a0048', .42), edge = mixHex(color, '#12001e', .84);
       const make = (w, h, oy, draw) => { const c = mkCanvas(w * S, h * S), g = ctx2(c); g.scale(S, S); g.translate(w / 2, oy); g.lineJoin = 'round'; draw(g); return { frames: [c], fps: 1, px: .5, smooth: true, w, h, ox: w / 2, oy }; };
       // body in two tones, the shade cut hard on the lower right; path(k) draws the shape at scale k
       const body = (g, path, heart) => {
-        path(1); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 4.6; g.stroke(); g.strokeStyle = edge; g.lineWidth = 3.4; g.stroke();
+        path(1); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 5.6; g.stroke(); g.strokeStyle = edge; g.lineWidth = 4.2; g.stroke();
         path(1); g.fillStyle = deep; g.fill(); g.save(); path(1); g.clip(); g.translate(-r * .16, -r * .2); path(1); g.fillStyle = color; g.fill(); g.restore();
         heart(); 
       };
@@ -210,7 +211,7 @@
       if (type === 'shard') return make(r * 2 + 8, r * 3.6 + 9, r * 1.6 + 4.5, g => { const path = () => { g.beginPath(); g.moveTo(0, -r * 1.55); g.lineTo(r * .92, -r * .2); g.lineTo(r * .34, r * .8); g.lineTo(0, r * 2); g.lineTo(-r * .34, r * .8); g.lineTo(-r * .92, -r * .2); g.closePath(); }; body(g, path, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -r * .95); g.lineTo(r * .46, -r * .18); g.lineTo(0, r * .62); g.lineTo(-r * .46, -r * .18); g.fill(); }); });
       const d = r * 2 + 9 + (type === 'star' ? r * .8 : 0);
       const s = make(d, d, d / 2, g => {
-        if (type === 'star') { const path = () => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = -TAU / 4 + i * TAU / 8, q = i % 2 ? r * .58 : r * 1.36; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); }; return body(g, path, () => { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * .46, 0, TAU); g.fill(); }); }
+        if (type === 'star') { const path = () => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = -TAU / 4 + i * TAU / 8, q = i % 2 ? r * .7 : r * 1.42; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); }; return body(g, path, () => { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * .56, 0, TAU); g.fill(); }); }
         const path = () => { g.beginPath(); g.arc(0, 0, r, 0, TAU); g.closePath(); };
         body(g, path, () => {
           if (type === 'ring') { g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, r * .74, 0, TAU); g.arc(0, 0, r * .44, 0, TAU, true); g.fill(); g.fillStyle = edge; g.beginPath(); g.arc(0, 0, r * .44, 0, TAU); g.fill(); return; }
@@ -369,7 +370,7 @@
   function telegraph(g, x1, y1, x2, y2, width, k) {
     const len = Math.hypot(x2 - x1, y2 - y1), h = width / 2;
     g.save(); g.translate(x1, y1); g.rotate(Math.atan2(y2 - y1, x2 - x1));
-    g.fillStyle = `rgba(255,40,80,${.08 + .16 * k})`; g.fillRect(0, -h, len, width);
+    g.fillStyle = `rgba(255,40,80,${.2 + .12 * k})`; g.fillRect(0, -h, len, width);
     g.fillStyle = `rgba(255,70,100,${.2 + .25 * k})`; g.fillRect(0, -h * k, len, width * k);
     for (const s of [-1, 1]) { g.fillStyle = 'rgba(30,0,12,.6)'; g.fillRect(0, s * h - 1.5, len, 3); g.fillStyle = `rgba(255,96,120,${.65 + .35 * k})`; g.fillRect(0, s * h - .6, len, 1.2); }
     g.setLineDash([12, 9]); g.lineDashOffset = -k * 160; g.strokeStyle = 'rgba(40,0,14,.7)'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(len, 0); g.stroke();

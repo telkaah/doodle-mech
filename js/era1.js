@@ -101,7 +101,7 @@
     repair: { oy: 3, rows: ['.WWW', 'WWRR', 'WWRR', 'WRRR', 'WRRR', 'LLRR', '.LLL'] },
     // ----- player shots -----
     shot_pea: { oy: 3, rows: ['.W', 'sW', 'TW', 'TW', 'TT', '.t'] },
-    shot_tracer: { oy: 3, rows: ['W', 'W', 'h', 'Y', 'Y', 'O'] },
+    shot_tracer: { oy: 3, rows: ['o', 'O', 'O', 'O', 'y', 'y'] }, // no white: a white heart belongs to enemy fire alone
     shot_pellet: { oy: 1, rows: ['.o', 'oW', '.O'] },
     shot_rail: { oy: 9, rows: ['.W', '.W', 'vW', 'vS', 'VS', 'vW', 'VS', 'vW', 'VS', 'vW', 'VS', 'vW', 'VS', 'vW', 'VS', '.v', '.V', '.Q'] },
     shot_missile: { oy: 3, rows: ['.R', 'WR', 'LW', 'LW', 'RW', 'R.'], b: { 5: 'RY' } },
@@ -277,14 +277,14 @@
   const sprite = name => { let s = sprites.get(name); if (!s) { const base = MODELS[name].base; s = ART[name] ? handSprite(name) : base && ART[base] ? cutJoint(name) : modelSprite(name); if (PICKUP[name]) s = shine(s); sprites.set(name, s); } return s; };
 
   // ---------------- enemy bullets ----------------
-  // 1 = colour, 2 = light tint, w = white, k = black
+  // 1 = colour, 2 = light tint, w = white, k = black. The rim keeps its colour in both frames and only the heart beats: a bullet that blinks white is lost among stars and snow.
   const SHOT = {
-    orb: [['.11.', '1ww1', '1w21', '.11.'], ['.22.', '2ww2', '2ww2', '.22.']],
-    needle: [['.w.', '.w.', '1w1', '1w1', '1w1', '.1.', '.1.'], ['.w.', '.w.', '2w2', '2w2', '2w2', '.2.', '.1.']],
-    big: [['..1111..', '.122221.', '12wwww21', '12wwww21', '12wwww21', '12wwww21', '.122221.', '..1111..'], ['..2222..', '.211112.', '21wwww12', '21wwww12', '21wwww12', '21wwww12', '.211112.', '..2222..']],
+    orb: [['.11.', '1ww1', '1w21', '.11.'], ['.11.', '12w1', '1ww1', '.11.']],
+    needle: [['.w.', '.w.', '1w1', '1w1', '1w1', '.1.', '.1.'], ['.1.', '.w.', '1w1', '1w1', '121', '.w.', '.1.']],
+    big: [['..1111..', '.122221.', '12wwww21', '12wwww21', '12wwww21', '12wwww21', '.122221.', '..1111..'], ['..1111..', '.112211.', '112ww211', '12wwww21', '12wwww21', '112ww211', '.112211.', '..1111..']],
     star: [['...1...', '...1...', '..1w1..', '11www11', '..1w1..', '...1...', '...1...'], ['1.....1', '.1...1.', '..1w1..', '..www..', '..1w1..', '.1...1.', '1.....1']],
-    ring: [['.1111.', '1wwww1', '1wkkw1', '1wkkw1', '1wwww1', '.1111.'], ['.2222.', '2wwww2', '2wkkw2', '2wkkw2', '2wwww2', '.2222.']],
-    shard: [['..w..', '..w..', '.1w1.', '11w11', '11.11', '1...1'], ['..w..', '..w..', '.2w2.', '22w22', '22.22', '2...2']]
+    ring: [['.1111.', '1wwww1', '1wkkw1', '1wkkw1', '1wwww1', '.1111.'], ['.1111.', '12ww21', '1wkkw1', '1wkkw1', '12ww21', '.1111.']],
+    shard: [['..w..', '..w..', '.1w1.', '11w11', '11.11', '1...1'], ['..1..', '..w..', '.1w1.', '11w11', '11.11', '1...1']]
   };
   const BCOL = { '#ff2f7d': ['#e40058', '#f8a4c0'], '#12b5f5': ['#0078f8', '#a4e4fc'], '#ffb700': ['#f8b800', '#fce0a8'], '#22c55e': ['#00b800', '#b8f818'], '#9b4dff': ['#6844fc', '#d8b8f8'], '#ff6a13': ['#f83800', '#fca044'] };
   const bullets = new Map();
@@ -369,10 +369,11 @@
   };
   const telegraph = (g, x1, y1, x2, y2, width, k) => {
     const flick = Math.floor(k * k * 22) & 1, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w = width / 2;
-    g.fillStyle = flick ? '#fcfcfc' : '#f83800';
-    line(g, x1, y1, x2, y2, k > .6 ? 2 * P : P, P, 8, Math.floor(k * 30));
-    g.fillStyle = flick ? '#f8b800' : '#a81000';
-    for (const s of [-1, 1]) line(g, x1 + nx * w * s, y1 + ny * w * s, x2 + nx * w * s, y2 + ny * w * s, P, P * 2, k > .6 ? 2 : 4, s > 0 ? 1 : 0);
+    const wide = w > 12, beat = Math.floor(k * 14) & 1, at = (o, s, step, skip, phase) => line(g, x1 + nx * o, y1 + ny * o, x2 + nx * o, y2 + ny * o, s, step, skip, phase);
+    // a wide column is filled with dots like marked ground, so its inside can never be taken for a gap between two lines
+    if (wide) { const S = 4 * P, rows = Math.max(1, Math.round(w / S)); for (let i = 1 - rows; i < rows; i++) { const o = i * w / rows, near = Math.abs(o) <= w * k; g.fillStyle = near ? '#f83800' : '#a81000'; at(o, near ? 2 * P : P, S, 2, (i + beat) & 1); } }
+    else { g.fillStyle = flick ? '#fcfcfc' : '#f83800'; line(g, x1, y1, x2, y2, k > .6 ? 2 * P : P, P, 8, Math.floor(k * 30)); }
+    for (const s of [-1, 1]) { if (wide) { g.fillStyle = '#000000'; at(w * s, 4 * P, 2 * P, 0, 0); } g.fillStyle = flick ? '#f8b800' : wide ? '#f83800' : '#a81000'; at(w * s, wide ? 2 * P : P, P * 2, wide ? k > .6 ? 0 : 8 : k > .6 ? 2 : 4, s > 0 ? 1 : 0); }
   };
   const circle = (g, x, y, r, s, gap, test) => {
     const n = Math.max(8, Math.ceil(TAU * r / gap));

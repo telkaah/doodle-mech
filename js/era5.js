@@ -162,7 +162,7 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
   const radial = (g, x0, y0, r0, x1, y1, r1, stops) => { const f = g.createRadialGradient(x0, y0, r0, x1, y1, r1); stops.forEach(([k, c]) => f.addColorStop(k, c)); return f; };
   // a lit billiard ball: light in the middle, full colour round it, dark at the rim away from the sun, one crisp highlight
   const ball = (g, x, y, r, col) => {
-    oval(g, x, y, r, r, radial(g, x - r * .16, y - r * .2, 0, x, y, r, [[0, '#ffffff'], [.3, '#fffbee'], [.46, mixHex(col, '#ffffff', .5)], [.62, col], [.82, mixHex(col, '#1c0438', .2)], [1, mixHex(col, '#1c0438', .62)]]));
+    oval(g, x, y, r, r, radial(g, x - r * .16, y - r * .2, 0, x, y, r, [[0, '#ffffff'], [.38, '#fffbee'], [.52, mixHex(col, '#ffffff', .5)], [.66, col], [.82, mixHex(col, '#1c0438', .2)], [1, mixHex(col, '#1c0438', .62)]]));
     g.lineWidth = r * .1; g.strokeStyle = mixHex(col, '#ffffff', .4); g.beginPath(); g.arc(x, y, r * .84, .12 * Math.PI, .42 * Math.PI); g.stroke(); // light bounced from below
     g.save(); g.translate(x - r * .5, y - r * .54); g.rotate(-.75); oval(g, 0, 0, r * .27, r * .16, '#ffffff'); g.restore();
   };
@@ -177,6 +177,7 @@ vec4 outline(Surf s){ return vec4(.05, .03, .12, 1); }`;
     poly(g, pts.map(p => [p[0] * core, p[1] * core]), '#fffdf4');
   }
   const bullet = (type, color) => once('b' + type + color, () => {
+    if (color === '#12b5f5') color = '#48dcff'; // the shared cyan is as bright as sea, ice and sky here: lighter, it stands out on all three
     const r = BULLET_TYPES[type], R = r + 1.6, long = type === 'needle' || type === 'shard';
     const s = Math.ceil((type === 'needle' ? r * 2.7 : type === 'star' ? r * 1.6 : R) * 2 + 7), S = 4, n = type === 'ring' || type === 'star' ? 12 : 8, frames = [];
     for (let i = 0; i < n; i++) {
@@ -310,7 +311,7 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   function telegraph(g, x1, y1, x2, y2, width, k) {
     const len = Math.hypot(x2 - x1, y2 - y1), h = Math.max(3, width / 2);
     g.save(); g.translate(x1, y1); g.rotate(Math.atan2(y2 - y1, x2 - x1));
-    g.fillStyle = `rgba(255,30,70,${.1 + .2 * k})`; g.fillRect(0, -h, len, h * 2);
+    g.fillStyle = `rgba(255,30,70,${.22 + .16 * k})`; g.fillRect(0, -h, len, h * 2);
     g.fillStyle = `rgba(255,190,40,${.14 + .22 * k})`; g.fillRect(0, -h * k, len, h * 2 * k);
     for (const s of [-1, 1]) { g.fillStyle = 'rgba(28,0,30,.75)'; g.fillRect(0, s * h - 2, len, 4); g.fillStyle = k > .75 ? '#ffe35a' : '#ff3a62'; g.fillRect(0, s * h - 1, len, 2); }
     g.lineJoin = 'miter';

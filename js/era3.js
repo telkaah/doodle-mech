@@ -265,6 +265,7 @@
 
   // ---------------------------------------------------------------- enemy bullets (px 1): cut gems. Flat facets, hot core, dark edge
   const bullet = (type, color) => memo('b' + type + color, () => {
+    if (color === '#12b5f5') color = '#48dcff'; // the shared cyan is as bright as sea, ice and sky here: lighter, it stands out on all three
     const r = BULLET_TYPES[type], col = hexRgb(color), white = [255, 255, 255], dark = mixRgb(col, [6, 0, 16], .86);
     const s = 2 * Math.ceil(type === 'needle' ? 14 : type === 'shard' ? 11 : r + 5), nf = 6;
     const TONES = [mixRgb(col, white, .68), mixRgb(col, white, .28), col, mixRgb(col, [30, 0, 60], .42)];
@@ -362,8 +363,8 @@
   function telegraph(g, x1, y1, x2, y2, w, k) {
     const l = Math.hypot(x2 - x1, y2 - y1) || 1, h = w / 2;
     g.save(); g.translate(x1, y1); g.rotate(Math.atan2(y2 - y1, x2 - x1));
-    g.globalAlpha = .1 + .25 * k; g.fillStyle = '#ff2040'; g.fillRect(0, -h * k, l, w * k);
-    g.globalAlpha = .55 + .45 * k; g.fillStyle = '#ff3552'; g.fillRect(0, -h, l, PX); g.fillRect(0, h - PX, l, PX);
+    g.fillStyle = '#ff2040'; g.globalAlpha = .2 + .1 * k; g.fillRect(0, -h, l, w); g.globalAlpha = .16 + .16 * k; g.fillRect(0, -h * k, l, w * k); // the whole width at once, then a second layer closing in
+    g.globalAlpha = .7 + .3 * k; for (const [q, c] of [[3, '#1c0818'], [1.5, k > .75 ? '#ffe36a' : '#ff3552']]) { g.fillStyle = c; g.fillRect(0, -h - q * PX / 2, l, q * PX); g.fillRect(0, h - q * PX / 2, l, q * PX); }
     for (let d = (k * 90) % 26; d < l - 8; d += 26) { fill(g, [d, -5, d + 7, 0, d, 5, d + 3, 0], '#ff3552'); fill(g, [d + 1, -2, d + 4, 0, d + 1, 2], '#ffd0d0'); }
     g.restore();
   }
@@ -482,11 +483,14 @@
       for (const [x, y] of P) { const M = propMesh(TH.props[r() * 3 | 0], (r() - .5) * (r() < .5 ? 1 : 5), s0 + r() * s1); place(T, M, x, y, { fog: R[1], fogK: .16 }); }
     };
     const ground = o => terrain(T, { seed: i + 3, ...o });
+    // a band of flat facets that follows a line down the whole map: a stream or a road, something to steer by
+    const strip = (mid, w, cols, step = 24) => { for (let y = 0; y < 960; y += step) { const e = (v, q) => { const wy = (v + 960) % 960; return mid(wy) + q * (w + (hash(wy / step | 0, q > 0 ? 7 : 3) - .5) * w * .3); }, a = e(y, -1), b = e(y, 1), c = e(y + step, 1), d = e(y + step, -1), k = y / step | 0; for (const dy of [-960, 0, 960]) { T.z.fill(-1e9); flatTri(T, [a, y + dy, 0], [b, y + dy, 0], [c, y + step + dy, 0], cols[k * 7 % cols.length], k, 2); flatTri(T, [a, y + dy, 0], [c, y + step + dy, 0], [d, y + step + dy, 0], cols[(k * 5 + 1) % cols.length], k + 3, 2); } } };
     const id = TH.id;
     if (id === 'scrapyard') {
       ground({ soft: 1, h: (x, y, n) => fbm(n, x, y) * 70, col: (z, x, y, h) => rampAt(R, fbm(noiseTile(9), x, y) * 1.1 - .2 + h * .25) });
       const junk = [[128, 80, 66], [100, 102, 114], [142, 114, 74], [88, 76, 90], [84, 104, 98]];
-      for (const [x, y] of spots(r, 120, 40)) { const M = [], w = 12 + r() * 30, h = 7 + r() * 18, a = r() * TAU, c = Math.cos(a), s = Math.sin(a); solid(M, box(0, 0, w, h).map(([u, v]) => [u * c - v * s, u * s + v * c]), 0, 2 + r() * 6, junk[r() * 5 | 0], { seed: r() * 30 | 0 }); if (r() < .3) solid(M, circle(0, 0, 4 + r() * 6, 8), 0, 9, junk[1], { disc: true }); place(T, M, x, y, { fog: R[1], fogK: .12 }); }
+      const road = y => 330 + Math.sin(y / 960 * TAU) * 70 + Math.sin(y / 960 * TAU * 2) * 20, rut = mixRgb(R[0], [20, 14, 24], .35); strip(road, 44, [mixRgb(R[2], R[3], .25), mixRgb(R[2], R[3], .4), R[2]]); for (const o of [-20, 20]) strip(y => road(y) + o, 5, [rut, mixRgb(rut, R[1], .4)], 12);
+      for (const [x, y] of spots(r, 120, 40, (x, y) => Math.abs(x - road(y)) > 58)) { const M = [], w = 12 + r() * 30, h = 7 + r() * 18, a = r() * TAU, c = Math.cos(a), s = Math.sin(a); solid(M, box(0, 0, w, h).map(([u, v]) => [u * c - v * s, u * s + v * c]), 0, 2 + r() * 6, junk[r() * 5 | 0], { seed: r() * 30 | 0 }); if (r() < .3) solid(M, circle(0, 0, 4 + r() * 6, 8), 0, 9, junk[1], { disc: true }); place(T, M, x, y, { fog: R[1], fogK: .12 }); }
       props(9);
       for (const [x, y] of spots(r, 5, 190)) { const M = []; solid(M, circle(0, 0, 26, 12), 0, 7, [52, 44, 58], { bevel: 7 }); solid(M, circle(0, 0, 11, 8), 0, 8, [22, 16, 28], { bevel: 2 }); place(T, M, x, y); }
     } else if (id === 'harbour') {
@@ -502,8 +506,9 @@
       ground({ soft: 1, h: (x, y, n) => fbm(n, x, y) * 60, col: (z, x, y, h) => rampAt(R, fbm(noiseTile(11), x, y) * .9 - .15 + h * .12) });
       const greens = [[52, 136, 102], [70, 160, 96], [44, 114, 108], [102, 176, 92]];
       const path_ = y => 256 + Math.sin(y / 960 * TAU) * 130 + Math.sin(y / 960 * TAU * 3) * 30;
+      strip(path_, 38, [mixRgb(R[1], [96, 110, 84], .5), mixRgb(R[1], [84, 98, 80], .4)]); strip(path_, 27, [[36, 106, 134], [40, 112, 140], [34, 101, 130], [45, 118, 144]]);
       for (const [x, y] of spots(r, 190, 30, (x, y) => Math.abs(x - path_(y)) > 46)) { const M = [], s = .7 + r() * .65, c = greens[r() * 4 | 0], a = r(); cone(M, 0, 0, 4, 19 * s, 24 * s, 7, c, a); cone(M, 0, 0, 16 * s, 13.5 * s, 22 * s, 7, mixRgb(c, [170, 230, 150], .16), a + .4); cone(M, 0, 0, 28 * s, 8 * s, 18 * s, 6, mixRgb(c, [190, 240, 170], .28), a); place(T, M, x, y, { fog: R[1], fogK: .12 }); }
-      for (const [x, y] of spots(r, 16, 90, (x, y) => Math.abs(x - path_(y)) < 34)) { const M = []; cone(M, 0, 0, 0, 5, 16 + r() * 8, 5, r() < .4 ? acc : [130, 210, 200], r()); cone(M, 7, 3, 0, 3, 10, 5, [150, 220, 210]); place(T, M, x, y, { fog: R[1], fogK: .25 }); }
+      for (const [x, y] of spots(r, 16, 90, (x, y) => Math.abs(Math.abs(x - path_(y)) - 36) < 7)) { const M = []; cone(M, 0, 0, 0, 5, 16 + r() * 8, 5, [104, 128, 112], r()); cone(M, 7, 3, 0, 3, 10, 5, [120, 142, 124]); place(T, M, x, y, { fog: R[1], fogK: .25 }); }
     } else if (id === 'ice') {
       ground({ soft: 1, h: (x, y, n) => fbm(n, x, y) * 80, col: (z, x, y, h) => rampAt(R, .24 + z / 170 + h * .1) }); light = true; fogC = R[2]; fogK = .1;
       for (let k = 0; k < 7; k++) { let x = r() * 512, y = k * 137 + r() * 60, a = r() * 6; for (let s = 0; s < 9; s++) { const nx = x + Math.cos(a) * 18, ny = y + Math.sin(a) * 18, w = 3.4 - s * .3; for (const dy of [-960, 0, 960]) { T.z.fill(-1e9); flatTri(T, [x - w, y + dy, 0], [x + w, y + dy, 0], [nx, ny + dy, 0], [52, 90, 140], 1, 2, .9); flatTri(T, [x, y - w + dy, 0], [x, y + w + dy, 0], [nx, ny + dy, 0], [52, 90, 140], 1, 2, .9); } x = nx; y = ny; a += (r() - .5) * 1.5; } }
@@ -690,7 +695,7 @@
       for (let f = 0; f < N; f++) {
         const v = a + (c * Math.cos(f / N * TAU) + s * Math.sin(f / N * TAU)) * .7, q = out[f].data;
         if (lava) { if (v > .66) q.set(v > .76 ? [255, 236, 150, 210] : [255, 170, 50, 150], p); else if (v < .3) q.set([80, 10, 20, 120], p); }
-        else if (Math.abs(v - .5) < .028 && (x + y & 1 || v > .5)) q.set([150, 226, 255, 165], p); else if (v > .72) q.set([120, 206, 236, 90], p); else if (v < .27) q.set([8, 22, 66, 100], p);
+        else if (Math.abs(v - .5) < .024 && s > .09 && (x + y & 1 || v > .5)) q.set([140, 216, 246, 110], p); else if (v > .74) q.set([110, 196, 226, 50], p); else if (v < .27) q.set([8, 22, 66, 60], p); // short broken glints: closed outlines all over the sea drowned the bullets
       }
     }
     return out.map(im => { const c = mkCanvas(w, h); c.getContext('2d').putImageData(im, 0, 0); return c; });
@@ -710,7 +715,8 @@
     if (id === 'scrapyard') { add('spin', spread(seed, 5, 180), { model: () => MODEL.fan(), fps: 16 }); add('spin', spread(seed + 1, 3, 250), { model: () => MODEL.radar(), fps: 9 }); lamps(10, '#ffb52e'); add('smoke', spread(seed + 2, 5, 160), { col: '#8a7a86' }); }
     else if (id === 'harbour') { water = flow(i, false); add('spin', spread(seed, 4, 260, 150, 390), { model: () => MODEL.boat(), sail: 1 }); add('spin', spread(seed + 1, 5, 150, 110, 420), { model: () => MODEL.buoy(), bob: 1, col: '#ffdc5a' }); lamps(4, '#ff5a5a', 7); }
     else if (id === 'canyon') { add('spin', spread(seed, 4, 230), { model: () => MODEL.rotor(), fps: 14, post: 1 }); add('spin', spread(seed + 1, 7, 150), { model: () => MODEL.rock('#b5764a', 4, 8), fps: 10, hover: 1 }); add('smoke', spread(seed + 2, 6, 150), { col: '#d8a070' }); }
-    else if (id === 'forest') { add('spin', spread(seed, 9, 120), { model: () => MODEL.crystal('#ff8fc0'), fps: 8, bob: 1, col: '#ff8fc0' }); add('spin', spread(seed + 1, 6, 130), { model: () => MODEL.crystal('#7fe8c8'), fps: 7, bob: 1, col: '#7fe8c8' }); lamps(22, '#c8ff90', 6, { fly: 1 }); }
+    else if (id === 'forest') { add('spin', spread(seed, 5, 180), { model: () => MODEL.crystal('#5a7f86'), fps: 7, bob: 1, col: '#4f9a90' }); // dull stones: bright pink and green ones looked like bullets
+      lamps(22, '#c8ff90', 6, { fly: 1 }); }
     else if (id === 'ice') { add('spin', spread(seed, 4, 220), { model: () => MODEL.radar(), fps: 8 }); add('spin', spread(seed + 1, 8, 120), { model: () => MODEL.crystal('#8fd8ff'), fps: 7, bob: 1, col: '#8fd8ff' }); lamps(6, '#ff6a5a'); }
     else if (id === 'foundry') { water = flow(i, true); add('spin', spread(seed, 6, 170), { model: () => MODEL.fan(), fps: 20 }); lamps(12, '#ff8a2a'); add('smoke', spread(seed + 1, 7, 130), { col: '#5a4050' }); }
     else if (id === 'clouds') { add('spin', spread(seed, 6, 190), { model: () => MODEL.puff(1), par: 1.3, drift: 12, a: .8 }); add('spin', spread(seed + 1, 3, 280), { model: () => MODEL.puff(2), par: 1.75, drift: 26, a: .45 }); add('spin', spread(seed + 2, 2, 320), { model: () => MODEL.balloon('#d8605a'), fps: 3, bob: 1, drift: 7 }); add('spin', spread(seed + 3, 2, 320), { model: () => MODEL.balloon('#e8b84a'), fps: 3, bob: 1, drift: 10 }); add('spin', spread(seed + 4, 4, 210), { model: () => MODEL.rotor(), fps: 22 }); }

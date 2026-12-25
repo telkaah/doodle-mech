@@ -423,7 +423,7 @@ function telegraph(g, x1, y1, x2, y2, width, k) {
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy); if (len < 1) return;
   g.save(); g.translate(snap(x1), snap(y1)); g.rotate(Math.atan2(dy, dx));
   const h = snap(width / 2) * 2, blink = k > .7 && (Math.floor(k * 30) & 1), off = snap((k * 90) % 16);
-  g.globalAlpha = .1 + .2 * k; g.fillStyle = '#ff2a50'; g.fillRect(0, -h / 2, len, h);
+  g.globalAlpha = .22 + .16 * k; g.fillStyle = '#ff2a50'; g.fillRect(0, -h / 2, len, h);
   g.globalAlpha = .65 + .35 * k;
   for (let s = off - 16; s < len; s += 16) { const a = Math.max(0, s); g.fillStyle = '#3a0618'; g.fillRect(a, -h / 2 - 3, 10, 4); g.fillRect(a, h / 2 - 1, 10, 4); g.fillStyle = blink ? '#fff6c0' : '#ff3a5a'; g.fillRect(a + 2, -h / 2 - 2, 8, 2); g.fillRect(a + 2, h / 2, 8, 2); }
   g.fillStyle = blink ? '#fff6c0' : '#ff5a70'; const core = Math.max(2, snap(h * k * .25));
