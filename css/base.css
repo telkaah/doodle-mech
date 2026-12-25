@@ -135,3 +135,8 @@ option{background:#fff;color:#111}
 @media(max-width:760px){.field input[type=checkbox]{width:40px;height:40px}.nextup:not(.is-all):not(.is-part){display:none}#lab .lab-row .chips:has(.chip:nth-child(7)){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#lab .lab-row .chip{min-height:40px}}
 /* Open world: the list ends above the launch button instead of running under it */
 @media(min-width:761px){.menu[data-skin="6"]:not([data-tab=era]):not([data-tab=play]) .list{margin-bottom:68px;padding-bottom:14px}}
+/* what the pixels buy, in the window after a level */
+.offer{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--hot);border-radius:var(--radius)}
+.offer p{margin:0;font-size:15px;line-height:1.3}
+.offer .pair{display:flex;align-items:center;justify-content:center;gap:14px}.offer .pair b{font-size:14px}.offer figure{margin:0;width:88px;text-align:center}.offer canvas{width:76px;height:76px;display:block;margin:0 auto}.offer figcaption{font-size:13px;line-height:1.15;margin-top:2px}
+@media(max-height:520px) and (orientation:landscape){.offer{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:8px}.offer .what,.offer .btn,.offer.is-done p{grid-column:1/-1}.offer canvas{width:48px;height:48px}.offer figure{width:64px}.offer .pair{gap:6px}.offer p{font-size:13px}.offer .btn{min-height:34px;padding-block:4px}.dialog:has(.offer) .verdict{flex-direction:row!important;justify-content:space-between!important;width:100%}}

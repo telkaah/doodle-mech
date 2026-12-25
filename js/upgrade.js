@@ -16,14 +16,14 @@ const Upgrade = {};
     const all = of === 'all', who = all ? 'everything' : CHANNELS[of].name, Who = all ? 'Everything' : who, h = have(), n = stop, E = nb(n), w = { h: `${Who} in ${E}`, p: [], btn: '', price: 0, off: true, note: '', got: null, list: null, news: [] };
     if (n === h + 1) {
       const cost = owed() ? 0 : all ? allCost(n) : ERA_COST[n], ahead = all ? K.filter(c => S.era[c] >= n) : [], free = waiting(), ends = !all && K.every(c => c === of || S.era[c] >= n);
-      w.btn = `Upgrade ${who} to ${E}`; w.price = free ? 0 : cost; w.off = free || S.pixels < cost; if (all || ends) w.news = Unlock.at(n, S);
+      w.btn = all ? `Redraw everything in ${E}` : of === 'sound' ? `Remake the sound in ${E}` : of === 'menu' || of === 'hud' ? `Redraw the ${of === 'hud' ? 'HUD' : 'menus'} in ${E}` : `Redraw the ${who.toLowerCase()} in ${E}`; w.price = free ? 0 : cost; w.off = free || S.pixels < cost; if (all || ends) w.news = Unlock.at(n, S);
       if (all) {
-        if (free || K.every(c => S.era[c] === 1)) w.p.push(`Pixels upgrade the game itself. ${stage() ? 'Take everything at once or pick one part.' : 'You collect them in the levels.'}`); else if (!ahead.length) w.p.push('All eight parts change at once.');
+        if (free || K.every(c => S.era[c] === 1)) w.p.push(`Pixels redraw the game itself. ${stage() ? 'Take everything at once or pick one part.' : 'You collect them in the levels.'}`); else if (!ahead.length) w.p.push('All eight parts change at once.');
         if (ahead.length) w.p.push(`${ahead.length < 3 ? ahead.map(c => CHANNELS[c].name).join(' and ') : ahead.length + ' parts'} ${ahead.length === 1 ? 'is' : 'are'} already there, so this costs ${cost} instead of ${ERA_COST[n] * 8}.`);
         w.list = [`Bonuses in ${E}`, [...(free ? [] : [`${fmt(400 * n)} bolts, once`]), ...K.filter(c => S.era[c] < n).map(c => CHANNELS[c].perk(n))]];
       } else { w.p.push(CHANNELS[of].perk(n)); w.list = ['This part', [CHANNELS[of].d, ...(h ? bonuses(of, h) : []), ...(ends ? [`This finishes ${E}: ${fmt(400 * n)} bolts`] : [])]]; }
       if (free) w.note = 'Free when you clear level 1.'; else if (owed()) w.note = 'The first one is free.'; else if (!w.off) w.note = `You have ${S.pixels} pixel${S.pixels === 1 ? '' : 's'}. ${S.pixels - cost ? `${S.pixels - cost} will be left.` : 'This uses all of them.'}`;
-      else { w.got = S.pixels / cost; const one = Math.min(...K.filter(c => S.era[c] < TOP).map(c => ERA_COST[S.era[c] + 1])); w.note = all && S.pixels >= one ? `You have ${S.pixels} of ${cost}, enough for single parts.` : `You have ${S.pixels} of ${cost}. Elites and bosses drop pixels.`; }
+      else { w.got = S.pixels / cost; const one = Math.min(...K.filter(c => S.era[c] < TOP).map(c => ERA_COST[S.era[c] + 1])); w.note = all && S.pixels >= one ? `You have ${S.pixels} of ${cost}, enough to redraw one part. Pick one in the list.` : `You have ${S.pixels} of ${cost}. Elites and bosses drop pixels.`; }
     } else {
       const now = shown() === n; w.btn = now ? 'Shown now' : `Show ${who} in ${E}`; w.off = now;
       w.p.push(h === TOP && n === TOP ? (all ? 'Every part is finished. Press any era to see the game in it.' : `${who} is finished.`) : now ? (all ? 'The game looks and sounds like this now.' : 'This is what you have now.') : `Free. You keep ${all ? 'every bonus' : 'the bonus'}.`);

@@ -81,3 +81,15 @@
 }
 /* a tablet held upright: the picture gets two thirds of the width, the parts go under it */
 @media(min-width:761px) and (max-width:1060px) and (orientation:portrait){.upg,.upg.stage0{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"eras eras" "look side" "parts parts"}.upg .parts{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:52px;overflow:visible}.upg .pic{max-width:none}.menu[data-skin="6"] .upg{padding-bottom:78px}.menu[data-skin="6"] .upside{margin-bottom:0}}
+/* the big picture of an item takes the room the text leaves, never more */
+@media(min-width:761px) and (min-height:521px){
+.menu:is([data-skin="0"],[data-skin="4"],[data-skin="5"]) .detail .art{container-type:size;min-height:90px;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
+.menu:is([data-skin="0"],[data-skin="4"],[data-skin="5"]) .detail .art canvas{width:min(100cqw,100cqh,340px);height:auto;max-height:none}
+}
+/* a phone on its side: level marks stand over the price so the name keeps its room, and the two buttons share one line */
+@media(max-height:520px) and (orientation:landscape){
+.menu[data-skin] .list .row .rt{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
+.menu[data-skin] .detail h2{font-size:17px}.menu[data-skin] .detail p{font-size:14px;line-height:1.25}
+.menu[data-skin] .detail .act{flex-wrap:nowrap}.menu[data-skin] .detail .act>.btn{flex:1 1 0;min-width:0;min-height:40px;padding:4px 6px;font-size:13px;flex-wrap:wrap;column-gap:6px}
+.menu[data-skin="1"] .detail p{font-size:17px}
+}
