@@ -98,7 +98,7 @@ h1,h2,h3,p{margin:0}
 @keyframes stamp{0%{clip-path:inset(50% 0)}18%,75%{clip-path:inset(0)}100%{clip-path:inset(0 0 100% 0)}}
 @keyframes stampin{0%{transform:scale(2.2)}22%{transform:scale(1)}}
 .side p{font-size:15px;color:var(--dim)}
-@media(prefers-reduced-motion:reduce){.stamp.run,.stamp.run .stamp-in{animation:none}}
+@media(prefers-reduced-motion:reduce){.stamp.run,.stamp.run .stamp-in,.bought{animation:none}}
 /* era test lab: controls beside the playfield, or under it on narrow screens */
 .play.lab-on{grid-template-columns:minmax(290px,350px) auto;justify-content:center;gap:0 14px}
 .lab-on .side,.lab-on .mini-btn{display:none!important}
@@ -131,7 +131,7 @@ option{background:#fff;color:#111}
 .later{padding:4px 12px 14px;opacity:.85}.nextup .say small{display:block;font-size:14px;opacity:.85}.new{font-size:18px}
 @media(max-width:760px){.dialog .rows{grid-template-columns:minmax(0,1fr) auto}.dialog .rows.keys{grid-template-columns:max-content minmax(0,1fr)}.detail{max-height:36vh}.nextup:not(.is-all){min-height:44px}.nextup:not(.is-all) .looks,.nextup:not(.is-all) small,.nextup:not(.is-all) .meter{display:none}}
 /* four looks have no room for a note under each weapon; what you carry says so all the same */
-@media(min-width:761px){.menu:is([data-skin="8"],[data-skin="1"]):is([data-tab=arsenal]) .row.on .nm::after{content:"Equipped";margin-left:10px;font-size:.72em;color:var(--hot)}.menu:is([data-skin="2"],[data-skin="3"])[data-tab=arsenal] .row.on .nm::after{content:"Equipped";display:block;font-size:12px;color:var(--hot)}}
+@media(min-width:761px) and (min-height:521px){.menu:is([data-skin="8"],[data-skin="1"]):is([data-tab=arsenal]) .row.on .nm::after{content:"Equipped";margin-left:10px;font-size:.72em;color:var(--hot)}.menu:is([data-skin="2"],[data-skin="3"])[data-tab=arsenal] .row.on .nm::after{content:"Equipped";display:block;font-size:12px;color:var(--hot)}}
 @media(max-width:760px){.field input[type=checkbox]{width:40px;height:40px}.nextup:not(.is-all):not(.is-part){display:none}#lab .lab-row .chips:has(.chip:nth-child(7)){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#lab .lab-row .chip{min-height:40px}}
 /* Open world: the list ends above the launch button instead of running under it */
 @media(min-width:761px){.menu[data-skin="6"]:not([data-tab=era]):not([data-tab=play]) .list{margin-bottom:68px;padding-bottom:14px}}

@@ -16,12 +16,12 @@ const Shop = {};
   };
 
   // ---------- markup ----------
-  const goal = () => !Build.left(S).length && !S.cleared ? 'Everything is in. Now beat the boss.' : S.cleared ? 'The boss is beaten. Add what is missing to finish the game.' : Build.has('boss', S) ? 'Beat the boss. He drops enough pixels for everything that is missing.' : 'Add parts to your game, one pixel each. Add the boss when you are ready.';
+  const goal = () => !Build.left(S).length && !S.cleared ? 'Everything is in. Now beat the boss.' : S.cleared ? 'The boss is beaten. Add what is missing to finish the game.' : Build.has('boss', S) ? 'Beat the boss. It drops enough pixels for everything that is missing.' : 'Add parts to your game, one pixel each. Add the boss when you are ready.';
   Shop.html = (save, hooks) => {
     S = save; H = hooks; const left = Build.left(S), all = left.length > 0 && S.pixels >= left.length, end = S.cleared > 0;
     return `<div class="shop"><div class="shop-look"><p class="cap"><span>Your game, version ${Build.version(S)}</span></p><div class="pic" id="shop-pic"><canvas aria-label="Your game running"></canvas></div></div>
-      <div class="shop-side"><h2>Upgrade your game</h2><p>${goal()}</p>${Object.entries(Build.GROUPS).map(([n, l]) => `<h3>${n}</h3><div class="adds">${l.map(k => { const p = Build.PARTS[k], on = !!S.base[k]; return `<button class="add ${on ? 'on' : S.pixels ? '' : 'short'}" data-add="${k}" data-k="add-${k}" ${on ? 'disabled' : ''}><canvas class="ic" data-s="${p.icon}"></canvas><b>${p.name}</b><span>${p.d}</span><i>${on ? 'Added' : `<canvas data-s="pixel"></canvas>1`}</i></button>`; }).join('')}</div>`).join('')}</div>
-      <div class="shop-go">${all && left.length > 1 ? `<button class="btn ${end ? 'primary' : ''}" id="addall" data-k="addall">Add all ${left.length} <span class="price"><canvas data-s="pixel"></canvas>${left.length}</span></button>` : ''}${end ? '' : `<button class="btn ${S.pixels && left.length ? '' : 'primary'}" id="shopfly" data-k="shopfly">Play version ${Build.version(S)}</button>`}</div></div>`;
+      <div class="shop-side"><h2>Upgrade your game</h2><p>${goal()}</p>${Object.entries(Build.GROUPS).map(([n, l]) => `<h3>${n}</h3><div class="adds">${l.map(k => { const p = Build.PARTS[k], on = !!S.base[k]; return `<button class="add ${on ? 'on' : S.pixels ? '' : 'short'}" data-add="${k}" data-k="add-${k}" ${on ? 'disabled' : ''}><canvas class="ic" data-s="${p.icon}"></canvas><b>${p.name}</b><span>${p.d}</span><i>${on ? 'Added' : `<canvas data-s="pixel" role="img" aria-label="pixels:"></canvas>1`}</i></button>`; }).join('')}</div>`).join('')}</div>
+      <div class="shop-go">${all && left.length > 1 ? `<button class="btn ${end ? 'primary' : ''}" id="addall" data-k="addall">Add all ${left.length} <span class="price"><canvas data-s="pixel" role="img" aria-label="pixels:"></canvas>${left.length}</span></button>` : ''}${end ? '' : `<button class="btn ${S.pixels && left.length ? '' : 'primary'}" id="shopfly" data-k="shopfly">Play version ${Build.version(S)}</button>`}</div></div>`;
   };
   Shop.bind = again => {
     if (!D && !warm) warm = View.warm(0, copy());

@@ -6,7 +6,7 @@ const Build = {};
   Build.PARTS = {
     sound: { name: 'Sound', d: 'Guns, hits and warnings', icon: 'ico_sound' }, music: { name: 'Music', d: 'A tune for every level', icon: 'ico_static' }, world: { name: 'Background', d: 'A scrapyard to fly over', icon: 'ico_world' }, booms: { name: 'Explosions', d: 'Enemies go out with a bang', icon: 'ico_effects' },
     dash: { name: 'Dash', d: 'Go straight through bullets', icon: 'ico_thruster' }, bomb: { name: 'Bombs', d: 'Clear the whole screen', icon: 'ico_bomb' }, pods: { name: 'Super weapons', d: 'Shoot the gold pod', icon: 'ico_golden' }, settings: { name: 'Settings', d: 'Volume and difficulty', icon: 'ico_menus' },
-    score: { name: 'Score', d: 'Chains, ranks and progress', icon: 'ico_hud' }, foes: { name: 'More enemies', d: 'Four new kinds', icon: 'ico_enemies' }, long: { name: 'Longer level', d: 'Twice the flight', icon: 'ico_slow' }, boss: { name: 'Boss', d: 'Waits at the end', icon: 'boss_compactor' }
+    score: { name: 'Score', d: 'Points, chains and a progress bar', icon: 'ico_hud' }, foes: { name: 'More enemies', d: 'Four new kinds', icon: 'ico_enemies' }, long: { name: 'Longer level', d: 'Twice the flight', icon: 'ico_slow' }, boss: { name: 'Boss', d: 'Waits at the end', icon: 'boss_compactor' }
   };
   const ALL = Object.keys(Build.PARTS);
   Build.has = (k, S) => !!(S.built || (S.base && S.base[k]));

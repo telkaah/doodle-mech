@@ -8,6 +8,7 @@ const Upgrade = {};
   const rest = () => have() < TOP ? have() + 1 : shown() < 0 ? TOP : shown(); // the era a newly picked part opens on
   const target = () => of === 'all' ? Object.fromEntries(K.map(c => [c, stop === floor() + 1 ? (S.era[c] < stop ? stop : S.show[c]) : stop])) : { ...S.show, [of]: stop }, same = () => { const t = target(); return K.every(c => t[c] === S.show[c]); };
   const stage = () => Math.min(2, Math.max(...K.map(c => S.era[c]))); // 0 nothing upgraded yet, 1 only the first era, 2 the full screen
+  const held = (c, h) => c === 'hud' ? Array.from({ length: h }, (_, i) => CHANNELS.hud.perk(i + 1)) : [CHANNELS[c].perk(h)], bonuses = (c, h) => held(c, h).map(p => `Bonus now: ${p}`);
   const owed = () => Unlock.owed(S), waiting = () => !S.cleared; // the first step is a gift for clearing level 1
 
   // ---------- every sentence of the screen, for every state ----------
@@ -20,13 +21,13 @@ const Upgrade = {};
         if (free || K.every(c => S.era[c] === 1)) w.p.push(`Pixels upgrade the game itself. ${stage() ? 'Take everything at once or pick one part.' : 'You collect them in the levels.'}`); else if (!ahead.length) w.p.push('All eight parts change at once.');
         if (ahead.length) w.p.push(`${ahead.length < 3 ? ahead.map(c => CHANNELS[c].name).join(' and ') : ahead.length + ' parts'} ${ahead.length === 1 ? 'is' : 'are'} already there, so this costs ${cost} instead of ${ERA_COST[n] * 8}.`);
         w.list = [`Bonuses in ${E}`, [...(free ? [] : [`${fmt(400 * n)} bolts, once`]), ...K.filter(c => S.era[c] < n).map(c => CHANNELS[c].perk(n))]];
-      } else { w.p.push(CHANNELS[of].perk(n)); w.list = ['This part', [CHANNELS[of].d, ...(h ? [`Bonus now: ${CHANNELS[of].perk(h)}`] : []), ...(ends ? [`This finishes ${E}: ${fmt(400 * n)} bolts`] : [])]]; }
+      } else { w.p.push(CHANNELS[of].perk(n)); w.list = ['This part', [CHANNELS[of].d, ...(h ? bonuses(of, h) : []), ...(ends ? [`This finishes ${E}: ${fmt(400 * n)} bolts`] : [])]]; }
       if (free) w.note = 'Free when you clear level 1.'; else if (owed()) w.note = 'The first one is free.'; else if (!w.off) w.note = `You have ${S.pixels} pixel${S.pixels === 1 ? '' : 's'}. ${S.pixels - cost ? `${S.pixels - cost} will be left.` : 'This uses all of them.'}`;
       else { w.got = S.pixels / cost; const one = Math.min(...K.filter(c => S.era[c] < TOP).map(c => ERA_COST[S.era[c] + 1])); w.note = all && S.pixels >= one ? `You have ${S.pixels} of ${cost}, enough for single parts.` : `You have ${S.pixels} of ${cost}. Elites and bosses drop pixels.`; }
     } else {
       const now = shown() === n; w.btn = now ? 'Shown now' : `Show ${who} in ${E}`; w.off = now;
       w.p.push(h === TOP && n === TOP ? (all ? 'Every part is finished. Press any era to see the game in it.' : `${who} is finished.`) : now ? (all ? 'The game looks and sounds like this now.' : 'This is what you have now.') : `Free. You keep ${all ? 'every bonus' : 'the bonus'}.`);
-      if (h) w.list = all ? ['Your bonuses', K.map(c => CHANNELS[c].perk(S.era[c]))] : ['This part', [CHANNELS[of].d, `Bonus now: ${CHANNELS[of].perk(h)}`]];
+      if (h) w.list = all ? ['Your bonuses', K.flatMap(c => S.era[c] ? held(c, S.era[c]) : [])] : ['This part', [CHANNELS[of].d, ...bonuses(of, h)]];
     }
     if (all && n === h + 1 && (w.news.length || stage() < 2)) w.list = stage() ? [`Also in ${E}`, [`${fmt(400 * n)} bolts, once`, 'The next bonus for every part']] : null;
     w.newest = K.some(c => S.show[c] !== S.era[c]); return w;
@@ -53,7 +54,7 @@ const Upgrade = {};
   addEventListener('resize', draw);
 
   // ---------- markup ----------
-  const price = n => `<span class="price"><canvas data-s="pixel"></canvas>${n}</span>`;
+  const price = n => `<span class="price"><canvas data-s="pixel" role="img" aria-label="pixels:"></canvas>${n}</span>`;
   let tabbing = false; addEventListener('keydown', e => { if (e.key === 'Tab') { tabbing = true; setTimeout(() => { tabbing = false; }); } }, true); // arrows and gamepad pick what they reach; Tab only passes by, or it would change what the buy button buys
   Upgrade.open = () => { stop = null; Upgrade.left = null; }; // coming to the screen: the next era is up, not the one looked at last time
   Upgrade.pick = c => { of = c || 'all'; stop = null; };

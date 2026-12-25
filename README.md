@@ -18,7 +18,7 @@ Open the game's web page, or download this repository and open `index.html`. The
 | Move slowly | Hold Shift | | Trigger |
 | Pause | Esc or P | Pause button | Start |
 
-Guns fire on their own. Only the small core in the mech's chest can be hit.
+Guns fire on their own. Only the small red dot on the mech can be hit.
 
 ## What is in it
 
@@ -29,6 +29,7 @@ Guns fire on their own. Only the small core in the mech's chest can be hit.
 - Then the eras open. The first four also unlock the Arsenal, side systems and Chassis, helpers and field mods, and level replay. Without upgrading, the same things open a level later
 - An upgrade screen where you compare your game with any era you own, or the next one, before you buy
 - Nine eras: Sketch, Vector, 8-bit, 16-bit, 32-bit, 3D, HD, Open world and Ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are raised separately and can be mixed
+- An ending that runs through the whole game again, then the ten levels once more, harder: Overclocked
 - A test lab (main menu, Settings) that shows any mix of eras and triggers any boss attack
 
 Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.

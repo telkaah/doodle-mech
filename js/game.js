@@ -210,7 +210,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   }
   const boltPay = () => 1.15 * Math.pow(1.23, G.li) * (1 + G.rank * .5), bossPay = () => boltPay();
   const pixelPrize = () => { const first = G.rank ? !(S.best[G.li + ':' + G.rank]) : S.cleared <= G.li; return first ? 5 + 2 * G.li : 3; };
-  // ---------- chain: near misses, kills and just-dodges in a row ----------
+  // ---------- chain: near misses, kills and perfect dashes in a row ----------
   const tier = () => G.chain >= 100 ? 3 : G.chain >= 50 ? 2 : G.chain >= 20 ? 1.5 : 1;
   Game.tier = () => tier();
   const chain = n => { const a = tier(); G.chain += n; G.chainT = G.st.chain; G.chainMax = Math.max(G.chainMax, G.chain); if (tier() > a) { note(G.p.x, G.p.y - 54, 'x' + tier(), '#ffc83d'); sfx('tier'); } };
@@ -222,7 +222,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     const p = G.p, max = G.mods.twin ? 2 : 1; if (p.dashes < 1 || p.dashT > 0 || G.state === 'dead' || G.intro) return; const l = Math.hypot(p.vx, p.vy); if (l > 25) { p.dx = p.vx / l; p.dy = p.vy / l; } else { p.dx = 0; p.dy = -1; }
     if (p.dashes === max) p.dashCd = G.st.dash; p.dashes--; p.dashT = .15; p.perfect = false; p.trail = []; sfx('dash'); ring(p.x, p.y, 34, '#8ff3ff');
   }
-  function perfect() { const p = G.p; if (p.perfect) return; p.perfect = true; p.dashT += .08; G.slowmo = .3; p.meter += .2; p.dashCd *= .5; chain(5); G.score += 100; ring(p.x, p.y, 90, '#ffffff'); note(p.x, p.y - 46, 'Just', '#8ff3ff'); sfx('perfect');
+  function perfect() { const p = G.p; if (p.perfect) return; p.perfect = true; p.dashT += .08; G.slowmo = .3; p.meter += .2; p.dashCd *= .5; chain(5); G.score += 100; ring(p.x, p.y, 90, '#ffffff'); note(p.x, p.y - 46, 'Perfect dash', '#8ff3ff'); sfx('perfect');
     if (G.mods.counter) for (const b of G.bullets) if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < 150 * 150) { b.dead = true; if (R() < .6) add({ spr: 'shot_shard', kind: 'home', x: b.x, y: b.y, vx: 0, vy: -200, dmg: 12 * power(), r: 6, turn: 8, v: 520, life: 3 }); } }
   function modDrop(x, y) { if (!G.modsOpen) return; const ids = Object.keys(MODS).filter(k => !G.mods[k] && (k !== 'overload' || G.st.shieldMax)), pick = () => ids.splice(Math.floor(R() * ids.length), 1)[0], pair = {}; [pick(), pick()].forEach((id, i) => { if (id) G.items.push({ kind: 'mod', id, pair, x: clamp(x, 130, W - 130) + (i ? 68 : -68), y, vx: 0, vy: 48, t: 0, r: 26 }); }); }
   function superDrop(x, y) {
@@ -329,7 +329,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (!G) return; const dt = DT, p = G.p; if (G.freeze > 0) { G.freeze -= dt; return; } if (G.slowmo > 0) G.slowmo -= dt; if (G.intro) { G.intro.t += dt; if (input.bomb && G.intro.t > .3) G.intro.skip = true; input = { ...input, bomb: false }; } if (G.hack) Hack.step(G, dt); G.t += dt; G.stateT += dt; G.scroll += (G.state === 'warning' ? 150 : 40) * dt; const alive = G.state !== 'dead';
     G.shake = Math.max(0, G.shake - 24 * dt); G.flash = Math.max(0, G.flash - 1.6 * dt); if (G.banner && (G.banner.t += dt) > G.banner.life) G.banner = null;
     G.beams = []; p.ghosts = null; p.balls = null; p.blades = null; p.field = 0;
-    if (G.proto) { G.bolts = 0; if (G.items.some(i => i.kind === 'bolt')) G.items = G.items.filter(i => i.kind !== 'bolt'); if (G.proto('booms')) { G.booms = []; G.sparks = []; G.rings = []; G.debris = []; G.shake = G.flash = 0; } if (G.proto('bomb')) p.meter = 0; if (G.proto('score')) G.chain = 0; }
+    if (G.proto) { G.bolts = 0; if (G.items.some(i => i.kind === 'bolt')) G.items = G.items.filter(i => i.kind !== 'bolt'); if (G.proto('booms')) { G.booms = []; G.sparks = []; G.rings = G.rings.filter(r => r.color === '#ff4a5c'); G.debris = []; G.shake = G.flash = 0; } if (G.proto('bomb')) p.meter = 0; if (G.proto('score')) G.chain = 0; }
     // tasks
     const tk = G.tasks; G.tasks = []; for (const k of tk) if (runTask(k, dt)) G.tasks.push(k);
     // player movement

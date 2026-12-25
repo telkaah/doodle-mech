@@ -51,7 +51,7 @@ const CHANNELS = {
   effects: { name: 'Effects', icon: 'ico_effects', perk: t => `Explosions erase bullets within ${16 + t * 7} px`, d: 'Explosions, beams and pickups.' },
   world: { name: 'World', icon: 'ico_world', perk: t => `${t * 12}% chance of a bonus super weapon pod`, d: 'Ground, sky and weather.' },
   hud: { name: 'HUD', icon: 'ico_hud', perk: t => ['', 'Chains last a second longer', 'Enemy health bars', 'Near misses count from further out', 'Marks bullets about to hit you', 'Near misses charge bombs 25% faster', 'One more bomb slot', 'Finds weak spots: bosses take 10% more damage', 'Dash recharges 10% faster'][t], d: 'Gauges and side panels.' },
-  menu: { name: 'Menus', icon: 'ico_menus', perk: t => `${t * 4}% off all hardware`, d: 'Title screen and hangar.' },
+  menu: { name: 'Menus', icon: 'ico_menus', perk: t => `${t * 4}% off everything in the Arsenal and Chassis`, d: 'Title screen and hangar.' },
   sound: { name: 'Sound', icon: 'ico_sound', perk: t => `Bombs hit ${t * 20}% harder`, d: 'Music and sound effects.' }
 };
 
@@ -68,7 +68,7 @@ const offerOf = S => {
 const MODS = {
   trail: { name: 'Cutting dash', icon: 'ico_thruster', d: 'Your dash clears bullets and cuts enemies' },
   twin: { name: 'Twin dash', icon: 'ico_coolant', d: 'Two dashes before you recharge' },
-  counter: { name: 'Return fire', icon: 'ico_mirror', d: 'A just-dodge throws nearby bullets back' },
+  counter: { name: 'Return fire', icon: 'ico_mirror', d: 'Dash through a bullet at the last moment to throw the ones around you back' },
   live: { name: 'Live wire', icon: 'ico_graze', d: 'Near misses shock the closest enemy' },
   overload: { name: 'Overload', icon: 'ico_core', d: '+35% damage, no shield' },
   fuse: { name: 'Long fuse', icon: 'ico_bomb', d: 'Bombs slow all bullets for 5 seconds' },
@@ -80,11 +80,11 @@ const MODS = {
 // Super weapons: found in gold pods, last until the level ends. Picking the same one again raises it to level 3.
 const SUPERS = {
   hydra: { name: 'Hydra barrage', icon: 'ico_hydra', d: 'Constant rocket salvos' },
-  giga: { name: 'Giga beam', icon: 'ico_giga', d: 'Wide beam, straight ahead' },
+  giga: { name: 'Giga beam', icon: 'ico_giga', d: 'Wide beam, straight ahead, every few seconds' },
   blackhole: { name: 'Black hole', icon: 'ico_blackhole', d: 'Swallows bullets and enemies' },
   slow: { name: 'Time brake', icon: 'ico_slow', d: 'Slows all enemy bullets' },
   mirror: { name: 'Mirror plating', icon: 'ico_mirror', d: 'Reflects bullets in pulses' },
-  clone: { name: 'Wingmen', icon: 'ico_clone', d: 'Two ghost mechs fire with you' },
+  clone: { name: 'Wingmen', icon: 'ico_clone', d: 'Two ghost mechs fire with you, three at level 3' },
   orbital: { name: 'Orbital strike', icon: 'ico_orbital', d: 'Lasers from above' },
   halo: { name: 'Blade halo', icon: 'ico_halo', d: 'Spinning blades cut bullets' },
   eater: { name: 'Bullet eater', icon: 'ico_eater', d: 'Near misses fire homing shards' },
