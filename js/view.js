@@ -135,6 +135,8 @@ const View = {};
     4: { by: 0, chain: 66, sup: 690, f(g, G, h, p, st) { const n = st.hull + st.shieldMax, w = n * 15; pips(g, h, p, st, 240 - w / 2 + 5, 704, 13, 15); h.bar(g, 200, 690, 80, 3, p.meter, '#ffb52e'); const m = Math.max(st.bombs, p.bombs); bombs(g, h, p, st, 240 - m * 7.5 + 7.5, 678, 12, 15); coins(g, G, h, 466, 704); } }
   };
   PLACE[6] = PLACE[4]; PLACE[7] = PLACE[0];
+  // a line longer than max letters becomes two of about the same length
+  const halves = (s, max) => { let L = [s], best = 1e3; if (s.length <= max) return L; const w = s.split(' '); for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(a.length, b.length); if (m < best) { best = m; L = [a, b]; } } return L; };
   function drawHud(g, G, h, t) {
     const p = G.p, st = G.st, P = PLACE[LINE[eraOf('hud')]] || PLACE[0], by = P.by;
     P.f(g, G, h, p, st);
@@ -142,11 +144,11 @@ const View = {};
     else if (G.state !== 'clear' && !G.boss && !(G.proto && G.proto('score'))) h.bar(g, 160, 12 + by, 160, 4, G.prog, '#ffc83d');
     if (G.chain >= 5) { const x = Game.tier(), y = P.chain + (G.boss && P.chain > 100 ? 42 : 0); h.text(g, String(G.chain), 14, y, 22 + 4 * (x - 1), 'left', x > 1 ? '#ffc83d' : '#ffffff'); if (x > 1) h.text(g, 'x' + x, 14, y + 24, 14, 'left', '#ffc83d'); h.bar(g, 14, y - 14 - 4 * (x - 1), 60, 3, G.chainT / st.chain, '#8ff3ff'); }
     Object.keys(G.mods).forEach((id, i) => { const x = 462 - i * 26; h.panel(g, x - 11, 646, 22, 22); View.icon(g, E('hud'), MODS[id].icon, x, 657, 16); });
-    if (G.tip) { // long tips break near the middle; the panel keeps them readable over anything
-      const s = G.tip, w = s.split(' '), cw = P === PLACE[1] ? 16.6 : P === PLACE[2] ? 13.7 : 10.4; let L = [s]; if (s.length * cw > 300) { let best = 99; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(a.length, b.length); if (m < best) { best = m; L = [a, b]; } } }
-      const pw = Math.min(440, Math.max(...L.map(x => x.length)) * cw + 30), ph = 16 + 22 * L.length; h.panel(g, 240 - pw / 2, 560 - ph / 2, pw, ph); L.forEach((x, i) => h.text(g, x, 240, 560 + (i - (L.length - 1) / 2) * 22, 17, 'center', '#ffffff')); }
+    if (G.tip && G.state === 'play') { // up here it never lies over the mech or the bullets that are close. Long tips break near the middle
+      const cw = P === PLACE[1] ? 16.6 : P === PLACE[2] ? 13.7 : 10.4, L = halves(G.tip, 300 / cw);
+      const pw = Math.min(440, Math.max(...L.map(x => x.length)) * cw + 30), ph = 16 + 22 * L.length; h.panel(g, 240 - pw / 2, 190 - ph / 2, pw, ph); L.forEach((x, i) => h.text(g, x, 240, 190 + (i - (L.length - 1) / 2) * 22, 17, 'center', '#ffffff')); }
     Object.keys(G.supers).forEach((id, i) => { const y = P.sup - i * 28; h.panel(g, 6, y - 13, 26 + G.supers[id] * 7, 26); View.icon(g, E('hud'), SUPERS[id].icon, 19, y, 20); g.fillStyle = LINE[eraOf('hud')] === 7 ? '#f2ede1' : '#ffc83d'; for (let k = 0; k < G.supers[id]; k++) g.fillRect(33 + k * 7, y - 3, 5, 6); });
-    if (G.banner) { const q = G.banner, k = Math.min(1, q.t * 5, (q.life - q.t) * 5), s = Math.min(28, 400 / (q.s.length * .82)); g.save(); g.globalAlpha = k; g.translate(240, 300); g.scale(1, .3 + .7 * k); h.panel(g, -222, -36, 444, 72); h.text(g, q.sub, 0, -17, q.sub.length > 26 ? 12 : 14, 'center', q.warn ? '#ff6a7a' : '#ffc83d'); h.text(g, q.s, 0, 11, s, 'center', '#ffffff'); g.restore(); }
+    if (G.banner) { const q = G.banner, k = Math.min(1, q.t * 5, (q.life - q.t) * 5), s = Math.min(28, 400 / (q.s.length * .82)); g.save(); g.globalAlpha = k; g.translate(240, 300); g.scale(1, .3 + .7 * k); const L = halves(q.sub, P === PLACE[1] ? 34 : P === PLACE[2] ? 40 : 52), up = 16 * (L.length - 1); h.panel(g, -222, -36 - up, 444, 72 + up); L.forEach((x, i) => h.text(g, x, 0, -17 - up + 16 * i, q.sub.length > 26 ? 12 : 14, 'center', q.warn ? '#ff6a7a' : '#ffc83d')); h.text(g, q.s, 0, 11, s, 'center', '#ffffff'); g.restore(); }
     if (p.hull === 1 && G.state !== 'dead' && G.state !== 'clear') { g.strokeStyle = `rgba(255,50,70,${.35 + .25 * Math.sin(t * 6)})`; g.lineWidth = 8; g.strokeRect(2, 2, W - 4, H - 4); }
   }
 

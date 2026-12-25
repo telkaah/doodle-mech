@@ -68,7 +68,7 @@ const offerOf = S => {
 const MODS = {
   trail: { name: 'Cutting dash', icon: 'ico_thruster', d: 'Your dash clears bullets and cuts enemies' },
   twin: { name: 'Twin dash', icon: 'ico_coolant', d: 'Two dashes before you recharge' },
-  counter: { name: 'Return fire', icon: 'ico_mirror', d: 'Dash through a bullet at the last moment to throw the ones around you back' },
+  counter: { name: 'Return fire', icon: 'ico_mirror', d: 'Dash through a bullet to throw nearby ones back' },
   live: { name: 'Live wire', icon: 'ico_graze', d: 'Near misses shock the closest enemy' },
   overload: { name: 'Overload', icon: 'ico_core', d: '+35% damage, no shield' },
   fuse: { name: 'Long fuse', icon: 'ico_bomb', d: 'Bombs slow all bullets for 5 seconds' },
