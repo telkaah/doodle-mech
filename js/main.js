@@ -28,7 +28,7 @@
     Shop.stop(); if (!S.built) li = 0; $('#b-bomb').hidden = !(matchMedia('(pointer:coarse)').matches && Build.has('bomb', S)); $('#play').classList.toggle('bare', !Build.has('world', S)); wake(); const go = () => { Menu.close(); mode = 'load'; over = false; $('#title').hidden = true; $('#menu').hidden = true; $('#play').hidden = false; $('#play').dataset.skin = LINE[S.show.hud]; warming = { it: View.warm(li, S), li, k: 0 }; music('level', li); };
     go();
   };
-  const pause = () => { if (mode !== 'play' || over) return; mode = 'pause'; if (snd) snd.pause(true); Menu.pause(); };
+  const pause = () => { if (mode !== 'play' || over || Game.G.bossDown || Game.G.state === 'clear') return; mode = 'pause'; if (snd) snd.pause(true); Menu.pause(); };
   const resume = () => { Menu.close(); mode = 'play'; last = 0; mouse = null; if (snd) snd.pause(false); };
   // opened from Settings on the title screen, nowhere else
   function openLab() { Shop.stop(); $('#play').classList.remove('bare'); mode = 'lab'; if (snd) snd.setVolume(S.opt.music, S.opt.sfx); Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { look(); volume(); $('#play').hidden = true; mode = 'title'; music('title'); Menu.title(); }); }

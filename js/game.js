@@ -23,10 +23,11 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   // ---------- start ----------
   // opt.boss skips straight to the boss (test lab)
   Game.start = (li, save, opt = {}) => {
-    S = save; const st = Game.stats(S), rank = S.rank || 0, D = [[.8, .78, 2], [1, 1, 0], [1.12, 1.25, 0]][S.opt.diff ?? 1]; st.hull += D[2];
+    // Overclocked is flown with everything bought, so its first levels do not start gentle again: speed and tempo run from level 4 to level 10, and toughness has its own curve
+    S = save; const st = Game.stats(S), rank = S.rank || 0, pl = rank ? 3 + li * 2 / 3 : li, D = [[.8, .78, 2], [1, 1, 0], [1.12, 1.25, 0]][S.opt.diff ?? 1]; st.hull += D[2];
     G = Game.G = {
       li, L: LEVELS[li], quick: !!opt.boss, st, rank, t: 0, scroll: R() * 900, state: 'play', stateT: 0, lvl: li + rank * 3,
-      hp: LEVELS[li].hp * (1 + rank * .9), spd: (.86 + li * .062 + rank * .1) * D[0], haste: (.88 + li * .085 + rank * .15) * D[1], prog: 0,
+      hp: rank ? (9 + LEVELS[li].hp) * (.7 + .3 * rank) : LEVELS[li].hp, spd: (.86 + pl * .062 + rank * .1) * D[0], haste: (.88 + pl * .085 + rank * .15) * D[1], prog: 0,
       p: { model: 'mech', acts: [], kick: 0, vy: 0, x: 240, y: 600, vx: 0, hull: st.hull, shield: st.shieldMax, shieldT: 0, bombs: st.bombs, meter: 0, inv: 2, heat: 0, cd: {}, orbit: [], trail: [], bank: 0, dashT: 0, dashCd: 0, dashes: 1, dx: 0, dy: -1, pend: 0 },
       foes: [], shots: [], bullets: [], items: [], lasers: [], booms: [], sparks: [], rings: [], notes: [], beams: [], arcs: [], holes: [], marks: [], debris: [], fistsOut: 0, bots: [],
       supers: {}, supT: {}, bolts: 0, pixels: 0, kills: 0, grazes: 0, hits: 0, boss: null, bossPhase: 0, banner: null, shake: 0, flash: 0, slow: 1, eraOverride: null, tasks: [], intro: null, freeze: 0, slowmo: 0, mods: {}, chain: 0, chainT: 0, chainMax: 0, chainAt: -9, score: 0, bombsUsed: 0, slowT: 0, buzz: 0, hack: li === 9 ? Hack.fresh() : null
@@ -99,15 +100,16 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   // ---------- enemies ----------
   const make = (...q) => spawn(...q);
   function spawn(type, x, y) {
-    const D = FOES[type], soft = D.mini ? 1 : 1 - .035 * G.li, e = { type, model: type, x, y, x0: x, r: D.r, hp: D.hp * G.hp * soft, v: D.v, move: D.move, vy: D.vy, hold: D.hold || 5, tx: x, ty: D.ty || 110, t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: 1, seed: R() * 6, mini: D.mini, D, acts: [], kick: 0, lean: 0, lx: 0, ly: 1 };
-    if (D.mini) { e.hp = D.hp * G.hp; e.move = 'glide'; }
+    const D = FOES[type], soft = D.mini ? 1 : 1 - .035 * G.li, tough = G.rank ? G.hp * .6 : G.hp, // in Overclocked only the bosses take the full toughness, or small fry become a wall
+      e = { type, model: type, x, y, x0: x, r: D.r, hp: D.hp * tough * soft, v: D.v, move: D.move, vy: D.vy, hold: D.hold || 5, tx: x, ty: D.ty || 110, t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: 1, seed: R() * 6, mini: D.mini, D, acts: [], kick: 0, lean: 0, lx: 0, ly: 1 };
+    if (D.mini) { e.hp = D.hp * tough; e.move = 'glide'; }
     e.max = e.hp; const f = MINIS[type] || FIRE[type]; if (f) e.task = { gen: f(e, api), wait: D.mini ? 1.2 : 0 };
     G.foes.push(e); return e;
   }
   function spawnBoss(B) {
     G.boss = { B, list: [], phase: 0 }; if (B.eras) G.eraOverride = 0;
     for (const s of B.twins ? [-1, 1] : [1]) {
-      const hp = 2300 * (1.1 + .09 * G.li) * G.hp * (B.twins ? .58 : 1) * (B.eras ? 1.35 : 1);
+      const hp = 2300 * (1.1 + .09 * G.li) * G.hp * (G.rank ? 1 : G.L.tough || 1) * (B.twins ? .58 : 1) * (B.eras ? 1.35 : 1);
       const e = { type: 'boss', model: B.model, boss: true, B, x: 240 + (B.twins ? s * 110 : 0), y: -130, tx: 240 + (B.twins ? s * 110 : 0), ty: B.y, r: 60, hp, max: hp, v: 0, move: 'glide', t: 0, delay: 0, alive: true, rot: 0, hit: 0, side: s, seed: 0, phase: 0, inv: 2, task: null, D: {}, acts: [], kick: 0, lean: 0, lx: 0, ly: 1, stun: 0 };
       G.foes.push(e); G.boss.list.push(e); if (RIGS[e.model] && RIGS[e.model].moves.intro) RIG.start(e, 'intro');
     }
@@ -194,7 +196,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (e.boss) {
       G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 1200, true); G.shake = 16; drop(e.x, e.y, 60 * bossPay(), 12); for (let i = 0; i < 7; i++) later(.12 + i * .13, () => { boom(e.x + (R() - .5) * 150, e.y + (R() - .5) * 130, 1); sfx('boom1'); });
       for (const o of G.boss.list) if (o.alive) { o.inv = .6; }
-      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = G.proto ? Build.prize(S, S.pixels + G.pixels + G.items.filter(i => i.kind === 'pixel').length) : pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; if (G.hack) unwind(); }
+      if (!G.boss.list.some(o => o.alive)) { G.p.pend = 0; G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = G.proto ? Build.prize(S, S.pixels + G.pixels + G.items.filter(i => i.kind === 'pixel').length) : pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; if (G.hack) unwind(); }
       return;
     }
     drop(e.x, e.y, e.v * boltPay() * Math.min(1.5, tier()), e.mini ? 8 : e.v > 5 ? 2 : 1);
@@ -251,11 +253,11 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   const blast = (x, y, r, d, size = 0, clear) => { boom(x, y, size); ring(x, y, r, '#ffd37a'); for (const e of G.foes) if (e.alive && touches(e, x, y, r)) hurtFoe(e, d, x, y, true); if (clear) wipe(x, y, r); };
   const MAIN = {
     pea: { cd: .15, f(s, L, m) { const n = L + 1; for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; add({ spr: 'shot_pea', x: s.x + (n === 2 ? o * 36 : o * 13), y: s.y - 26 + Math.abs(o) * 4, vx: o * (n > 3 ? 16 : 0), vy: -680, dmg: (4.6 + L * .35) * m }); } if (L >= 5 && (s.n = (s.n || 0) + 1) % 4 === 0) add({ spr: 'shot_rail', x: s.x, y: s.y - 34, vy: -1000, dmg: 26 * m, pierce: 99, r: 7 }); sfx('shoot'); } },
-    gatling: { cd: .06, f(s, L, m) { const b = L >= 5 ? [-24, -15, 15, 24] : [-19, 19]; s.n = (s.n || 0) + 1; const x = b[s.n % b.length], j = (R() - .5) * .13; add({ spr: 'shot_tracer', x: s.x + x, y: s.y - 28, vx: Math.sin(j) * 780, vy: -780, dmg: (4 + L * 1.75) * m }); if (L >= 3) add({ spr: 'shot_tracer', x: s.x - x, y: s.y - 28, vx: -Math.sin(j) * 780, vy: -780, dmg: (1.5 + L * .7) * m }); sfx('shoot'); } },
+    gatling: { cd: .06, f(s, L, m) { const b = L >= 5 ? [-24, -15, 15, 24] : [-19, 19]; s.n = (s.n || 0) + 1; const x = b[s.n % b.length], j = (R() - .5) * .13; add({ spr: 'shot_tracer', x: s.x + x, y: s.y - 28, vx: Math.sin(j) * 780, vy: -780, dmg: (4.8 + L * 2.1) * m }); if (L >= 3) add({ spr: 'shot_tracer', x: s.x - x, y: s.y - 28, vx: -Math.sin(j) * 780, vy: -780, dmg: (1.5 + L * .7) * m }); sfx('shoot'); } },
     scatter: { cd: .42, f(s, L, m) { const n = 6 + L * 2; for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * (.62 + L * .04) + (R() - .5) * .05, v = 560 + R() * 120; add({ spr: 'shot_pellet', x: s.x, y: s.y - 26, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, dmg: (6.4 + L * 1.1) * m, life: .52 + L * .03, cut: L >= 5 }); } sfx('punch'); } },
-    saw: { cd: .85, f(s, L, m) { const n = 1 + (L >= 2) + (L >= 4); for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; add({ spr: 'shot_saw', kind: 'saw', x: s.x + o * 30, y: s.y - 20, vx: o * 90, vy: -620, dmg: (8 + L * 2.6) * m, pierce: 999, r: L >= 5 ? 20 : 13, scale: L >= 5 ? 1.5 : 1, life: 4, src: s }); } sfx('missile'); } },
+    saw: { cd: .85, f(s, L, m) { const n = 1 + (L >= 2) + (L >= 4); for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; add({ spr: 'shot_saw', kind: 'saw', x: s.x + o * 30, y: s.y - 20, vx: o * 90, vy: -620, dmg: (11 + L * 2.2) * m, pierce: 999, r: L >= 5 ? 20 : 13, scale: L >= 5 ? 1.5 : 1, life: 4, src: s }); } sfx('missile'); } },
     rail: { cd: 1, f(s, L, m) { const n = L >= 3 ? 2 : 1; for (let i = 0; i < n; i++) add({ spr: 'shot_rail', x: s.x + (n > 1 ? i * 38 - 19 : 0), y: s.y - 40, vy: -1300, dmg: (62 + L * 24) / n ** .55 * m, pierce: 99, r: 9, scale: 1.25, frag: L >= 5 }); spark(s.x, s.y - 36, 5, '#b8a6ff', 160, 4); sfx('laser'); } },
-    prism: { tick(s, L, m, dt) { const xs = L >= 5 ? [-1, 0, 1] : [0]; for (const k of xs) beamHit(s.x + k * 8, s.y - 28, -DOWN + k * .2, 5 + L * 2, (58 + L * 27) * m * (L >= 5 ? .55 : 1), 1 + Math.ceil(L / 2), dt, '#6df3ff'); sfx('beam'); } },
+    prism: { tick(s, L, m, dt) { const xs = L >= 5 ? [-1, 0, 1] : [0]; for (const k of xs) beamHit(s.x + k * 8, s.y - 28, -DOWN + k * .2, 5 + L * 2, (40 + L * 45) * m * (L >= 5 ? .48 : 1), 1 + Math.ceil(L / 2), dt, '#6df3ff'); sfx('beam'); } },
     tesla: { cd: .13, f(s, L, m) { let x = s.x, y = s.y - 28; const seen = new Set(); let e = nearest(x, y - 60, 250 + L * 25); if (!e) { zap(x, y, x + (R() - .5) * 60, y - 70 - R() * 60, '#c9a6ff'); return; } for (let i = 0; e && i < 1 + L; i++) { zap(x, y, e.x, e.y, '#c9a6ff'); hurtFoe(e, (8.5 + L * 2.6) * m * Math.pow(.8, i), e.x, e.y); if (L >= 5) wipe(e.x, e.y, 30); seen.add(e); x = e.x; y = e.y; e = nearest(x, y, 150, seen); } sfx('zap'); } }
   };
   // A beam that stops after `pierce` enemies. Damage is per second.
@@ -285,7 +287,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   // Super weapons, L 1..3. Damage grows with the level number so they stay super.
   const power = () => 1 + G.li * .42;
   const SUPER = {
-    hydra(p, L, dt, tick) { if (tick('hyd', 1.25 - L * .15)) { const n = 5 + L * 2; for (let i = 0; i < n; i++) missile(p.x, p.y, -DOWN + (i - (n - 1) / 2) * .3, 13 * power(), { boomR: 26 }); sfx('missile'); } },
+    hydra(p, L, dt, tick) { if (tick('hyd', 1.25 - L * .15)) { const n = 5 + L * 2; for (let i = 0; i < n; i++) missile(p.x, p.y, -DOWN + (i - (n - 1) / 2) * .3, 9 * power(), { boomR: 26 }); sfx('missile'); } },
     giga(p, L, dt, tick) { if (p.giga > 0) { p.giga -= dt; beamHit(p.x, p.y - 34, -DOWN, 46 + L * 14, 190 * power() * (.8 + L * .2), 99, dt, '#ff9ad5', true); G.shake = Math.max(G.shake, 2.5); sfx('beam'); } else if (tick('gig', 7 - L)) { p.giga = 1.5 + L * .3; sfx('laser'); } },
     blackhole(p, L, dt, tick) { if (tick('hol', 8.5 - L * 1.2)) { G.holes.push({ x: p.x, y: p.y - 60, t: 0, life: 3 + L * .5, r: 26 + L * 8 }); sfx('phase'); } },
     slow() { }, // read by the bullet step
@@ -317,7 +319,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
   // Omega is gone: the picture falls back through all the eras to the first page, then the player's own look returns. Never faster than three changes a second.
   function unwind() { const step = (at, n) => later(at, () => { G.eraOverride = n; Hack.burst(G.hack, 'mosaic', .3); sfx(n === null ? 'upgrade' : 'pixel'); }); G.p.inv = 9; let at = .3; for (let n = ERA_NAMES.length - 2; n >= 0; n--) { step(at, n); at += at < 1.1 ? .25 : .34; } step(at + .3, null); }
   function finish() {
-    if (G.state === 'clear') return; G.state = 'clear'; G.stateT = 0; for (const i of G.items) if (i.kind === 'pixel') G.pixels++; else if (i.kind === 'bolt') G.bolts += i.v; G.items = []; sfx('clear'); if (window.Sound && !Game.silent && !Game.tune) window.Sound.music('clear');
+    if (G.state === 'clear' || G.state === 'dead') return; G.state = 'clear'; G.stateT = 0; for (const i of G.items) if (i.kind === 'pixel') G.pixels++; else if (i.kind === 'bolt') G.bolts += i.v; G.items = []; sfx('clear'); if (window.Sound && !Game.silent && !Game.tune) window.Sound.music('clear');
     G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.p.bombs * 15 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.proto) { G.bonus = G.bossDown ? 700 : 0; if (!G.bossDown && Build.left(S).length) G.pixels = Math.max(G.pixels, Build.PAY); } else if (G.flawless) G.pixels++;
   }
 

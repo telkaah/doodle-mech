@@ -95,17 +95,18 @@ const SUPERS = {
 
 // Waves: "type formation+count wait". v = wedge, l = line, s = scattered stream, c = centre column,
 // a/b = sweep in from left/right, h = hovering spread. "mini x", "boss" and "pod" are special.
+// hp scales enemies and the boss; tough stretches only the boss fight (Normal flights; Overclocked has its own curve in game.js).
 const LEVELS = [
   { boss: 'compactor', hp: 1, waves: 'drone v5 3|drone l4 3.5|drone a5 1.5|drone b5 3.5|dart s5 3|pod 1|wasp h3 4|drone v7 3|dart s7 3|tank l2 4|mini mini_gunship|pod 1|drone a6 .8|drone b6 3|wasp h4 3|tank l3 2|dart s8 4' },
   { boss: 'anchor', hp: 1.45, waves: 'drone a6 1|drone b6 3|wasp h4 3.5|mine s6 3|pod 1|bomber c1 3|dart s8 3|drone v7 3|jelly h3 4|mini mini_crab|pod 1|mine s8 2|wasp a5 1|wasp b5 3.5|bomber l2 3|drone l6 3|dart s8 3' },
-  { boss: 'scorpion', hp: 2.05, waves: 'tank l3 2|dart s8 3|snake c7 4|pod 1|drone v7 2|sniper h2 5|tank l3 1|wasp h4 4|spinner h1 5|mini mini_crab|pod 1|snake c9 4|dart a7 1|dart b7 3|sniper h3 4|bomber l2 3|drone v9 3' },
-  { boss: 'mantis', hp: 2.9, waves: 'wasp a6 1|wasp b6 3|splitter l3 4|pod 1|jelly h4 4|snake c8 3|weaver a2 4|drone v9 3|splitter s5 4|mini mini_eye|pod 1|spinner h2 4|wasp h6 4|weaver b2 2|jelly h4 3|dart s12 3' },
-  { boss: 'cryo', hp: 4, waves: 'sniper h2 2|drone l6 3|mine s8 3|pod 1|spinner h2 5|bomber l2 2|dart s10 3|weaver a3 4|tank l4 3|mini mini_gunship|pod 1|sniper h4 4|splitter s6 3|spinner h2 2|wasp a7 1|wasp b7 4' },
-  { boss: 'furnace', hp: 6, waves: 'mine s10 2|bomber l3 4|tank l4 3|pod 1|splitter l4 3|dart a8 1|dart b8 3|spinner h3 5|mine s12 3|mini mini_crab|pod 1|bomber v5 4|tank l4 2|sniper h3 4|weaver a3 3|splitter s8 4' },
-  { boss: 'valkyrie', hp: 8.4, waves: 'dart s12 2|weaver a3 2|weaver b3 4|pod 1|jelly h5 3|wasp v9 3|spinner h3 5|drone a10 1|drone b10 3|mini mini_eye|pod 1|sniper h4 3|dart s14 3|bomber l3 3|weaver a4 3|jelly h6 4' },
-  { boss: 'satellite', hp: 11.5, waves: 'mine s14 3|sniper h3 3|spinner h3 4|pod 1|snake c10 3|bomber l3 3|weaver a3 1|weaver b3 4|mini mini_gunship|pod 1|mine s12 1|dart s12 3|spinner h4 5|snake c12 3|sniper h5 5' },
-  { boss: 'hive', hp: 15, waves: 'wasp a8 .5|wasp b8 3|jelly h6 4|splitter s8 3|pod 1|snake c12 3|wasp v11 3|spinner h3 4|dart s16 3|mini mini_eye|pod 1|splitter l5 2|jelly h6 3|weaver a4 2|wasp h8 3|snake c14 4' },
-  { boss: 'omega', hp: 19, waves: 'drone v11 2|sniper h4 3|weaver a3 1|weaver b3 4|pod 1|spinner h4 4|bomber v5 4|snake c12 3|mini mini_gunship|pod 1|dart s18 3|splitter s8 3|jelly h6 3|mini mini_crab|pod 1|spinner h4 2|sniper h5 4' }
+  { boss: 'scorpion', hp: 2.05, tough: 1.5, waves: 'tank l3 2|dart s8 3|snake c7 4|pod 1|drone v7 2|sniper h2 5|tank l3 1|wasp h4 4|spinner h1 5|mini mini_crab|pod 1|snake c9 4|dart a7 1|dart b7 3|sniper h3 4|bomber l2 3|drone v9 3' },
+  { boss: 'mantis', hp: 2.9, tough: 1.6, waves: 'wasp a6 1|wasp b6 3|splitter l3 4|pod 1|jelly h4 4|snake c8 3|weaver a2 4|drone v9 3|splitter s5 4|mini mini_eye|pod 1|spinner h2 4|wasp h6 4|weaver b2 2|jelly h4 3|dart s12 3' },
+  { boss: 'cryo', hp: 4, tough: 2, waves: 'sniper h2 2|drone l6 3|mine s8 3|pod 1|spinner h2 5|bomber l2 2|dart s10 3|weaver a3 4|tank l4 3|mini mini_gunship|pod 1|sniper h4 4|splitter s6 3|spinner h2 2|wasp a7 1|wasp b7 4' },
+  { boss: 'furnace', hp: 6, tough: 2, waves: 'mine s10 2|bomber l3 4|tank l4 3|pod 1|splitter l4 3|dart a8 1|dart b8 3|spinner h3 5|mine s12 3|mini mini_crab|pod 1|bomber v5 4|tank l4 2|sniper h3 4|weaver a3 3|splitter s8 4' },
+  { boss: 'valkyrie', hp: 8.4, tough: 1.3, waves: 'dart s12 2|weaver a3 2|weaver b3 4|pod 1|jelly h5 3|wasp v9 3|spinner h3 5|drone a10 1|drone b10 3|mini mini_eye|pod 1|sniper h4 3|dart s14 3|bomber l3 3|weaver a4 3|jelly h6 4' },
+  { boss: 'satellite', hp: 11.5, tough: 1.15, waves: 'mine s14 3|sniper h3 3|spinner h3 4|pod 1|snake c10 3|bomber l3 3|weaver a3 1|weaver b3 4|mini mini_gunship|pod 1|mine s12 1|dart s12 3|spinner h4 5|snake c12 3|sniper h5 5' },
+  { boss: 'hive', hp: 15, tough: 1.15, waves: 'wasp a8 .5|wasp b8 3|jelly h6 4|splitter s8 3|pod 1|snake c12 3|wasp v11 3|spinner h3 4|dart s16 3|mini mini_eye|pod 1|splitter l5 2|jelly h6 3|weaver a4 2|wasp h8 3|snake c14 4' },
+  { boss: 'omega', hp: 19, tough: 1.2, waves: 'drone v11 2|sniper h4 3|weaver a3 1|weaver b3 4|pod 1|spinner h4 4|bomber v5 4|snake c12 3|mini mini_gunship|pod 1|dart s18 3|splitter s8 3|jelly h6 3|mini mini_crab|pod 1|spinner h4 2|sniper h5 4' }
 ];
 LEVELS.forEach((L, i) => { if (WAVES[i]) L.waves = WAVES[i]; }); // each level's cast lives with its designer: js/foes_*.js
 const freshSave = () => ({ v: 1, line: 2, built: 0, base: {}, stage: 0, bolts: 0, pixels: 0, lv: { pea: 1 }, main: 'pea', side: [], bot: [], era: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, show: { mech: 0, enemies: 0, bullets: 0, effects: 0, world: 0, hud: 0, menu: 0, sound: 0 }, cleared: 0, best: {}, rank: 0, maxRank: 0, stamp: 0, opt: { music: .6, sfx: .7, shake: true, diff: 1 }, seen: {}, stat: { time: 0, flights: 0, kills: 0, downs: 0 } });
