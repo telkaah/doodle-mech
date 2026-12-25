@@ -9,7 +9,7 @@ const Sound = (() => {
   const rand = (a, b) => a + Math.random() * (b - a);
 
   const BANDS = [], BANKS = {}, FXSET = [], META = {};
-  let FINAL = null;
+  const SHARED = {};
   let R = null;           // the current rig
   let era = 0;
   let musicVol = 0.8, sfxVol = 0.8;
@@ -373,8 +373,8 @@ const Sound = (() => {
   function resolve(id, level) {
     const B = BANDS[era];
     if (!B) return null;
-    if (id === 'final' && FINAL) return { key: 'final', song: FINAL };
-    const S = B.songs, one = id === 'level' ? S.level[(level | 0) % S.level.length] : S[id] || (id === 'final' ? S.boss : id === 'title' ? S.garage : null);
+    if (SHARED[id]) return { key: id, song: SHARED[id] };
+    const S = B.songs, one = id === 'level' ? S.level[(level | 0) % S.level.length] : S[id] || (id === 'final' ? S.boss : id === 'title' || id === 'ending' ? S.garage : null);
     return one ? { key: era + id + (id === 'level' ? (level | 0) % S.level.length : ''), song: one } : null;
   }
 
@@ -544,7 +544,7 @@ const Sound = (() => {
   return {
     K, bank,
     band(n, def) { BANDS[n] = def; },
-    final(song) { FINAL = song; },
+    final(song, id = 'final') { SHARED[id] = song; }, // songs every band can play: the last boss, the ending
     fx(n, set) { FXSET[n] = set; },
     fxMeta(m) { Object.assign(META, m); },
     preload(n) { if (R) { load(n); if (FXSET[n] && FXSET[n].banks) FXSET[n].banks.forEach(loadBank); } },
@@ -613,7 +613,7 @@ const Sound = (() => {
       pump, load, loadBank, compile, midi,
       stats: () => ({ live: R.live, voices: R.voices, timer: !!timer }),
       bands: BANDS, banks: BANKS, meta: META, fxsets: FXSET,
-      get final() { return FINAL; },
+      get final() { return SHARED.final; }, shared: SHARED,
     },
   };
 })();

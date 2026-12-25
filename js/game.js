@@ -69,7 +69,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (!G.quick && !Object.keys(G.supers).length) yield pod();
     if (!G.quick && !G.hits && G.modsOpen) { modDrop(240, 150); note(240, 120, 'No hits: bonus mod', '#8ff3ff'); yield 3.5; }
     yield .6; const B = BOSSES[G.L.boss]; G.state = 'warning'; G.stateT = 0; if (!G.introKind) banner(B.name, 'Warning', 3.2, true); else banner('Warning', 'Large target ahead', 1.7, true); sfx('warn'); if (window.Sound && !Game.silent && !Game.tune) window.Sound.music(G.li === 9 ? 'final' : 'boss', G.li); yield G.introKind ? 1.7 : 2.6;
-    G.state = 'play'; spawnBoss(B); if (G.introKind) yield* introduce(B, G.introKind === 2); yield () => !G.foes.some(f => f.boss); yield 2.4; finish();
+    G.state = 'play'; spawnBoss(B); if (G.introKind) yield* introduce(B, G.introKind === 2); yield () => !G.foes.some(f => f.boss); yield G.hack ? 4.6 : 2.4; finish();
   }
   // The boss enters, the camera pushes in (view.js), the name lands, the line types itself. Bomb skips. Short version once you have met.
   function* introduce(B, short) {
@@ -194,7 +194,7 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     if (e.boss) {
       G.lasers = G.lasers.filter(l => l.e !== e); wipe(e.x, e.y, 1200, true); G.shake = 16; drop(e.x, e.y, 60 * bossPay(), 12); for (let i = 0; i < 7; i++) later(.12 + i * .13, () => { boom(e.x + (R() - .5) * 150, e.y + (R() - .5) * 130, 1); sfx('boom1'); });
       for (const o of G.boss.list) if (o.alive) { o.inv = .6; }
-      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = G.proto ? Build.prize(S, S.pixels + G.pixels + G.items.filter(i => i.kind === 'pixel').length) : pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; }
+      if (!G.boss.list.some(o => o.alive)) { G.foes.forEach(f => { if (!f.boss && f.alive) hurtFoe(f, 1e6); }); G.bossDown = true; G.freeze = .16; G.slowmo = 1.1; const n = G.proto ? Build.prize(S, S.pixels + G.pixels + G.items.filter(i => i.kind === 'pixel').length) : pixelPrize(); for (let i = 0; i < n; i++) drop(e.x, e.y, 0, 0, 'pixel'); G.p.inv = 6; if (G.hack) unwind(); }
       return;
     }
     drop(e.x, e.y, e.v * boltPay() * Math.min(1.5, tier()), e.mini ? 8 : e.v > 5 ? 2 : 1);
@@ -314,6 +314,8 @@ if (typeof Sound !== "undefined") window.Sound = Sound;
     for (let i = 0; i < 5; i++) later(i * .14, () => { boom(60 + R() * 360, 60 + R() * 420, 1); }); for (const e of [...G.foes]) if (onScreen(e) || e.boss) hurtFoe(e, (130 + 95 * G.li) * G.st.blast, e.x, e.y, true);
   }
 
+  // Omega is gone: the picture falls back through all the eras to the first page, then the player's own look returns. Never faster than three changes a second.
+  function unwind() { const step = (at, n) => later(at, () => { G.eraOverride = n; Hack.burst(G.hack, 'mosaic', .3); sfx(n === null ? 'upgrade' : 'pixel'); }); G.p.inv = 9; let at = .3; for (let n = ERA_NAMES.length - 2; n >= 0; n--) { step(at, n); at += at < 1.1 ? .25 : .34; } step(at + .3, null); }
   function finish() {
     if (G.state === 'clear') return; G.state = 'clear'; G.stateT = 0; for (const i of G.items) if (i.kind === 'pixel') G.pixels++; else if (i.kind === 'bolt') G.bolts += i.v; G.items = []; sfx('clear'); if (window.Sound && !Game.silent && !Game.tune) window.Sound.music('clear');
     G.flawless = G.hits === 0; G.bonus = Math.round((40 + G.p.bombs * 15 + G.grazes * .35 + (G.flawless ? 120 : 0)) * boltPay()); if (G.proto) { G.bonus = G.bossDown ? 700 : 0; if (!G.bossDown && Build.left(S).length) G.pixels = Math.max(G.pixels, Build.PAY); } else if (G.flawless) G.pixels++;

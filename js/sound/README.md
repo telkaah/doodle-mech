@@ -3,7 +3,7 @@
 `js/audio.js` is the player. Everything you hear is in this folder:
 
 - `eraN.js` one band per era: its instruments, its mix and its own songs. N is the pack number (0 Sketch, 8 Vector, 1 8-bit, 2 16-bit, 3 32-bit, 5 3D, 4 HD, 6 Open world, 7 Ink, in story order)
-- `final.js` the last boss: one song that every band can play, because that level jumps between eras
+- `final.js` the last boss and `ending.js` the ending: songs that every band can play, because those two jump between eras
 - `fxN.js` the effects of one era, `fx.js` what each effect is for
 - `kit_NAME.js` recorded instruments, made by `tools/samples.py` from the recipes in `kits.json`
 
@@ -40,7 +40,7 @@ An instrument plays one note: `v` is a voice that cleans up after itself (`v.gai
 
 Notes: `e4` `f#4` `bb3`, `:4` length in sixteenths (`:4/3` for triplets), `l2` sets the default length, `.` rest, `-` hold the note before, `!` accent, `,` soft, `v80` loudness from here, `~a4` slide from the note before, `[c4 e4 g4]:8` chord, `{ … }*2` repeat, `|` checks that a bar line falls there. A track may be shorter than its part if it fits a whole number of times. Drum grids: `X` accent, `x` hit, `o` soft, `-` very soft, `.` nothing. `swing: [2, .58]` delays every second sixteenth, `[4, .62]` every second eighth.
 
-`final.js` may use only the tracks every band has: `lead`, `bass`, `chord`, `arp`, `kick`, `snare`, `hat`, `crash`.
+`final.js` and `ending.js` may use only the tracks every band has: `lead`, `bass`, `chord`, `arp`, `kick`, `snare`, `hat`, `crash`.
 
 ## Effects
 

@@ -61,3 +61,10 @@ canvas.ic{border-radius:calc(var(--radius) / 2)}
 .credit{font-size:13px;opacity:.75;margin:14px 0 0}
 [data-skin="5"] .cap{background:rgba(11,26,92,.62);color:#fff;padding:3px 10px;border-radius:9px}[data-skin="5"] .part .rt.short{opacity:1;color:#4a5688}
 #lab .lab-row:has(.chip:nth-child(7)) .chip{font-size:12px}
+/* the ending: a caption beside the picture on wide screens, under it on narrow ones */
+.redraw.tour{display:block;padding:0}.cap-end{position:absolute;left:calc(50% + 100vh/3 + 28px);right:24px;bottom:12vh;text-align:left;color:var(--ink);display:grid;gap:8px}.cap-end p{margin:0;font-size:18px}.cap-end .logo{margin:0;font-size:clamp(26px,3.2vw,52px);line-height:1.1}
+#end-skip{position:absolute;right:20px;bottom:20px;pointer-events:auto}
+.redraw.the-end{place-items:center;padding:12px;background:rgba(8,8,14,.45)!important}.the-end .plate{width:min(100%,540px);max-width:none;max-height:calc(100dvh - 24px);overflow-y:auto;gap:14px}.the-end .rows{width:100%;text-align:left}.the-end .plate p{margin:0}
+@media(max-width:1060px),(max-aspect-ratio:11/10){.cap-end{left:16px;right:110px;bottom:20px}.cap-end .logo{font-size:30px}}
+@media(max-aspect-ratio:3/5){.cap-end{top:calc(150vw + 14px);bottom:auto;right:16px}}
+.tour .cap-end .year{color:var(--ink);opacity:.9}.tour[data-skin="5"] .cap-end :is(p,.year){color:#fff}
