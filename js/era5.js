@@ -237,11 +237,11 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
   const chunkMesh = () => GL3.make('e5chunk', m => m.box(0, 0, -4, 10, 8, 8, { c: [1, 1, 1], glow: 0, seed: .5, mat: 2 }));
   const boom = size => once('x' + size, () => {
     if (!GL3.ok()) return ERAS[4].boom(size);
-    const d = [44, 90, 190][size], n = [12, 16, 22][size], res = [3, 2.5, 1.7][size], fps = [34, 32, 24][size], M = GL3.M4, frames = [];
+    const d = [44, 90, 190][size], n = [12, 16, 22][size], res = [3, 2.5, 1.7][size], fps = [34, 32, 24][size], M = GL3.M4;
     const ball_ = sphereMesh(), ring_ = torusMesh(), chunk = chunkMesh(), r = rng(91 + size), R = d / 2;
     const puffs = Array.from({ length: [8, 13, 22][size] }, (_, i) => ({ a: r() * TAU, d: i < 3 ? r() * .12 : .16 + r() * .4, z: (r() - .3) * .5, s: (i < 3 ? .42 : .19 + r() * .17), h: r(), late: i < 3 ? 0 : r() * .14, rot: r() * 6 }));
     const bits = Array.from({ length: [4, 7, 12][size] }, () => ({ a: r() * TAU, v: .55 + r() * .4, s: .5 + r() * .8, w: 4 + r() * 8, z: r() - .5 }));
-    for (let f = 0; f < n; f++) {
+    const frames = onDemand(n, f => {
       const k = (f + .25) / n, e = 1 - (1 - k) ** 2.6, items = [];
       for (const p of puffs) {
         const q = clamp((k - p.late) / (1 - p.late)), eq = 1 - (1 - q) ** 3; if (k < p.late) continue;
@@ -255,8 +255,8 @@ vec4 terrain(Surf s){ return vec4(0); } vec4 outline(Surf s){ return vec4(0); }`
       g.scale(res, res); g.translate(R, R);
       if (k < .28) { const q = 1 - k / .28; g.globalCompositeOperation = 'lighter'; oval(g, 0, 0, R, R, radial(g, 0, 0, 0, 0, 0, R, [[0, `rgba(255,250,220,${.85 * q})`], [.35, `rgba(255,190,80,${.45 * q})`], [1, 'rgba(255,120,40,0)']])); // the flare that opens every blast
         g.strokeStyle = `rgba(255,245,210,${.8 * q})`; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .5, l = R * (.55 + .4 * (i % 2) + k); g.lineWidth = d * .018 * q + .5; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * Math.min(R, l), Math.sin(a) * Math.min(R, l)); g.stroke(); } g.globalCompositeOperation = 'source-over'; }
-      frames.push(c);
-    }
+      return c;
+    }, { slow: true });
     return { frames, fps, px: .5, smooth: true, w: d, h: d, ox: R, oy: R };
   });
 

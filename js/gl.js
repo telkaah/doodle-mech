@@ -3,7 +3,7 @@
 // A style supplies the shaders: see "3D styles" in CONTRACT.md.
 const GL3 = { quality: 1, stale: false }; // stale: the context was lost or came back, so pictures made before no longer fit (main.js makes them again)
 {
-  let gl = null, cv = null, dead = false, tried = false, CW = 0, CH = 0, T = null, hdr = false, progs = new Map(), built = new Map(), meshes = new Map(), quad, shadow = null, grid = null;
+  let gl = null, cv = null, dead = false, tried = false, CW = 0, CH = 0, T = null, hdr = false, progs = new Map(), built = new Map(), meshes = new Map(), quad, shadow = null, grid = null, par = null;
   const D0 = 1100, EYE = [240, 640], ZN = 320, ZF = -700, SUN = [.42, .5];
   const err = m => { console.error('GL3: ' + m); };
 
@@ -14,7 +14,7 @@ const GL3 = { quality: 1, stale: false }; // stale: the context was lost or came
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; fresh(); }); cv.addEventListener('webglcontextrestored', () => { dead = false; progs = new Map(); built = new Map(); meshes = new Map(); T = null; shadow = grid = null; CW = CH = 0; setup(); fresh(); });
     setup(); return true;
   };
-  const setup = () => { hdr = !!gl.getExtension('EXT_color_buffer_float'); quad = gl.createVertexArray(); }, fresh = () => { GL3.stale = true; for (const s of Shelf.all) s.clear(); if (GL3.onchange) GL3.onchange(); };
+  const setup = () => { hdr = !!gl.getExtension('EXT_color_buffer_float'); par = gl.getExtension('KHR_parallel_shader_compile'); quad = gl.createVertexArray(); }, fresh = () => { GL3.stale = true; for (const s of Shelf.all) s.clear(); if (GL3.onchange) GL3.onchange(); };
 
   // ---------------------------------------------------------------- meshes
   // vertex: position 3, normal 3, colour 3, glow, seed, edge (0 rim .. 1 middle), material (index in 'abcdwg')
@@ -195,17 +195,24 @@ precision highp float; in vec2 uv; out vec4 o; uniform sampler2D uCol, uDat, uBl
   // device px per logical px for live layers: canvas resolution times the quality governor
   GL3.scale = ctx => Math.max(.5, (ctx.canvas.width / W) * GL3.quality);
   // A sprite drawn once by the 3D renderer: GL3.snap(style, name, { frames: 12, spin: true, fps, tilt: f => [rx, ry, r], scale, tall }). For shots, pickups, icons.
+  // Frames of a moving one are made on demand: before = set up the style, after(canvas) = paint over it.
   GL3.snap = (style, name, o = {}) => {
-    const b = MODELS[name].box, pad = o.pad || 12, k = o.scale || 1, x0 = b[0] * k - pad, y0 = b[1] * k - pad - 6, w = (b[2] - b[0]) * k + pad * 2, h = (b[3] - b[1]) * k + pad * 2 + 6, n = o.frames || 1, S = o.res || 2, frames = [], pw = Math.round(w * S), ph = Math.round(h * S), gap = 2; if (!GL3.ok()) return { frames: [mkCanvas(1, 1)], fps: 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
-    size(Math.min(960, n * (pw + gap)), ph); const across = Math.max(1, Math.floor((CW + gap) / (pw + gap))), sheet = across * Math.max(1, Math.floor((CH + gap) / (ph + gap))); // many frames go on one sheet: copying from the GPU is the slow part
-    const place = i => [i % across * (pw + gap), Math.floor(i / across) * (ph + gap)];
-    for (let i = 0; i < n; i++) { const a = i / n, t = o.tilt ? o.tilt(a) : [0, 0, 0], pose = o.pose || (RIGS[name] ? new Float32Array(RIGS[name].list.length * RIG.N) : null), r = GL3.render({ style, items: GL3.pose(name, 0, 0, pose, { rx: t[0], ry: t[1], rot: t[2], scale: k, glow: o.glow ? o.glow(a) : 0 }), view: [x0, y0, w, h], scale: S, t: a, eye: o.eye || [0, 260], D: 1100, at: place(i % sheet), keep: i % sheet > 0 }); frames.push(mkCanvas(w * S, h * S)); if (r && (i === n - 1 || i % sheet === sheet - 1)) for (let j = i - i % sheet; j <= i; j++) { const [x, y] = place(j % sheet), c = frames[j]; c.getContext('2d').drawImage(r.canvas, x, y, r.w, r.h, 0, 0, c.width, c.height); } }
-    return { frames, fps: o.fps || 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
+    const b = MODELS[name].box, pad = o.pad || 12, k = o.scale || 1, x0 = b[0] * k - pad, y0 = b[1] * k - pad - 6, w = (b[2] - b[0]) * k + pad * 2, h = (b[3] - b[1]) * k + pad * 2 + 6, n = o.frames || 1, S = o.res || 2, pw = Math.round(w * S), ph = Math.round(h * S), gap = 2; if (!GL3.ok()) return { frames: [mkCanvas(1, 1)], fps: 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
+    const some = l => { // many frames go on one sheet: copying from the GPU is the slow part
+      if (o.before) o.before(); size(l.length > 1 ? Math.min(960, l.length * (pw + gap)) : pw, ph); const across = Math.max(1, Math.floor((CW + gap) / (pw + gap))), sheet = across * Math.max(1, Math.floor((CH + gap) / (ph + gap))), place = j => [j % across * (pw + gap), Math.floor(j / across) * (ph + gap)], out = l.map(() => mkCanvas(w * S, h * S));
+      l.forEach((i, q) => { const a = i / n, t = o.tilt ? o.tilt(a) : [0, 0, 0], pose = o.pose || (RIGS[name] ? new Float32Array(RIGS[name].list.length * RIG.N) : null), r = GL3.render({ style, items: GL3.pose(name, 0, 0, pose, { rx: t[0], ry: t[1], rot: t[2], scale: k, glow: o.glow ? o.glow(a) : 0 }), view: [x0, y0, w, h], scale: S, t: a, eye: o.eye || [0, 260], D: 1100, at: place(q % sheet), keep: q % sheet > 0 }); if (r && (q === l.length - 1 || q % sheet === sheet - 1)) for (let j = q - q % sheet; j <= q; j++) { const [x, y] = place(j % sheet), c = out[j]; c.getContext('2d').drawImage(r.canvas, x, y, r.w, r.h, 0, 0, c.width, c.height); if (o.after) o.after(c); } }); return out;
+    };
+    return { frames: n > 1 ? onDemand(n, i => some([i])[0], { slow: true, all: some }) : some([0]), fps: o.fps || 1, px: .5, smooth: true, w, h, ox: -x0, oy: -y0 };
   };
 
   // ---------------------------------------------------------------- the live ground
   GL3.world = style => (ctx, i, scroll, shift, t, scene = {}) => {
     if (!GL3.ok()) return false; const items = WORLD3.items(i, scroll, t), r = GL3.render({ style, items, casters: scene.casters, lights: scene.lights, world: { theme: i, scroll, shift }, view: [0, 0, W, H], scale: GL3.scale(ctx), t, clear: [...rgb1(THEMES[i].ramp[0]), 1] }); if (!r) return false; ctx.imageSmoothingEnabled = true; ctx.drawImage(r.canvas, 0, 0, r.w, r.h, 0, 0, W, H); return true;
   };
+  // Building shaders takes long. warm() only starts it. Where the browser can say how far it is (parallel), busy() is true until all that was started is done; elsewhere the first use waits.
   GL3.warm = (...styles) => { if (GL3.ok()) for (const s of styles) program(s, true); };
+  GL3.parallel = () => GL3.ok() && !!par; GL3.also = []; // also: more things to wait for, each () => true while building
+  GL3.busy = () => GL3.parallel() && ([...built.values()].some(q => !q.u && !q.bad && !gl.getProgramParameter(q.p, par.COMPLETION_STATUS_KHR)) || GL3.also.some(f => f()));
+  // use every shader of a pack once, in a corner nobody sees: some drivers only finish them then. Returns the steps
+  GL3.prime = (pack, i) => { const c = mkCanvas(120, 180), g = c.getContext('2d'), pose = n => new Float32Array(RIGS[n].list.length * RIG.N); return [...['courier', 'mech'].filter(n => RIGS[n]).map(n => () => { pack.live.setLights([]); pack.live.add(n, 240, 300, pose(n), { t: 0 }); pack.live.flush(g); }), () => pack.liveWorld && pack.liveWorld(g, i, 0, 0, 0, { casters: [], lights: [] }), () => { freeCanvas(c); }]; };
 }

@@ -15,14 +15,15 @@
     s.bolts = int(s.bolts); s.pixels = int(s.pixels); s.cleared = int(s.cleared, 10); s.maxRank = int(s.maxRank, 3); s.rank = int(s.rank, s.maxRank); s.falls = int(s.falls); if (s.stage !== undefined) s.stage = int(s.stage, Unlock.LAST); s.stamp = num(s.stamp, 1e15); for (const k in f.stat) s.stat[k] = num(s.stat[k]); s.opt.music = num(s.opt.music, 1, f.opt.music); s.opt.sfx = num(s.opt.sfx, 1, f.opt.sfx); s.opt.diff = int(s.opt.diff, 2, 1); return s;
   };
   const adopt = d => { d = obj(d); const f = freshSave(); if (d.line !== 2) { const up = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, +v ? +v + 1 : 0])); d = { ...d, line: 2, era: up(d.era), show: up(d.show) }; } const before = d.stage === undefined; /* a save from before things were unlocked one by one keeps everything */ /* saves from before the Vector step */ S = { ...f, ...d, era: { ...f.era, ...d.era }, show: { ...f.show, ...d.show }, opt: { ...f.opt, ...d.opt }, stat: { ...f.stat, ...(d.stat || (d.cleared || d.bolts || d.pixels ? { part: 1 } : {})) } }; mend(S); if (before) Unlock.all(S); else if (d.built === undefined && (S.cleared || S.bolts || S.pixels)) S.built = 1; if (S.built && !S.cleared && Object.values(S.era).every(v => !v)) { S.built = S.stage = 0; S.seen = { ...S.seen, open: {} }; } /* nobody finishes the game without its first boss: such a save was erased and skipped the start */ Menu.save(S); };
-  const store = () => { S.stamp = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } if (dbDoc) { clearTimeout(dbTimer); dbTimer = setTimeout(() => dbDoc.set({ json: JSON.stringify(S), stamp: S.stamp }).catch(() => { }), 1500); } };
+  let blocked = false; try { localStorage.setItem(KEY + '-try', '1'); localStorage.removeItem(KEY + '-try'); } catch { blocked = true; } Menu.unsaved = () => blocked && !dbDoc; // the title says so
+  const store = () => { S.stamp = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); blocked = false; } catch { blocked = true; } if (dbDoc) { clearTimeout(dbTimer); dbTimer = setTimeout(() => dbDoc.set({ json: JSON.stringify(S), stamp: S.stamp }).catch(() => { }), 1500); } };
   // A save that cannot be read is put aside, not written over, and the copy of the last start takes its place.
   const read = k => { try { const t = localStorage.getItem(k), d = JSON.parse(t); if (d && typeof d === 'object' && (d.era || d.lv || d.v)) { adopt(d); return t; } } catch { S = freshSave(); Menu.save(S); } return ''; };
   try { const raw = localStorage.getItem(KEY); if (raw) { const good = read(KEY); if (good) localStorage.setItem(KEY + '-last', good); else { localStorage.setItem(KEY + '-damaged', raw); read(KEY + '-last'); } } } catch { }
   (async () => {
     try {
       if (!window.claude || !claude.use) return; const [d, u] = await Promise.all([claude.use('db'), claude.use('user')]); if (!d || !u) return; const id = await u.id(); if (!id) return;
-      const doc = d.doc('data/users/' + id + '/save'), snap = await doc.get(); if (snap.metadata && snap.metadata.fromCache) return; dbDoc = doc;
+      const doc = d.doc('data/users/' + id + '/save'), snap = await doc.get(); if (snap.metadata && snap.metadata.fromCache) return; dbDoc = doc; if (blocked && mode === 'title') Menu.title();
       if (snap.exists) { const r = snap.data(); if (r.stamp > (S.stamp || 0) && mode !== 'play') { adopt(JSON.parse(r.json)); look(); if (mode === 'title') Menu.title(); else Menu.garage(); } }
     } catch { /* no cloud here: the browser copy is enough */ }
   })();
@@ -124,7 +125,7 @@
   let pace = 1 / 60; // how fast this screen runs when there is nothing to draw: a phone that saves power shows 30 pictures a second and is not slow
   function frame(now) {
     requestAnimationFrame(frame); Shelf.now = performance.now(); const dt = Math.min(.05, last ? (now - last) / 1000 : 0); last = now; time += dt; if (dt && (mode === 'garage' || mode === 'pause' || mode === 'title')) pace += (dt - pace) * .05; if (mode !== 'play' && mode !== 'load' && mode !== 'lab') padMenu(dt);
-    if (mode === 'title') { Menu.drawTitle(time); return; }
+    if (mode === 'title') { Menu.drawTitle(time); return; } const hero = $('#hero'); if (hero && hero.width) freeCanvas(hero); // as large as the window; drawTitle gives it its size back
     if (mode === 'garage' && Shop.on()) { Shop.frame(dt); return; }
     if (mode === 'reveal') { Reveal.frame(g, res, dt, sfx); return; }
     if (mode === 'ending') { Ending.frame(g, res, dt); if (snd && mode === 'ending' && snd.era !== LINE[Ending.era()]) snd.era = LINE[Ending.era()]; return; }
@@ -133,13 +134,14 @@
       const t0 = performance.now(); let r; do { r = warming.it.next(); if (!r.done) warming.k = r.value; } while (!r.done && performance.now() - t0 < 45); const u = Era(S.show.hud).hud; g.setTransform(res, 0, 0, res, 0, 0); g.fillStyle = '#12101c'; g.fillRect(0, 0, W, H); u.text(g, S.built ? THEMES[warming.li].name : 'Version ' + Build.version(S), 240, 330, 16, 'center', '#ffffff'); u.text(g, S.built ? 'Graphics: ' + ERA_NAMES[S.show.world] : 'Unfinished', 240, 392, 12, 'center', '#b8b8c8'); u.bar(g, 120, 360, 240, 10, warming.k, '#ffc83d');
       if (r.done && warming.back) { mode = 'play'; acc = 0; if (snd) snd.pause(false); } else if (r.done) { { const met = S.seen['b' + warming.li]; Game.start(warming.li, S, { intro: met ? 2 : 1 }); } Menu.sides(Game.G); surround(); mode = 'play'; acc = 0; mouse = null; drag = null; } return;
     }
-    if (mode !== 'play' && mode !== 'result') return; const G = Game.G; if (!G) return; if (G.buzz) { if (navigator.vibrate && S.opt.shake) navigator.vibrate(G.buzz); G.buzz = 0; }
+    if (mode === 'pause') View.later(8); if (mode !== 'play' && mode !== 'result') return; const G = Game.G; if (!G) return; if (G.buzz) { if (navigator.vibrate && S.opt.shake) navigator.vibrate(G.buzz); G.buzz = 0; }
     if (mode === 'play' || over) { acc += dt * (G.state === 'dead' ? .45 : G.slowmo > 0 ? .35 : 1); let n = 0; while (acc >= 1 / 60 && n++ < 4) { Game.step(mode === 'play' ? input() : { ax: 0, ay: 0, fire: false }); acc -= 1 / 60; } if (n >= 4) acc = 0; }
     if (snd) { const e = LINE[G.eraOverride ?? S.show.sound]; if (snd.era !== e) snd.era = e; } // the last boss changes the sound along with the picture
     if (mode === 'play') tips(G, dt);
     if (G.supChanged) { G.supChanged = false; Menu.sides(G); }
     const t0 = performance.now(); g.setTransform(res, 0, 0, res, 0, 0); View.draw(g, S, time); const cost = performance.now() - t0;
-    if (dt > Math.max(.03, pace * 1.4) || cost > 20) { if (++slowFrames > 60) { slowFrames = 0; if (usesGL() && GL3.quality > .5) GL3.quality = GL3.quality > .8 ? .7 : .5; else if (res > 1) setRes(1); } } else slowFrames = Math.max(0, slowFrames - .5);
+    const slow = dt > Math.max(.03, pace * 1.4) || cost > 20; if (mode === 'play') View.later(G.intro ? 12 : 3.5, slow && !G.intro);
+    if (slow) { if (++slowFrames > 60) { slowFrames = 0; if (usesGL() && GL3.quality > .5) GL3.quality = GL3.quality > .8 ? .7 : .5; else if (res > 1) setRes(1); } } else slowFrames = Math.max(0, slowFrames - .5);
     if (!over && ((G.state === 'clear' && G.stateT > 1.6) || (G.state === 'dead' && G.stateT > 1.5))) endLevel();
   }
   look(); Menu.title(); requestAnimationFrame(frame);

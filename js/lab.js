@@ -77,7 +77,7 @@ const Lab = {};
     if (view === 'title') { Era(L.show.menu).title(g, W, H, time); return; } if (view === 'lineup') { lineup(g); return; }
     acc += dt * speed; let n = 0; while (acc >= 1 / 60 && n++ < 4) { Game.step(pilot ? fly(G) : manual); acc -= 1 / 60; } if (n >= 4) acc = 0; G.eraOverride = null; if (G.supChanged) G.supChanged = false;
     if (G.state === 'clear' && G.stateT > 2) { begin(); return; }
-    if (view !== 'split' || (warm && warmK < 1)) { View.draw(g, L, time); return; }
+    if (view !== 'split' || (warm && warmK < 1)) { View.draw(g, L, time); if (!warm) View.later(4); return; }
     const w = W / strips.length, q0 = GL3.quality; GL3.quality = Math.min(q0, .5); strips.forEach((s, i) => { g.save(); g.beginPath(); g.rect(i * w, 0, w, H); g.clip(); View.draw(g, s, time); g.restore(); }); GL3.quality = q0;
     strips.forEach((s, i) => { if (i) { g.fillStyle = '#ffffff'; g.fillRect(i * w - 1, 0, 2, H); } Era(i).hud.text(g, ERA_NAMES[i], i * w + w / 2, 62, 10, 'center', '#ffffff'); });
   };

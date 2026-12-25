@@ -287,7 +287,7 @@ vec4 post(vec2 uv, vec4 c){
   const stage = GL3.live(style), WING = new Set(['boss_mantis', 'boss_hive', 'wasp', 'jelly', 'mini_eye', 'courier', 'moth', 'ant', 'guard']), OWN = n => n === 'mech' || n.startsWith('bot_');
   const live = { ...stage, add: (n, x, y, p, o = {}) => stage.add(n, x, y, p, { ...o, tint: OWN(n) ? [1.06, 1.06, 1.08] : foeTint(n), flash: o.flash ? [o.flash[0], o.flash[1], o.flash[2], o.flash[3] * o.flash[3] * .8 + o.flash[3] * .1] : null }) };
   const SPIN = { bolt: 1, bigbolt: 1, pixel: 1, capsule: 1, repair: 1 };
-  const sprite = n => !ok() ? ERAS[4].sprite(n) : memo('s' + n, () => { setPlace(3, 0); return SPIN[n] ? GL3.snap(style, n, { frames: 20, fps: 18, res: 3, tilt: a => [-.25, Math.sin(a * TAU) * .8, 0] }) : MODELS[n].group === 'icons' ? crisp(GL3.snap(style, n, { res: 7 })) : GL3.snap(style, n, { res: MODELS[n].boss ? 2 : 3 }); });
+  const sprite = n => !ok() ? ERAS[4].sprite(n) : memo('s' + n, () => { setPlace(3, 0); return SPIN[n] ? GL3.snap(style, n, { before: () => setPlace(3, 0), frames: 20, fps: 18, res: 3, tilt: a => [-.25, Math.sin(a * TAU) * .8, 0] }) : MODELS[n].group === 'icons' ? crisp(GL3.snap(style, n, { res: 7 })) : GL3.snap(style, n, { res: MODELS[n].boss ? 2 : 3 }); });
   // icons are printed large in the hangar: drop the pool of shade that fighters carry
   function clean(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 3; i < a.length; i += 4) a[i] = clamp((a[i] / 255 - .66) / .3) * 255; g.putImageData(d, 0, 0); return c; }
   function crisp(s) { for (const k in s) if (s[k] && s[k].getContext) clean(s[k]); else if (Array.isArray(s[k])) for (const c of s[k]) if (c && c.getContext) clean(c); return s; }
@@ -316,9 +316,9 @@ vec4 post(vec2 uv, vec4 c){
   const shield = (g, x, y, r, k, t) => { if (k <= 0) return; const R = Math.round(r), a = g.globalAlpha, s = 1 + .012 * Math.sin(t * 5); g.save(); g.globalAlpha = a * (.35 + .6 * k); g.translate(x, y); g.rotate(Math.sin(t * .7) * .12); g.scale(s, s); g.drawImage(lens(R), -R - 6, -R - 6, R * 2 + 12, R * 2 + 12); g.restore(); };
 
   // ================================================================== blasts: sunlit cloud over a white-hot heart, raymarched once and kept as film
-  let BG = null;
-  function baker() {
-    if (BG !== null) return BG; BG = false;
+  let BG = null; // baker(true) only starts the shader
+  function baker(later) {
+    if (BG !== null) return BG && BG.finish && !later ? BG.finish() : BG; BG = false;
     try {
       const cv = mkCanvas(8, 8), gl = cv.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) return BG;
       const fs = `#version 300 es
@@ -339,20 +339,21 @@ void main(){
   o = vec4(min(col, vec3(acc)), acc);
 }`, vs = `#version 300 es
 out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); uv = p * 2. - 1.; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
-      const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('era6 boom: ' + gl.getShaderInfoLog(q)); return BG; } gl.attachShader(p, q); }
-      gl.linkProgram(p); gl.useProgram(p); const data = new Uint8Array(32768), r = rng(77); for (let i = 0; i < data.length; i++) data[i] = r() * 256 | 0;
+      const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); }
+      gl.linkProgram(p); const par = gl.getExtension('KHR_parallel_shader_compile'); if (par) GL3.also.push(() => !!BG && !!BG.finish && !gl.isContextLost() && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR));
+      BG = { gl, finish() { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error('era6 boom: ' + gl.getProgramInfoLog(p)); return BG = false; } gl.useProgram(p); const data = new Uint8Array(32768), r = rng(77); for (let i = 0; i < data.length; i++) data[i] = r() * 256 | 0;
       gl.bindTexture(gl.TEXTURE_3D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, 32, 32, 32, 0, gl.RED, gl.UNSIGNED_BYTE, data);
       for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.REPEAT); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      BG = { cv, gl, k: gl.getUniformLocation(p, 'uK'), seed: gl.getUniformLocation(p, 'uSeed') };
-    } catch { BG = false; } return BG;
+      return BG = { cv, gl, k: gl.getUniformLocation(p, 'uK'), seed: gl.getUniformLocation(p, 'uSeed') }; } };
+    } catch { BG = false; } return BG && !later ? BG.finish() : BG;
   }
   const boom = size => { const B = baker(); if (!B || B.gl.isContextLost()) return ERAS[4].boom(size); return memo('x' + size, () => {
-    const d = [48, 100, 210][size], res = [2, 1.6, 1.2][size], n = [18, 24, 30][size], px = Math.round(d * res), { cv, gl } = B, r = rng(40 + size), frames = [], R = px / 2; cv.width = cv.height = px; gl.viewport(0, 0, px, px);
+    const d = [48, 100, 210][size], res = [2, 1.6, 1.2][size], n = [18, 24, 30][size], px = Math.round(d * res), { cv, gl } = B, r = rng(40 + size), R = px / 2;
     const bits = Array.from({ length: [9, 18, 40][size] }, () => [r() * TAU, .45 + r() * .55, r(), r()]);
-    for (let f = 0; f < n; f++) { const k = f / (n - 1), c = mkCanvas(px, px), g = c.getContext('2d'); gl.uniform1f(B.k, k * .97); gl.uniform1f(B.seed, 2.3 + size * 4.7); gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(cv, R * .08, R * .08, px * .92, px * .92); g.lineCap = 'round';
+    const frames = onDemand(n, f => { if (cv.width !== px) { cv.width = cv.height = px; gl.viewport(0, 0, px, px); } const k = f / (n - 1), c = mkCanvas(px, px), g = c.getContext('2d'); gl.uniform1f(B.k, k * .97); gl.uniform1f(B.seed, 2.3 + size * 4.7); gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(cv, R * .08, R * .08, px * .92, px * .92); g.lineCap = 'round';
       if (k < .45) { const u = Math.pow(k / .45, .55); g.strokeStyle = `rgba(20,24,50,${(1 - u) * .5})`; g.lineWidth = px * .035 * (1 - u) + 1; g.beginPath(); g.arc(R, R, R * (.2 + u * .74) + 1, 0, TAU); g.stroke(); g.strokeStyle = `rgba(255,250,236,${(1 - u) * .95})`; g.lineWidth = px * .02 * (1 - u) + .8; g.beginPath(); g.arc(R, R, R * (.2 + u * .74), 0, TAU); g.stroke(); }
       if (k > .05) for (const e of bits) { const u = clamp(k * (1 + e[2] * .7)), q = .12 + (1 - Math.pow(1 - u, 2.6)) * e[1] * .84, al = clamp((1 - u) * 2), len = px * .13 * (1 - u) * (1 - u) + 1.5; if (al < .03) continue; const cx = Math.cos(e[0]), sy = Math.sin(e[0]), x = R + cx * q * R, y = R + sy * q * R + u * u * R * .12; g.lineWidth = Math.max(1.3, px * (.008 + .010 * e[3]) * (1 - u * .5)); g.strokeStyle = `rgba(255,${120 + 90 * (1 - u) | 0},40,${al * .85})`; g.beginPath(); g.moveTo(x, y); g.lineTo(x - cx * len, y - sy * len); g.stroke(); g.strokeStyle = `rgba(255,252,235,${al})`; g.lineWidth *= .55; g.beginPath(); g.moveTo(x, y); g.lineTo(x - cx * len * .5, y - sy * len * .5); g.stroke(); }
-      frames.push(c); }
+      return c; }, { slow: true });
     return { frames, fps: [n / .36, n / .55, n / .98][size], px: 1 / res, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 }; }); };
 
   // ================================================================== things in the air: petals, ash, pollen; a few large ones pass close to the lens, out of focus
@@ -494,7 +495,7 @@ out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2)
 
   ERAS[6] = {
     name: 'Open world', px: .5, smoothWorld: true, fonts: ['400 16px "Jost"', '500 16px "Jost"', '300 16px "Jost"'], fontUrl: 'https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap',
-    sprite, live, liveWorld, worldShot, warmWorld: () => GL3.warm(style), world: i => ok() ? { base: worldShot(i), over: null, light: false } : ERAS[4].world(i),
+    sprite, live, liveWorld, worldShot, warmWorld: () => { GL3.warm(style); if (ok()) baker(true); }, world: i => ok() ? { base: worldShot(i), over: null, light: false } : ERAS[4].world(i),
     bullet, boom, spark, beam, bolt, telegraph, charge, danger, ring, flame, shield, weather, title, hud
   };
 }

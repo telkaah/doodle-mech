@@ -9,22 +9,41 @@ const View = {};
   // Which guns fire which pictures. Super weapons and field mods can turn up in any level.
   const SHOTS = { pea: ['pea', 'rail'], gatling: ['tracer'], scatter: ['pellet'], saw: ['saw'], rail: ['rail'], shieldmis: ['shieldmis'], mortar: ['mortar'], ball: ['ball'], buzz: ['tracer'] }, ANY = ['missile', 'shard', 'blade', 'fist'];
   let room = Shelf.LIMIT; // how much the pictures may take while playing: at least what the level itself needs
+  // The last level goes through all eras. Only the player's own look and what the first tricks need is made before the start, the rest while flying: View.later(). Until an era is
+  // complete Omega does not pick it (Hack.ready). A job may return more jobs: a slow list of frames becomes one job per frame, or per six before the start (now).
+  const EASY = 1; let rest = [], born = 0, skipped = 0, sorted = false; const cost = new Map(), more = (s, now) => { const f = s && s.frames; return f && f.slow ? now && f.all ? [f.all] : Array.from({ length: Math.ceil(f.length / (now ? 6 : 1)) }, (_, i) => () => { if (!now) f[i]; else for (let j = i * 6; j < Math.min(f.length, i * 6 + 6); j++) f[j]; }) : null; };
   // Build everything a level needs up front, a little per frame. Yields progress 0..1. What earlier levels and eras left behind goes when it gets too much (Shelf in util.js).
   View.warm = function* (li, save) {
-    S = save; const from = Shelf.now = performance.now(), jobs = [], rig = (p, n) => { const R = RIGS[n]; if (!R || (p.live && p.live.ok())) jobs.push(() => warmRig(p, n)); else for (const i of R.order) jobs.push(() => limbSprite(p, R, R.list[i])); }, all = (ch, n) => eras(ch).forEach(q => rig(Era(q), n)), over = BOSSES[LEVELS[li].boss].eras, eras = ch => over ? ERA_NAMES.map((_, i) => i) : [S.show[ch]], add = (ch, f) => eras(ch).forEach(n => jobs.push(() => f(Era(n))));
-    add('world', p => p.warmWorld ? p.warmWorld(li) : p.world(li)); if (RIGS.mech) all('mech', 'mech'); else add('mech', p => { const m = p.sprite('mech'); if (m.banks) for (let i = 0; i < 5; i++) m.banks[i]; }); S.bot.forEach(b => all('mech', 'bot_' + b));
-    const foes = new Set(['courier', BOSSES[LEVELS[li].boss].model]); cast = new Set(), odd = new Set(), join = n => { if (!FOES[n] || cast.has(n)) return; cast.add(n); if (FOES[n].chain) join(FOES[n].chain); (FOES[n].kids || []).forEach(join); };
+    S = save; rest = []; skipped = 0; sorted = false; cost.clear(); born = Shelf.now = performance.now(); const boss = BOSSES[LEVELS[li].boss], over = boss.eras, first = [], eras = ch => over ? [...new Set([S.show[ch], ...ERA_NAMES.keys()])] : [S.show[ch]], is3 = n => { const p = Era(n); return !!(p.live && p.live.ok()); };
+    const put = (own, n, kind, run, late) => !late && (own || n === EASY) ? first.push(run) : rest.push({ era: n, kind, run, late, wait: is3(n) }), add = (ch, kind, f) => eras(ch).forEach(n => { const own = n === S.show[ch]; put(own, n, kind, () => f(Era(n), own)); });
+    const rig = (own, n, name, late) => { const p = Era(n), R = RIGS[name], kind = late ? 'boss' : 'rig'; if (!R || is3(n)) put(own, n, kind, () => { warmRig(p, name); }, late); else for (const i of R.order) put(own, n, kind, () => { limbSprite(p, R, R.list[i]); }, late); }, all = (ch, name, late) => eras(ch).forEach(n => rig(n === S.show[ch], n, name, late));
+    eras('world').forEach(n => { const p = Era(n); if (p.warmWorld) first.unshift(() => { p.warmWorld(li); }); else first.push(() => { p.world(li); }); }); // the ground takes too long for the flight; shaders are started first, so they can be built meanwhile
+    const own = new Set(['mech', 'enemies', 'world'].map(c => S.show[c])), three = over ? new Set(ERA_NAMES.keys()) : own; three.forEach(n => { if (!is3(n)) return; const now = !GL3.parallel(), l = GL3.prime(Era(n), li); if (now) l.push(() => { const s = Era(n).sprite('shot_missile'); s.frames[0]; }, () => { Era(n).boom(0).frames[0]; }); l.forEach(run => put(now || own.has(n), n, 'prime', run)); });
+    if (RIGS.mech) all('mech', 'mech'); else add('mech', 'mech', p => { const m = p.sprite('mech'); if (m.banks) for (let i = 0; i < 5; i++) m.banks[i]; }); S.bot.forEach(b => all('mech', 'bot_' + b));
+    const foes = new Set(['courier']), cast = new Set(), odd = new Set(), join = n => { if (!FOES[n] || cast.has(n)) return; cast.add(n); if (FOES[n].chain) join(FOES[n].chain); (FOES[n].kids || []).forEach(join); };
     LEVELS[li].waves.split('|').forEach(w => { const [t, f] = w.split(' '), [n, era] = t.split('~'); if (era) { odd.add(t); if (FOES[n].chain) odd.add(FOES[n].chain + '~' + era); (FOES[n].kids || []).forEach(k => odd.add(k + '~' + era)); } else join(t === 'mini' ? f : t === 'snake' ? 'snakehead' : t); });
-    (BOSSES[LEVELS[li].boss].kids || []).forEach(join); cast.forEach(f => { if (!foes.has(f)) for (const n of new Set([S.show.enemies, ...(over ? ERA_NAMES.keys() : [])])) rig(Era(n), f); }); odd.forEach(q => { const [n, era] = q.split('~'); rig(Pack(+era), n); });
-    foes.forEach(f => all('enemies', f)); for (const t in BULLET_TYPES) for (const c of Object.values(BULLET_COLORS)) add('bullets', p => p.bullet(t, c));
-    new Set([...ANY, ...[S.main, ...S.side, ...S.bot].flatMap(i => SHOTS[i] || [])]).forEach(n => add('bullets', p => p.sprite('shot_' + n))); [0, 1, 2].forEach(n => add('effects', p => p.boom(n))); ['bolt', 'bigbolt', 'pixel', 'capsule', 'repair'].forEach(n => add('effects', p => p.sprite(n)));
-    for (let i = 0; i < jobs.length; i++) { Shelf.now = performance.now(); jobs[i](); if (Shelf.made > 4e6) Shelf.tidy(from); yield (i + 1) / jobs.length; } room = Math.max(Shelf.LIMIT, Shelf.tidy(from) + 6e6);
+    (boss.kids || []).forEach(join); cast.forEach(f => foes.add(f)); odd.forEach(q => { const [n, era] = q.split('~'), p = Pack(+era), R = RIGS[n]; if (!R || (p.live && p.live.ok())) first.push(() => { warmRig(p, n); }); else for (const i of R.order) first.push(() => { limbSprite(p, R, R.list[i]); }); });
+    foes.forEach(f => all('enemies', f)); all('enemies', boss.model, over); for (const t in BULLET_TYPES) for (const c of Object.values(BULLET_COLORS)) add('bullets', 'bullet', p => { p.bullet(t, c); });
+    const pic = n => (p, now) => { const s = p.sprite(n); return more(s, now); }; new Set([...ANY, ...[S.main, ...S.side, ...S.bot].flatMap(i => SHOTS[i] || [])]).forEach(n => add('bullets', 'shot', pic('shot_' + n))); [0, 1, 2].forEach(n => add('effects', 'boom' + n, (p, now) => more(p.boom(n), now))); ['bolt', 'bigbolt', 'pixel', 'capsule', 'repair'].forEach(n => add('effects', 'item', pic(n)));
+    rest = [2, 0, 3, 4, 6, 5, 7, 8].flatMap(n => rest.filter(j => j.era === n)); if (over) Hack.ready = n => !rest.some(j => j.era === n && (!j.late || Game.G.boss)); else Hack.ready = () => true;
+    let done = 0; while (first.length) { Shelf.now = performance.now(); const l = first.shift()(); if (Array.isArray(l)) first.unshift(...l); done++; if (Shelf.made > 4e6) Shelf.tidy(born); yield done / (done + first.length); } settle();
   };
+  const settle = () => { room = Math.max(Shelf.LIMIT, Shelf.tidy(born) + 10e6); };
+  // A slice of what is left, about `ms` long. Nothing while the picture itself is late (slow), but never for longer than half a second. The boss brings his own order: phase by phase.
+  View.later = (ms, slow) => {
+    if (!rest.length || (slow && ++skipped < 30)) return; skipped = 0; const t0 = performance.now(), G = Game.G, met = !!G && !!G.boss, busy = GL3.busy(); if (met && !sorted) { sorted = true; rest.sort((a, b) => a.era - b.era); }
+    for (let n = 0; ; n++) {
+      const i = rest.findIndex(j => !(j.wait && busy) && (!j.late || met || (cost.get(j.era + j.kind) ?? 3 * (cost.get(j.era + 'rig') ?? 9)) < ms)); if (i < 0) break; const j = rest[i], key = j.era + j.kind, t = Shelf.now = performance.now(); if (n && t - t0 + (cost.get(key) || ms / 3) > ms) break;
+      rest.splice(i, 1); const l = j.run(); if (Array.isArray(l)) rest.splice(i, 0, ...l.map(run => ({ ...j, run }))); const d = performance.now() - t, c = cost.get(key); cost.set(key, c === undefined ? d : c * .7 + d * .3); if (slow) break;
+    }
+    if (!rest.length) settle(); else if (Shelf.made > 6e6) Shelf.tidy(born);
+  };
+  View.left = () => rest.length;
 
   View.icon = (ctx, pack, name, x, y, size) => { const b = MODELS[name].box, k = size / Math.max(b[2] - b[0], b[3] - b[1]); ctx.save(); ctx.translate(x, y); ctx.scale(k, k); drawSprite(ctx, pack.sprite(name), -(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2, { frame: 0 }); ctx.restore(); };
 
   View.draw = (g, save, time) => {
-    S = save; const G = Game.G; if (!G) return; if (Shelf.made > 6e6) Shelf.tidy(Shelf.now - 4000, room); const I = G.intro, h = G.hack; g.save();
+    S = save; const G = Game.G; if (!G) return; if (Shelf.made > 6e6) Shelf.tidy(rest.length ? born : Shelf.now - 4000, room); const I = G.intro, h = G.hack; g.save();
     if (I) { const q = clamp(Math.min(I.t / .8, (I.life + .1 - I.t) / .35)), k = q * q * (3 - 2 * q), l = G.boss.list.filter(e => e.alive), two = l.length > 1, z = 1 + (two ? .22 : .5) * k, fx = l.reduce((a, e) => a + e.x, 0) / l.length, fy = l.reduce((a, e) => a + e.y, 0) / l.length + 40, x = clamp(lerp(240, fx, k), 240 / z, 480 - 240 / z), y = clamp(lerp(360, fy + 60, k), 360 / z, 720 - 360 / z); g.translate(240, 360); g.scale(z, z); g.translate(-x, -y); }
     if (h && Math.abs(h.tilt) > .002) { g.translate(240, 360); g.rotate(h.tilt); g.scale(1 + Math.abs(h.tilt) * 1.5, 1 + Math.abs(h.tilt) * 1.5); g.translate(-240, -360); }
     scene(g, G);
@@ -92,7 +111,7 @@ const View = {};
   }
   const live = pack => pack.live && pack.live.ok();
   const flush = (g, pack, G) => { if (live(pack)) { pack.live.setLights(lights(G)); pack.live.flush(g); } };
-  function debris(g, pack, d, t) { const R = RIGS[d.model], z = R._zero || (R._zero = new Float32Array(R.list.length * RIG.N)), at = R.list[d.i].at, j = d.delay > 0 ? Math.sin(t * 70 + d.i) * 1.5 : 0, fade = d.life - d.t < .15 && !d.big ? (d.life - d.t) / .15 : 1, c = Math.cos(d.r), s = Math.sin(d.r), x = d.x - (at[0] * c - at[1] * s) + j, y = d.y - (at[0] * s + at[1] * c), o = { t, rot: d.r, only: d.i, alpha: fade }; if (live(pack)) pack.live.add(d.model, x, y, z, { ...o, tint: [.6, .5, .5] }); else drawRig(g, pack, d.model, x, y, z, { ...o, flash: Math.sin(t * 40 + d.i) > .5 ? '#ff9a3a' : null, flashAmt: .4 }); }
+  function debris(g, pack, d, t) { const R = RIGS[d.model]; if (!R.list[d.i].parts.length) return; /* some elites have a middle joint without a picture */ const z = R._zero || (R._zero = new Float32Array(R.list.length * RIG.N)), at = R.list[d.i].at, j = d.delay > 0 ? Math.sin(t * 70 + d.i) * 1.5 : 0, fade = d.life - d.t < .15 && !d.big ? (d.life - d.t) / .15 : 1, c = Math.cos(d.r), s = Math.sin(d.r), x = d.x - (at[0] * c - at[1] * s) + j, y = d.y - (at[0] * s + at[1] * c), o = { t, rot: d.r, only: d.i, alpha: fade }; if (live(pack)) pack.live.add(d.model, x, y, z, { ...o, tint: [.6, .5, .5] }); else drawRig(g, pack, d.model, x, y, z, { ...o, flash: Math.sin(t * 40 + d.i) > .5 ? '#ff9a3a' : null, flashAmt: .4 }); }
   // glow and gathering sparks at the muzzle of a move that is winding up
   function charge(g, fx, e, a, t) { if (!a.m.charge || e.delay > 0) return; const [st, k] = RIG.stage(a); if (st !== 'wind') return; for (const c of a.m.charge) for (const n of names(e, c.at, a.side)) { const q = RIG.point(e, n, G_t()); fx.charge(g, q[0], q[1], c.r || 12, c.color || '#ff2f7d', k, t); } }
   const G_t = () => Game.G.t, names = (e, n, side) => { const l = n[n.length - 1], P = RIGS[e.model].pt; if (l === '*') return [n.slice(0, -1) + (side > 0 ? '+' : '-')]; return P[n + '+'] && P[n + '-'] ? [n + '+', n + '-'] : [n]; };
@@ -105,7 +124,7 @@ const View = {};
   function hole(g, fx, h, t) { const r = h.r * Math.min(1, h.t * 4, (h.life - h.t) * 4); g.fillStyle = '#05030d'; g.beginPath(); g.arc(h.x, h.y, r, 0, TAU); g.fill(); for (let i = 0; i < 3; i++) { const k = 1 - ((t * 1.4 + i / 3) % 1); fx.ring(g, h.x, h.y, r + 60 * k, '#c79bff', 1 - k); } for (let i = 0; i < 14; i++) { const a = i * .45 + t * 7, d = r + 8 + (i * 37 % 40); fx.spark(g, h.x + Math.cos(a) * d, h.y + Math.sin(a) * d * .8, 5, '#c79bff', .9, a); } }
 
   function player(g, G, mech, bl, fx, t) {
-    const p = G.p; if (G.state === 'dead') return; const s = mech.sprite('mech'), bank = Math.round(p.bank), rigged = RIGS.mech && !mech.noMechRig;
+    const p = G.p; if (G.state === 'dead') return; const s = live(mech) && RIGS.mech && !p.ghosts ? null : mech.sprite('mech'), bank = Math.round(p.bank), rigged = RIGS.mech && !mech.noMechRig;
     if (p.field) { g.globalAlpha = .5; fx.ring(g, p.x, p.y, p.field - 4 + Math.sin(t * 6) * 3, '#9be8ff', .3); g.globalAlpha = 1; }
     if (p.trail.length && !live(mech)) for (let i = 0; i < p.trail.length; i += 3) drawSprite(g, s, p.trail[i][0], p.trail[i][1], { bank, alpha: p.trail[i][2] * 2, t, flash: '#8ff3ff' }); else for (const q of p.trail) fx.ring(g, q[0], q[1], 26, '#8ff3ff', q[2] * 2);
     if (p.ghosts) for (const [x, y] of p.ghosts) drawSprite(g, s, p.x + x, p.y + y, { bank, alpha: .5, t, flash: '#8ff3ff' });

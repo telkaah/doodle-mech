@@ -28,8 +28,19 @@ Shelf.tidy = (since = Shelf.now - 4000, limit = Shelf.LIMIT) => {
   for (const o of l.sort((a, b) => at(a) - at(b))) { if (sum <= limit) break; if (o[2].usedAt >= since) continue; o[0].delete(o[1]); if (o[2].free) o[2].free(); sum -= o[3]; } return sum;
 };
 // A list of n frames, each drawn by draw(i) the first time it is shown. draw may not depend on the order.
-const onDemand = (n, draw) => { const l = []; for (let i = 0; i < n; i++) { const key = {}; Object.defineProperty(l, i, { enumerable: true, get() { let e = FRAMES.get(key); if (!e) { const pic = draw(i); FRAMES.set(key, e = { pic, free: () => freeCanvas(pic) }); } return e.pic; } }); } return l; };
-const FRAMES = new Shelf(true);
+// slow: the frames take long, so View prepares them one by one before they are shown; all(list of numbers) draws several in one go and returns them.
+const onDemand = (n, draw, { slow = false, all = null, shelf = slow ? SLOWFRAMES : FRAMES } = {}) => {
+  const l = [], keys = Array.from({ length: n }, () => ({})), keep = (i, pic) => { const e = { pic, free: () => freeCanvas(pic) }; shelf.set(keys[i], e); return e; }; for (let i = 0; i < n; i++) Object.defineProperty(l, i, { enumerable: true, get: () => (shelf.get(keys[i]) || keep(i, draw(i))).pic });
+  Object.defineProperty(l, 'slow', { value: slow }); if (all) Object.defineProperty(l, 'all', { value: () => { const m = [...keys.keys()].filter(i => !shelf.get(keys[i])); if (m.length) all(m).forEach((c, j) => keep(m[j], c)); } }); return l;
+};
+const FRAMES = new Shelf(true), SLOWFRAMES = new Shelf();
+// g.filter for browsers that have none (Safari before 18): a copy of picture c, brighter, more saturated, with more contrast
+const canFilter = () => 'filter' in CanvasRenderingContext2D.prototype;
+const toned = (c, br, sat, con) => {
+  const o = mkCanvas(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, o.width, o.height), p = d.data, cut = v => v < 0 ? 0 : v > 255 ? 255 : v, off = 127.5 * (1 - con);
+  for (let i = 0; i < p.length; i += 4) { const r = cut(p[i] * br), e = cut(p[i + 1] * br), b = cut(p[i + 2] * br), l = (.213 * r + .715 * e + .072 * b) * (1 - sat); p[i] = cut(l + r * sat) * con + off; p[i + 1] = cut(l + e * sat) * con + off; p[i + 2] = cut(l + b * sat) * con + off; }
+  g.putImageData(d, 0, 0); return o;
+};
 // Seeded random generator: const r = rng(5); r() -> 0..1
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };

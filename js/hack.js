@@ -6,6 +6,7 @@ const Hack = {};
   Hack.fresh = () => ({ show: {}, wins: [], log: [], burst: 0, long: .5, kind: 'tear', tilt: 0, tiltTo: 0, n: 0 });
   Hack.burst = (h, kind, long = .5) => { h.kind = kind; h.burst = h.long = long; };
 
+  Hack.ready = () => true; // View says which eras are drawn already, Omega only picks those
   // One trick every few seconds. `boss` = the fight has begun: Omega's own phases choose the era, so only windows and picture tricks are left.
   Hack.task = function* (G, sfx) {
     const h = G.hack; yield 5;
@@ -14,11 +15,11 @@ const Hack = {};
       const boss = !!G.boss, k = h.n++ % (boss ? 3 : 4); if (Math.random() < .5) h.tiltTo = pickOne([-1, 0, 1]) * .05; else h.tiltTo = 0;
       if (!boss && k < 3) {
         // swap one more part of the game, sometimes all of it
-        const all = k === 2, n = pickOne([...Array(ERA_NAMES.length).keys()].filter(q => h.show.world !== q)), list = all ? CH : [CH[(h.n * 2) % CH.length], CH[(h.n * 2 + 1) % CH.length]];
-        say(h, all ? `load build ${n + 1}/${ERA_NAMES.length} "${ERA_NAMES[n]}"` : `replace ${list.join(' + ')} "${ERA_NAMES[n]}"`); sfx('glitch'); Hack.burst(h, pickOne(['tear', 'mosaic', 'roll']), .55); yield .25; for (const c of list) h.show[c] = n;
+        const all = k === 2, n = pickOne([...Array(ERA_NAMES.length).keys()].filter(q => h.show.world !== q && Hack.ready(q))), list = all ? CH : [CH[(h.n * 2) % CH.length], CH[(h.n * 2 + 1) % CH.length]];
+        if (n === undefined) { yield 1; continue; } say(h, all ? `load build ${n + 1}/${ERA_NAMES.length} "${ERA_NAMES[n]}"` : `replace ${list.join(' + ')} "${ERA_NAMES[n]}"`); sfx('glitch'); Hack.burst(h, pickOne(['tear', 'mosaic', 'roll']), .55); yield .25; for (const c of list) h.show[c] = n;
       } else {
-        const n = pickOne([...Array(ERA_NAMES.length).keys()].filter(q => q !== (boss ? G.eraOverride : h.show.world))), w = 150 + Math.random() * 90, y = boss ? 330 : 120;
-        say(h, `open window "${ERA_NAMES[n]}"`); sfx('glitch'); Hack.burst(h, 'tear', .3); if (h.wins.length > 1) h.wins.shift();
+        const n = pickOne([...Array(ERA_NAMES.length).keys()].filter(q => q !== (boss ? G.eraOverride : h.show.world) && Hack.ready(q))), w = 150 + Math.random() * 90, y = boss ? 330 : 120;
+        if (n === undefined) { yield 1; continue; } say(h, `open window "${ERA_NAMES[n]}"`); sfx('glitch'); Hack.burst(h, 'tear', .3); if (h.wins.length > 1) h.wins.shift();
         h.wins.push({ x: 30 + Math.random() * (420 - w), y: y + Math.random() * 120, w, h: w * .95, vx: pickOne([-1, 1]) * (14 + Math.random() * 14), vy: 6 + Math.random() * 10, era: n, t: 0, life: 9 });
       }
       yield boss ? 7 : 6.5;

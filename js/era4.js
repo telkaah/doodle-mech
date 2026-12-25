@@ -235,8 +235,7 @@
       const lobes = [[0, 0, .6, 0]];
       for (let i = 0; i < 6 + size * 2; i++) { const a = rand() * TAU, q = .14 + rand() * .3; lobes.push([Math.cos(a) * q, Math.sin(a) * q, .26 + rand() * .2, rand() * .2]); }
       const embers = []; for (let i = 0; i < [14, 26, 52][size]; i++) embers.push([rand() * TAU, .45 + rand() * .55, rand(), rand()]);
-      const frames = [], freq = [5, 7, 10][size] / px;
-      for (let f = 0; f < n; f++) {
+      const freq = [5, 7, 10][size] / px, frames = onDemand(n, f => {
         const k = f / (n - 1), c = mkCanvas(px, px), g = ctx2(c), img = g.createImageData(px, px), D = img.data;
         const grow = .42 + .58 * (1 - Math.pow(1 - Math.min(1, k * 1.5), 3));
         const drift = k * k * .2; // the smoke rises and leans downwind
@@ -282,10 +281,10 @@
           g.fillStyle = `rgba(255,250,220,${al})`; g.fillRect(cx - 1, cy - 1, 2, 2);
         }
         if (size && f < 4) { const l = px * (.5 - f * .06), h = px * (.022 - f * .004); for (const [w1, h1] of [[l, h], [h, l * .55]]) { g.fillStyle = `rgba(255,246,214,${.8 - f * .2})`; g.beginPath(); g.ellipse(px / 2, px / 2, w1, h1, 0, 0, TAU); g.fill(); } }
-        frames.push(c);
-      }
-      // a soft flash of light around the first frames
-      for (let f = 0; f < 6; f++) { const g = ctx2(frames[f]); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = .75 * (1 - f / 6); g.drawImage(soft('#ffd9a0'), 0, 0, px, px); }
+        // a soft flash of light around the first frames
+        if (f < 6) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = .75 * (1 - f / 6); g.drawImage(soft('#ffd9a0'), 0, 0, px, px); }
+        return c;
+      }, { slow: true });
       return { frames, fps: [n / .42, n / .6, n / 1.1][size], px: 1 / res, smooth: true, w: d, h: d, ox: d / 2, oy: d / 2 };
     });
   }
@@ -681,7 +680,7 @@
         const cr = crowns[rand() < .08 ? 3 : rand() * 3 | 0], s = 96 * k;
         blob(g, x + 14 * k, y + 18 * k, 44 * k, '#02080c', .72);
         // some crowns stay loose so they can sway in the wind
-        if (n % 5 === 0 && k > .5) { const a = mkCanvas(s * 2, s * 2), q = ctx2(a); q.filter = 'brightness(1.08) saturate(.95)'; q.drawImage(cr, 0, 0, s * 2, s * 2); M.crowns.push({ x, y, s: s / 2 + 14, ph: rand(), art: { c: a, w: s, h: s, rough: true } }); }
+        if (n % 5 === 0 && k > .5) { const a = mkCanvas(s * 2, s * 2), q = ctx2(a); if (canFilter()) q.filter = 'brightness(1.08) saturate(.95)'; q.drawImage(cr, 0, 0, s * 2, s * 2); M.crowns.push({ x, y, s: s / 2 + 14, ph: rand(), art: { c: a, w: s, h: s, rough: true } }); }
         else wrapY(y, s / 2, yy => g.drawImage(cr, x - s / 2, yy - s / 2, s, s));
       }
       scatter(g, ['prop_fern'], { seed: 14, count: 16, tint: '#17433c', min: .5, max: .9, rot: 3, where: (x, y) => { const d = Math.abs(x - stream(x, y)); return d > 34 && d < 70; }, shadow: .06 });
@@ -1170,7 +1169,7 @@
     const c = SCENES[i](i, T, M), [br, sat, con, c1, a1, c2, a2] = MOOD[i];
     // scaled to device resolution once, so every frame is a straight opaque copy
     const base = mkCanvas(TW * S, TH * S), g = base.getContext('2d', { alpha: false });
-    g.imageSmoothingQuality = 'high'; g.filter = `brightness(${br}) saturate(${sat}) contrast(${con})`; g.drawImage(c, 0, 0, base.width, base.height); g.filter = 'none'; g.scale(S, S);
+    g.imageSmoothingQuality = 'high'; if (canFilter()) { g.filter = `brightness(${br}) saturate(${sat}) contrast(${con})`; g.drawImage(c, 0, 0, base.width, base.height); g.filter = 'none'; } else { const t = toned(c, br, sat, con); g.drawImage(t, 0, 0, base.width, base.height); freeCanvas(t); } g.scale(S, S);
     // the mood light repeats down the loop, so there is no seam
     g.globalCompositeOperation = 'soft-light';
     for (const [col, al, x0] of [[c1, a1, 0], [c2, a2, TW]]) { const l = g.createLinearGradient(x0, 0, TW - x0, 0); l.addColorStop(0, rgba(col, al * 1.6)); l.addColorStop(.75, rgba(col, 0)); g.fillStyle = l; g.fillRect(0, 0, TW, TH); }

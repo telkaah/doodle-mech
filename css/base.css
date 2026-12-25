@@ -122,6 +122,7 @@ option{background:#fff;color:#111}
 .badge{display:inline-grid;place-items:center;min-width:1.55em;height:1.55em;margin-left:8px;padding:0 .3em;font-size:.8em;font-weight:inherit;border-radius:99px;background:var(--hot);color:var(--hot-ink);line-height:1}.tab[aria-selected=true] .badge{background:var(--hot-ink);color:var(--hot)}
 .goal{display:flex;align-items:center;gap:12px;margin:2px 0 6px}.goal .meter{flex:1}
 .state{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:16px}
+@media(max-height:520px) and (orientation:landscape){.state.warn+.state{display:none}}
 .plate .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 @media(max-width:760px){.nextup{flex-wrap:wrap;gap:4px 10px;margin:8px 10px 0;padding:6px 10px;min-height:52px}.nextup .looks canvas{width:32px;height:32px}.nextup .say{flex:1;font-size:15px;line-height:1.2}.nextup .meter{order:9;flex:1 1 60%;height:8px}.nextup .price{order:10;font-size:14px}.nextup .do{padding:4px 10px;font-size:14px;margin:0}.nextup .looks{gap:4px}.nextup .looks b{display:none}
 .menu .tab{white-space:normal;line-height:1.1;position:relative}.tab .badge{margin:0 0 0 4px;font-size:11px;vertical-align:middle}}

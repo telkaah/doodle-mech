@@ -210,9 +210,7 @@ vec4 post(vec2 u, vec4 c){
     if (!ok()) return ERAS[0].sprite(n);
     const mine = n === 'mech' || !MODELS[n].boss && /^(bot_|shot_)/.test(n) || SPIN[n], st = mine ? heroStyle : style;
     if (SPIN[n]) return GL3.snap(st, n, { frames: 12, fps: 12, res: 3, tilt: a => [-.25, Math.sin(a * TAU) * .8, 0] });
-    const S = GL3.snap(st, n, { frames: n.startsWith('shot_') && !MODELS[n].spin ? 3 : 1, fps: 10, res: n.startsWith('ico_') ? 12 : MODELS[n].boss || n === 'mech' ? 4 : 3 });   // icons and bosses are shown huge in the hangar
-    if (n === 'shot_shieldmis') for (const c of S.frames) { const g = c.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(7,7,10,.5)'; g.fillRect(0, 0, c.width, c.height); }
-    return S;
+    return GL3.snap(st, n, { after: n === 'shot_shieldmis' ? c => { const g = c.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(7,7,10,.5)'; g.fillRect(0, 0, c.width, c.height); } : null, frames: n.startsWith('shot_') && !MODELS[n].spin ? 3 : 1, fps: 10, res: n.startsWith('ico_') ? 12 : MODELS[n].boss || n === 'mech' ? 4 : 3 });   // icons and bosses are shown huge in the hangar
   });
 
   // ------------------------------------------------------------------ enemy bullets: white heart, one flat loud ring, black cut line
