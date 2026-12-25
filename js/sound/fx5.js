@@ -3,9 +3,9 @@
 {
   const { mtof, rand, hit, sweep, blip, hiss } = Sound.K, R = () => Sound.K.R;
   const MIX = {
-    shoot: 0.37, hit: 0.65, graze: 0.42, bolt: 0.37, pixel: 0.27, dash: 0.65, ready: 0.3, perfect: 0.34, tier: 0.28, laser: 0.63, missile: 0.76, zap: 0.81,
-    punch: 0.66, block: 0.57, boom0: 0.52, boom1: 0.57, boom2: 2.2, bomb: 1.7, hurt: 0.99, shieldbreak: 0.7, super: 0.46, beam: 0.29, warn: 0.32, phase: 0.51,
-    charge: 0.65, servo: 0.23, slam: 1, roar: 1.3, swing: 0.83, glitch: 0.28, type: 0.47, click: 0.46, buy: 0.31, deny: 0.2, upgrade: 0.41, clear: 0.82,
+    shoot: 0.24, hit: 0.42, graze: 0.42, bolt: 0.37, pixel: 0.27, dash: 0.65, ready: 0.3, perfect: 0.34, tier: 0.28, laser: 0.63, missile: 0.76, zap: 0.81,
+    punch: 0.66, block: 0.57, boom0: 0.52, boom1: 0.57, boom2: 1.3, bomb: 0.9, hurt: 0.99, shieldbreak: 0.7, super: 0.46, beam: 0.29, warn: 0.32, phase: 0.51,
+    charge: 0.65, servo: 0.23, slam: 0.91, roar: 1.3, swing: 0.83, glitch: 0.28, type: 0.47, click: 0.46, buy: 0.31, deny: 0.2, upgrade: 0.41, clear: 0.82,
   };   // level of each effect
 
   // A place between the ears. to: where it flies in d seconds.

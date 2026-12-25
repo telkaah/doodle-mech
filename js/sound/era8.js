@@ -1,7 +1,7 @@
 // Pack 8, Vector: a 1979 arcade cabinet with a few analogue circuits. Mono. One buzzy voice, a heartbeat, a creeping bass,
 // noise. The songs work by adding one thing at a time, and by doubling the heartbeat when it gets serious.
 {
-  const { mtof, rand, env, hit, sweep, vibrato, hiss } = Sound.K;
+  const { mtof, rand, env, hit, sweep, vibrato, blip, hiss } = Sound.K;
 
   // one oscillator through a filter that closes after the attack: the only recipe this machine knows
   function buzz(v, wave, t, dur, m, vol, q, o) {
@@ -43,6 +43,7 @@
     kick(v, t, dur, m, vel) { // the heart
       const g = v.gain(0, v.out), o = v.osc('triangle', 110, t, hit(g.gain, t, .62 * vel, .17, .003), g);
       sweep(o.frequency, t, 108, 46, .07);
+      blip(v, 'triangle', t, 420, 180, .035, .3 * vel, v.out); // a click for speakers with no bass
     },
     snare(v, t, dur, m, vel) { hiss(v, Sound.K.R.white, t, vel < .7 ? .06 : .16, 1.15 * vel, 'bandpass', 1900, 1100, .8, v.out); },
     hat(v, t, dur, m, vel) { hiss(v, Sound.K.R.white, t, vel > 1.1 ? .13 : .032, .62 * vel, 'highpass', 4400, 4400, .7, v.out); },

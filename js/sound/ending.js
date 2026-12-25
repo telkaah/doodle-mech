@@ -8,8 +8,12 @@
   const bar = (...c) => c.map(x => x + ':16').join(' | ');
   const full = { kick: 'X.......x.x..... x.......x.......', snare: '....x.......x... ....x.......x..o', hat: 'x.o.x.o.x.o.x.o.' };
 
+  // The quiet screen is played by whichever band the player wears: evened out per band (pack numbers).
+  const QUIET = { 0: 1.9, 8: 1.12, 1: 1.35, 2: 1.43, 3: .77, 5: .78, 4: 1.19, 6: 1.26, 7: 1.07 };
+
   Sound.final({
     name: 'The Whole Page', trim: 1.1, bpm: 112, order: 'A B C D E F H J |: L M',
+    levels: { J: { 7: .85 }, L: QUIET, M: QUIET },
     parts: {
       A: { bars: 2, lead: 'a4:6 .:2 f#4:6 .:2 | d4:6 .:2 e4:6 .:2' },
       B: { bars: 2, lead: 'a4:6 f#4:2 d4:4 e4:4 | g4:6 a4:2 b4:8', bass: 'd2:14 .:2 | g2:14 .:2' },

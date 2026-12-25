@@ -1,7 +1,7 @@
 // Pack 0, Sketch: a kid at a school desk with real small instruments. Kalimba and whistled tunes, nylon guitar,
 // upright piano and bass, hand percussion on the desk, a small warm room.
 {
-  const { mtof, rand, env, hit, sweep, vibrato, hiss } = Sound.K;
+  const { mtof, rand, env, hit, sweep, vibrato, blip, hiss } = Sound.K;
 
   // ---- instruments
   const KAL = [[62, 1.75], [67, 1.5], [73, .95], [78, 1.05], [200, 1]]; // the recorded low tines are quieter
@@ -32,12 +32,13 @@
     },
     arp(v, t, dur, m, vel) { nylon(v, t, m, Math.max(dur, .5), .36 * vel); },
     piano(v, t, dur, m, vel) { v.play('A_piano', m, t, dur, .42 * vel, { r: .1 }); },
-    bass(v, t, dur, m, vel, q) { v.play('A_bass', m, t, dur * .96, .34 * vel, { r: .07, cents: rand(-4, 4) }); },
+    bass(v, t, dur, m, vel, q) { v.play('A_bass', m, t, dur * .96, .34 * vel, { r: .07, cents: rand(-4, 4) }); v.play('A_bass', m + 24, t, dur * .96, .13 * vel, { r: .07 }); }, // two octaves up, quietly: what a phone can play
     kick(v, t, dur, m, vel) { // heel of the hand on the desk
-      const lp = v.filter('lowpass', 700, .5, v.out);
-      v.play('A_desk', 'knock', t, undefined, .5 * vel, { dest: lp });
+      const lp = v.filter('lowpass', 1600, .5, v.out); // the knock is all a phone speaker gets of it
+      v.play('A_desk', 'knock', t, undefined, .95 * vel, { dest: lp });
       const g = v.gain(0, v.out), o = v.osc('sine', 88, t, hit(g.gain, t, .46 * vel, .15, .002), g);
       sweep(o.frequency, t, 88, 55, .09);
+      blip(v, 'triangle', t, 390, 170, .04, .3 * vel, v.out);
     },
     snare(v, t, dur, m, vel) { v.play('A_desk', vel < .7 ? 'brush' : 'slap', t, undefined, (vel < .7 ? 1.5 : 1.15) * vel, { rate: vel < .7 ? 1.5 : 1.12, start: .001 }); },
     clap(v, t, dur, m, vel) {

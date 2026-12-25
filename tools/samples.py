@@ -38,4 +38,4 @@ for name in sys.argv[1:] or list(kits):
     else:
         for k, p in r['vcsl'].items(): keys[k] = small(get('https://raw.githubusercontent.com/sgossner/VCSL/master/' + urllib.parse.quote(p)), r)
     body = json.dumps({'keys': {str(k): base64.b64encode(v).decode() for k, v in keys.items()}, **({'loop': r['loop']} if r.get('loop') else {})})
-    open(f'{root}/js/sound/kit_{name}.js', 'w').write(f"// {'FluidR3 GM soundfont by Frank Wen, CC BY 3.0, shortened and recompressed' if 'gm' in r else 'Versilian Community Sample Library, CC0'}. Made by tools/samples.py.\nSound.bank('{name}', {body});\n"); print(name, len(keys), 'notes', round(len(body) / 1024), 'KB')
+    open(f'{root}/js/sound/kit_{name}.js', 'w').write(f"// {'FluidR3 GM soundfont by Frank Wen, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/us/), shortened and recompressed' if 'gm' in r else 'Versilian Community Sample Library (github.com/sgossner/VCSL), CC0 1.0'}. Made by tools/samples.py.\nSound.bank('{name}', {body});\n"); print(name, len(keys), 'notes', round(len(body) / 1024), 'KB')

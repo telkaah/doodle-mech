@@ -40,6 +40,8 @@ An instrument plays one note: `v` is a voice that cleans up after itself (`v.gai
 
 Notes: `e4` `f#4` `bb3`, `:4` length in sixteenths (`:4/3` for triplets), `l2` sets the default length, `.` rest, `-` hold the note before, `!` accent, `,` soft, `v80` loudness from here, `~a4` slide from the note before, `[c4 e4 g4]:8` chord, `{ … }*2` repeat, `|` checks that a bar line falls there. A track may be shorter than its part if it fits a whole number of times. Drum grids: `X` accent, `x` hit, `o` soft, `-` very soft, `.` nothing. `swing: [2, .58]` delays every second sixteenth, `[4, .62]` every second eighth.
 
+A shared song can even out the bands: `levels: { PART: { PACK: factor } }` multiplies the loudness of one part when that band plays it.
+
 `final.js` and `ending.js` may use only the tracks every band has: `lead`, `bass`, `chord`, `arp`, `kick`, `snare`, `hat`, `crash`.
 
 ## Effects

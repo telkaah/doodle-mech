@@ -3,9 +3,9 @@
 {
   const { mtof, rand, hit } = Sound.K;
   const MIX = {
-    shoot: 0.3, hit: 0.51, graze: 0.31, bolt: 0.35, pixel: 0.33, dash: 0.28, ready: 0.25, perfect: 0.33, tier: 0.36, laser: 0.35, missile: 0.17, zap: 0.48,
-    punch: 0.36, block: 0.58, boom0: 0.31, boom1: 0.28, boom2: 0.53, bomb: 0.36, hurt: 0.72, shieldbreak: 0.59, super: 0.35, beam: 0.19, warn: 0.28, phase: 0.24,
-    charge: 0.4, servo: 0.21, slam: 0.29, roar: 0.25, swing: 0.25, glitch: 0.18, type: 0.41, click: 0.51, buy: 0.32, deny: 0.17, upgrade: 0.28, clear: 0.37,
+    shoot: 0.2, hit: 0.33, graze: 0.31, bolt: 0.35, pixel: 0.33, dash: 0.28, ready: 0.25, perfect: 0.33, tier: 0.36, laser: 0.35, missile: 0.17, zap: 0.48,
+    punch: 0.36, block: 0.58, boom0: 0.31, boom1: 0.28, boom2: 0.64, bomb: 0.48, hurt: 0.72, shieldbreak: 0.59, super: 0.35, beam: 0.19, warn: 0.28, phase: 0.24,
+    charge: 0.4, servo: 0.21, slam: 0.37, roar: 0.28, swing: 0.25, glitch: 0.18, type: 0.41, click: 0.51, buy: 0.32, deny: 0.17, upgrade: 0.28, clear: 0.37,
   };   // level of each effect
 
   let board = null;

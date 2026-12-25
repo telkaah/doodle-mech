@@ -3,8 +3,8 @@
 {
   const { mtof, rand } = Sound.K, F = 1 / 60;
   const MIX = {
-    shoot: 0.18, hit: 0.2, graze: 0.19, bolt: 0.26, pixel: 0.24, dash: 0.19, ready: 0.15, perfect: 0.32, tier: 0.23, laser: 0.28, missile: 0.23, zap: 0.45,
-    punch: 0.21, block: 0.34, boom0: 0.22, boom1: 0.23, boom2: 0.52, bomb: 0.4, hurt: 0.29, shieldbreak: 0.54, super: 0.37, beam: 0.36, warn: 0.34, phase: 0.22,
+    shoot: 0.12, hit: 0.13, graze: 0.19, bolt: 0.26, pixel: 0.24, dash: 0.19, ready: 0.15, perfect: 0.32, tier: 0.23, laser: 0.28, missile: 0.23, zap: 0.45,
+    punch: 0.21, block: 0.34, boom0: 0.22, boom1: 0.23, boom2: 0.63, bomb: 0.45, hurt: 0.33, shieldbreak: 0.54, super: 0.37, beam: 0.36, warn: 0.34, phase: 0.22,
     charge: 0.35, servo: 0.32, slam: 0.27, roar: 0.35, swing: 0.25, glitch: 0.47, type: 0.19, click: 0.39, buy: 0.33, deny: 0.35, upgrade: 0.4, clear: 0.34,
   };   // level of each effect
 

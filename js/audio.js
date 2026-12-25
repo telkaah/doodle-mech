@@ -435,10 +435,11 @@ const Sound = (() => {
   function fire(P, e, t) {
     const B = BANDS[P.layer.era], I = B.inst[e.trk], out = P.layer.strips[e.trk];
     if (!I || !out) return;
-    const loose = B.loose ? rand(0, B.loose) : 0, dur = e.d * P.sd;
+    const loose = B.loose ? rand(0, B.loose) : 0, dur = e.d * P.sd, L = P.def.levels && P.def.levels[e.part];
+    const vel = e.vel * (L ? L[P.layer.era] ?? 1 : 1);   // a shared song may even out the bands, part by part
     const q = { step: P.sd, from: e.from, x: e.x, bar: e.bar, beat: e.beat, part: e.part, all: e.m, n: 0 };
-    if (I.poly) I(Voice(out), t + loose, dur, e.m, e.vel, q);
-    else e.m.forEach((m, n) => I(Voice(out), t + loose + n * (B.strum || 0), dur, m, e.vel, { ...q, n }));
+    if (I.poly) I(Voice(out), t + loose, dur, e.m, vel, q);
+    else e.m.forEach((m, n) => I(Voice(out), t + loose + n * (B.strum || 0), dur, m, vel, { ...q, n }));
     if (e.trk === (B.pump || 'kick')) for (const [p, depth] of P.layer.ducks) {
       p.setValueAtTime(1, t);
       p.linearRampToValueAtTime(1 - depth, t + 0.012);
@@ -532,6 +533,27 @@ const Sound = (() => {
     p.setTargetAtTime(1, t + 0.25, 0.2);
   }
 
+  // ---------------------------------------------------------------- waking up
+
+  // Browsers hold sound back until a tap, and a phone call ("interrupted" on iOS) or a locked screen stops it again.
+  let waking = false;
+  function wakeUp() {
+    const ctx = R && R.ctx;
+    if (!ctx || R.manual || ctx.state === 'running' || ctx.state === 'closed') return;
+    waking = true;
+    const done = () => { waking = false; };
+    ctx.resume().then(done, done);
+    const s = ctx.createBufferSource();      // older iOS only opens up for a sound started inside the tap
+    s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);
+  }
+  function listen() {
+    for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(n, wakeUp, true);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeUp(); });
+  }
+
+  // Volume sliders: below the setting the game starts with, the loudness follows the square, so that the steps sound even.
+  const taper = (x, start) => { x = Math.max(0, Math.min(1, +x || 0)); return x < start ? x * x / start : x; };
+
   // ---------------------------------------------------------------- public API
 
   function attach(ctx, manual) {
@@ -554,8 +576,9 @@ const Sound = (() => {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
           attach(new AC({ latencyHint: 'interactive' }), false);
+          listen();
         }
-        if (R.ctx.state === 'suspended') R.ctx.resume().catch(() => {});
+        wakeUp();
       } catch (e) {
         R = null;
       }
@@ -574,13 +597,12 @@ const Sound = (() => {
       if (R) playSong();
     },
     sfx(name, opt) {
-      if (!R || (R.ctx.state !== 'running' && !R.manual)) return;
+      if (!R || (R.ctx.state !== 'running' && !R.manual && !waking)) return; // the sound of the very first tap waits for the context
       playSfx(name, opt);
     },
     setVolume(music01, sfx01) {
-      const c = x => Math.max(0, Math.min(1, +x || 0));
-      if (music01 !== undefined) musicVol = c(music01);
-      if (sfx01 !== undefined) sfxVol = c(sfx01);
+      if (music01 !== undefined) musicVol = taper(music01, 0.6);
+      if (sfx01 !== undefined) sfxVol = taper(sfx01, 0.7);
       if (!R) return;
       const t = R.ctx.currentTime;
       R.musicOut.gain.setTargetAtTime(musicVol, t, 0.03);

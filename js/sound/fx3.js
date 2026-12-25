@@ -3,9 +3,9 @@
 {
   const { mtof, rand, hit, sweep, blip, hiss } = Sound.K, white = () => Sound.K.R.white;
   const MIX = {
-    shoot: 0.57, hit: 1.9, graze: 0.91, bolt: 0.48, pixel: 0.24, dash: 0.54, ready: 0.2, perfect: 0.24, tier: 0.23, laser: 0.38, missile: 0.44, zap: 0.48,
-    punch: 0.95, block: 0.81, boom0: 0.72, boom1: 0.74, boom2: 2, bomb: 1.6, hurt: 1.7, shieldbreak: 1.4, super: 0.55, beam: 0.25, warn: 0.42, phase: 0.64,
-    charge: 0.37, servo: 0.24, slam: 1.2, roar: 1.1, swing: 0.81, glitch: 1.3, type: 1.2, click: 0.77, buy: 0.29, deny: 0.28, upgrade: 0.73, clear: 0.74,
+    shoot: 0.37, hit: 1.2, graze: 0.91, bolt: 0.48, pixel: 0.24, dash: 0.54, ready: 0.2, perfect: 0.24, tier: 0.23, laser: 0.38, missile: 0.44, zap: 0.48,
+    punch: 0.95, block: 0.81, boom0: 0.72, boom1: 0.74, boom2: 1.8, bomb: 1.3, hurt: 1.2, shieldbreak: 1.4, super: 0.55, beam: 0.25, warn: 0.42, phase: 0.64,
+    charge: 0.37, servo: 0.24, slam: 1.2, roar: 0.79, swing: 0.81, glitch: 1.3, type: 1.2, click: 0.77, buy: 0.29, deny: 0.28, upgrade: 0.73, clear: 0.74,
   };   // level of each effect
 
   const tex = {};

@@ -3,9 +3,9 @@
 {
   const { mtof, rand, hit, sweep, blip, hiss } = Sound.K, white = () => Sound.K.R.white;
   const MIX = {
-    shoot: 0.39, hit: 0.67, graze: 0.81, bolt: 0.43, pixel: 0.61, dash: 0.51, ready: 0.3, perfect: 0.65, tier: 0.6, laser: 0.71, missile: 0.64, zap: 0.81,
-    punch: 0.92, block: 1.7, boom0: 0.97, boom1: 1, boom2: 1.2, bomb: 1.4, hurt: 1.9, shieldbreak: 2.1, super: 1.1, beam: 0.7, warn: 2.7, phase: 0.78,
-    charge: 2, servo: 1, slam: 1.3, roar: 2.3, swing: 0.87, glitch: 0.86, type: 1.1, click: 1, buy: 0.76, deny: 0.95, upgrade: 1, clear: 1.1,
+    shoot: 0.25, hit: 0.44, graze: 0.81, bolt: 0.43, pixel: 0.61, dash: 0.51, ready: 0.3, perfect: 0.65, tier: 0.6, laser: 0.71, missile: 0.64, zap: 0.81,
+    punch: 0.92, block: 1.7, boom0: 0.97, boom1: 1, boom2: 2.3, bomb: 1.6, hurt: 1.7, shieldbreak: 2.1, super: 1.1, beam: 0.7, warn: 1.6, phase: 0.78,
+    charge: 1.5, servo: 0.77, slam: 1.3, roar: 1.9, swing: 0.87, glitch: 0.86, type: 1.1, click: 1, buy: 0.76, deny: 0.95, upgrade: 1, clear: 1.1,
   };   // level of each effect
 
   // Paper textures, drawn once. fill(d, n) writes one second of sound.
