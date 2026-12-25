@@ -1,0 +1,182 @@
+{
+ "B_drums": {
+  "vcsl": {
+   "kick": "Membranophones/Struck Membranophones/Bass Drum 3 - Legacy/bdrum_muted_fff_rr1.wav",
+   "snare": "Membranophones/Struck Membranophones/Snare Drum, Modern 2/Snare3M_HitSN_v5_rr1_Mid.wav",
+   "crack": "Membranophones/Struck Membranophones/Snare Drum, Modern 3/Snare4_rimshot_v4_rr1_Mid.wav",
+   "ghost": "Membranophones/Struck Membranophones/Snare Drum, Modern 2/Snare3M_HitSN_v3_rr1_Mid.wav",
+   "side": "Membranophones/Struck Membranophones/Snare Drum, Modern 3/Snare4_Xstick_v2_rr1_Mid.wav",
+   "hat": "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav",
+   "hat2": "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid.wav",
+   "open": "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav",
+   "tomh": "Membranophones/Struck Membranophones/Tom 1/Stick/TomH_HitS_v4_rr1_Mid.wav",
+   "toml": "Membranophones/Struck Membranophones/Tom 2/Stick/TomL_HitS_v4_rr1_Mid.wav",
+   "tamb": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav",
+   "shake": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav",
+   "clap": "Idiophones/Struck Idiophones/Claps/Clap_rr1.wav",
+   "bell": "Idiophones/Struck Idiophones/Cowbells/Cowbell2_Muted_v3_rr1_Mid.wav",
+   "conga": "Membranophones/Struck Membranophones/Conga/Quinto_HitN_v3_rr1_Sum.wav",
+   "congal": "Membranophones/Struck Membranophones/Conga/Conga_HitN_v3_rr1_Sum.wav"
+  },
+  "secs": 0.9,
+  "kbps": 64
+ },
+ "B_slap": {
+  "gm": "slap_bass_1",
+  "notes": [
+   "E1",
+   "A1",
+   "D2",
+   "G2",
+   "C3"
+  ],
+  "secs": 1.1,
+  "kbps": 48
+ },
+ "B_finger": {
+  "gm": "electric_bass_finger",
+  "notes": [
+   "E1",
+   "A1",
+   "D2",
+   "G2"
+  ],
+  "secs": 1.8,
+  "kbps": 48
+ },
+ "B_dx": {
+  "gm": "electric_piano_2",
+  "notes": [
+   "C3",
+   "G3",
+   "C4",
+   "F4",
+   "Bb4",
+   "Eb5"
+  ],
+  "secs": 1.7,
+  "kbps": 48
+ },
+ "B_rhodes": {
+  "gm": "electric_piano_1",
+  "notes": [
+   "A2",
+   "E3",
+   "A3",
+   "D4",
+   "G4",
+   "C5",
+   "G5"
+  ],
+  "secs": 2.2,
+  "kbps": 48
+ },
+ "B_brass": {
+  "gm": "brass_section",
+  "notes": [
+   "C3",
+   "F3",
+   "Bb3",
+   "Eb4",
+   "Ab4",
+   "Db5",
+   "Gb5"
+  ],
+  "secs": 1.5,
+  "kbps": 48
+ },
+ "B_strings": {
+  "gm": "string_ensemble_1",
+  "notes": [
+   "C3",
+   "G3",
+   "D4",
+   "A4",
+   "E5"
+  ],
+  "secs": 2.6,
+  "kbps": 48,
+  "loop": [
+   1.0,
+   2.5
+  ]
+ },
+ "B_lead": {
+  "gm": "overdriven_guitar",
+  "notes": [
+   "E3",
+   "A3",
+   "D4",
+   "G4",
+   "C5",
+   "F5",
+   "Bb5"
+  ],
+  "secs": 2.0,
+  "kbps": 48
+ },
+ "B_sax": {
+  "vcsl": {
+   "58": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_A#2_var4.wav",
+   "62": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_D3_var1.wav",
+   "66": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_F#3_var2.wav",
+   "70": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_A#3_var3.wav",
+   "74": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_D4_var1.wav",
+   "79": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_G4_var3.wav",
+   "82": "Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_A#4_var2.wav"
+  },
+  "secs": 2.4,
+  "kbps": 64
+ },
+ "B_mute": {
+  "gm": "electric_guitar_muted",
+  "notes": [
+   "E2",
+   "A2",
+   "D3",
+   "G3",
+   "C4"
+  ],
+  "secs": 0.5,
+  "kbps": 48
+ },
+ "B_clean": {
+  "gm": "electric_guitar_clean",
+  "notes": [
+   "E3",
+   "A3",
+   "D4",
+   "G4",
+   "C5",
+   "F5"
+  ],
+  "secs": 1.6,
+  "kbps": 48
+ },
+ "B_dist": {
+  "gm": "distortion_guitar",
+  "notes": [
+   "E2",
+   "A2",
+   "D3",
+   "G3",
+   "C4",
+   "F4",
+   "Bb4",
+   "Eb5",
+   "Ab5"
+  ],
+  "secs": 2.4,
+  "kbps": 48
+ },
+ "B_cym": {
+  "vcsl": {
+   "crash": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_fff1.wav",
+   "ride": "Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_hit_stick_mf1.wav",
+   "bell": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_bell_mf1.wav",
+   "rise": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_cresc_2s.wav"
+  },
+  "secs": 2.4,
+  "kbps": 56
+ }
+}

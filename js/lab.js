@@ -7,10 +7,10 @@ const Lab = {};
 
   Lab.open = (show, back) => {
     exit = back; L = freshSave(); for (const i in ITEMS) L.lv[i] = Math.min(3, capOf(i)); L.main = 'gatling'; L.side = ['missiles', 'shieldmis']; L.bot = ['buzz', 'patch']; L.opt.diff = 1; Unlock.all(L);
-    want = { ...show }; L.show = { ...show }; L.era = { ...show }; Game.god = true; Game.G = null; speed = 1; view = 'one'; restart = true; build(); panel();
+    want = { ...show }; L.show = { ...show }; L.era = { ...show }; Game.god = true; Game.G = null; speed = 1; view = 'one'; restart = true; song = Game.tune = ''; build(); panel();
     $('#title').hidden = $('#menu').hidden = true; $('#play').hidden = false; $('#play').classList.add('lab-on'); $('#lab').hidden = false;
   };
-  Lab.close = () => { Game.god = false; Game.G = null; warm = null; if (snd) snd.pause(false); $('#play').classList.remove('lab-on'); $('#lab').hidden = true; exit(); };
+  Lab.close = () => { Game.god = false; Game.tune = ''; Game.G = null; warm = null; if (snd) snd.pause(false); $('#play').classList.remove('lab-on'); $('#lab').hidden = true; exit(); };
 
   // Pictures for the new look are made a few at a time while the old look keeps running, then swapped in.
   function build() {
@@ -22,11 +22,15 @@ const Lab = {};
     if (snd) snd.era = LINE[want.sound]; $('#lab').dataset.skin = LINE[want.menu]; $('#play').dataset.skin = LINE[want.hud];
     if (restart || !Game.G) { restart = false; begin(); } status();
   }
-  function begin() { Game.start(li, L, { boss: scene === 'boss' }); if (sup) Game.G.supers[sup] = 2; acc = 0; if (snd) snd.music('level', li); }
+  function begin() { Game.start(li, L, { boss: scene === 'boss' }); if (sup) Game.G.supers[sup] = 2; acc = 0; if (snd && !song) snd.music('level', li); }
   const status = () => { const s = $('#lab-status'); if (!s) return; s.textContent = warm ? `Drawing the new look: ${Math.round(warmK * 100)}%` : view === 'split' ? 'Left to right: ' + ERA_NAMES.join(', ') + '.' : same() >= 0 ? `Everything in ${ERA_NAMES[same()]}.` : 'Mixed eras.'; };
 
   const chips = (key, list, on) => `<div class="chips">${list.map(([v, n]) => `<button class="chip" data-k="${key}" data-v="${v}" aria-pressed="${String(v) === String(on)}">${n}</button>`).join('')}</div>`;
   const pick = (id, label, list, on) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${list.map(([v, n]) => `<option value="${v}" ${String(v) === String(on) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  const SONGS_ = [['garage', 'Hangar'], ['level0', 'Level, first song'], ['level1', 'Level, second song'], ['boss', 'Boss'], ['final', 'Last boss'], ['clear', 'Level clear'], ['dead', 'Shot down']];
+  const FX_ = { shoot: 'Shot', hit: 'Hit', graze: 'Near miss', dash: 'Dash', perfect: 'Perfect dash', bolt: 'Bolt', pixel: 'Pixel', laser: 'Laser', missile: 'Missile', zap: 'Electricity', punch: 'Punch', block: 'Shield block', boom0: 'Small explosion', boom1: 'Large explosion', boom2: 'Boss explosion', bomb: 'Bomb', hurt: 'You are hit', shieldbreak: 'Shield breaks', super: 'Super weapon', beam: 'Beam', warn: 'Boss warning', phase: 'Boss changes phase', charge: 'Boss charges', servo: 'Boss moves', slam: 'Boss slams', roar: 'Boss roars', swing: 'Boss swings', glitch: 'Glitch', click: 'Button', buy: 'Buy', deny: 'Cannot buy', upgrade: 'New era', clear: 'Clear stamp' };
+  let song = '', fxName = '';
+  const tune = () => { if (snd) { const m = /^level(\d)$/.exec(song); if (m) snd.music('level', +m[1]); else snd.music(song || (scene === 'boss' && Game.G && Game.G.boss ? 'boss' : 'level'), li); } };
   const moves = () => { const R = RIGS[BOSSES[LEVELS[li].boss].model]; return R ? Object.keys(R.moves) : []; };
   function panel() {
     const el = $('#lab'), top = el.scrollTop, eras = ERA_NAMES.map((n, i) => [i, n]), foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null, key = foc && (foc.id ? '#' + foc.id : `[data-k="${foc.dataset.k}"][data-v="${foc.dataset.v}"]`);
@@ -39,11 +43,13 @@ const Lab = {};
       <h3>One piece at a time</h3>${CH.map(c => `<div class="lab-row"><span>${CHANNELS[c].name}</span>${chips('ch:' + c, eras.map(([i, n]) => [i, ['Sk', 'V', '8', '16', '32', '3D', 'HD', 'OW', 'Ink'][i]]), view === 'split' ? -1 : want[c]).replace(/aria-pressed/g, () => 'aria-pressed')}</div>`).join('')}
       <h3>Pilot</h3>${chips('pilot', [[1, 'Autopilot'], [0, 'I fly']], +pilot)}${chips('speed', [[0, 'Freeze'], [.25, 'Slow'], [1, 'Normal']], speed)}
       ${pick('lab-main', 'Main gun', Object.entries(ITEMS).filter(([, i]) => i.kind === 'main').map(([k, i]) => [k, i.name]), L.main)}${pick('lab-sup', 'Super weapon', [['', 'None'], ...Object.entries(SUPERS).map(([k, s]) => [k, s.name])], sup)}
+      <h3>Listen</h3>${pick('lab-song', 'Music', [['', 'Follows the game'], ...SONGS_], song)}${pick('lab-fx', 'Sound effect', [['', 'Pick one'], ...Object.keys(FX_).map(k => [k, FX_[k]])], fxName)}<button class="btn" id="lab-play">Play effect</button>
       <p>You take no damage here. Your save is not touched.</p>`;
     el.querySelectorAll('[data-k^="ch:"]').forEach(b => { b.setAttribute('aria-label', CHANNELS[b.dataset.k.slice(3)].name + ' ' + ERA_NAMES[b.dataset.v]); });
     el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => set(b.dataset.k, b.dataset.v)); $('#lab-back').onclick = Lab.close;
     $('#lab-level').onchange = e => { li = +e.target.value; restart = true; build(); panel(); }; $('#lab-main').onchange = e => { L.main = e.target.value; restart = true; apply(); }; $('#lab-sup').onchange = e => { sup = e.target.value; if (Game.G) Game.G.supers = sup ? { [sup]: 2 } : {}; };
     el.querySelectorAll('[data-move]').forEach(b => b.onclick = () => { const B = Game.G && Game.G.boss; if (B) for (const e of B.list) if (e.alive) RIG.start(e, b.dataset.move, { side: Math.random() < .5 ? 1 : -1, hold: Math.min(1.2, (RIGS[e.model].moves[b.dataset.move].hold || 0)) }); });
+    $('#lab-song').onchange = e => { song = Game.tune = e.target.value; if (snd) { snd.init(); snd.music(null); } tune(); }; const fx = () => { if (snd && fxName) { snd.init(); snd.sfx(fxName); } }; $('#lab-fx').onchange = e => { fxName = e.target.value; fx(); }; $('#lab-play').onclick = fx;
     const ph = $('#lab-phase'); if (ph) ph.onclick = () => { const b = Game.G && Game.G.boss; if (b) for (const e of b.list) if (e.alive && !(e.inv > 0)) e.hp = Math.min(e.hp, e.max * (1 - (e.phase + 1) / e.B.phases.length) + 1); };
     el.scrollTop = top; if (key) { const f = el.querySelector(key); if (f) f.focus({ preventScroll: true }); } status();
   }

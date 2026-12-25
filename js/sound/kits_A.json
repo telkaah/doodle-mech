@@ -1,0 +1,30 @@
+{
+  "A_kalimba": {"gm": "kalimba", "notes": ["G3", "C4", "F4", "Bb4", "Eb5", "Ab5", "Db6"], "secs": 0.9, "kbps": 48},
+  "A_nylon": {"gm": "acoustic_guitar_nylon", "notes": ["E2", "C3", "F3", "Bb3", "Eb4", "Ab4", "Db5"], "secs": 1.5, "kbps": 48},
+  "A_bass": {"gm": "acoustic_bass", "notes": ["E1", "A1", "D2", "G2", "C3"], "secs": 1.3, "kbps": 48},
+  "A_piano": {"vcsl": {
+    "37": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#1.wav",
+    "43": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G1.wav",
+    "49": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#2.wav",
+    "55": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G2.wav",
+    "61": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#3.wav",
+    "67": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_G3.wav",
+    "73": "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl2_rr1_C#4.wav"}, "secs": 1.3, "kbps": 56},
+  "A_glock": {"vcsl": {
+    "79": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G4_01.wav",
+    "84": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C5_01.wav",
+    "91": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav"}, "secs": 1.2, "kbps": 48},
+  "A_desk": {"vcsl": {
+    "knock": "Idiophones/Struck Idiophones/Cajon/Cajon_hit3_mp_rr1.wav",
+    "slap": "Idiophones/Struck Idiophones/Cajon/Cajon_hit2_f_rr1.wav",
+    "brush": "Idiophones/Struck Idiophones/Cajon/Cajon_hit2_pp_rr1.wav",
+    "claps": "Idiophones/Struck Idiophones/Claps/Clap_rr1.wav",
+    "clap": "Idiophones/Struck Idiophones/Claps/SoloClap_vl3.wav",
+    "down": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav",
+    "up": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Up_rr1.wav",
+    "tap": "Idiophones/Struck Idiophones/Woodblock/wood_click_f_rr1.wav",
+    "tamb": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav"}, "secs": 0.3, "kbps": 80},
+  "A_ring": {"vcsl": {
+    "ding": "Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav",
+    "splash": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_mp1.wav"}, "secs": 2, "kbps": 48}
+}

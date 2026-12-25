@@ -35,4 +35,4 @@ Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without 
 
 ## Code
 
-Plain JavaScript, no dependencies. Every picture is drawn by code and every sound is synthesised. The images in `img/` are the game's own drawings, saved by `tools/stage.js` for the upgrade screen. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).
+Plain JavaScript, no dependencies. Every picture is drawn by code. Every era has its own band, songs and effects in `js/sound/`; the instruments are synthesised or made from free recordings (FluidR3 GM by Frank Wen, CC BY 3.0, and the Versilian Community Sample Library, CC0; see `js/sound/LICENSES.md`). The images in `img/` are the game's own drawings, saved by `tools/stage.js` for the upgrade screen. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).

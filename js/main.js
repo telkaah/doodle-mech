@@ -22,7 +22,8 @@
   const volume = () => snd && snd.setVolume(Build.has('music', S) ? S.opt.music : 0, Build.has('sound', S) ? S.opt.sfx : 0); // sound is a part of the game too
   const wake = () => { if (snd) { snd.init(); look(); volume(); } };
   const music = (id, l) => snd && snd.music(id, l);
-  const garage = t => { Shop.stop(); mode = 'garage'; Game.G = null; Menu.close(); music('garage'); Menu.garage(t); };
+  const tuneUp = () => { if (snd) for (const n of S.cleared >= 9 ? LINE : [S.era.sound, S.era.sound + 1]) if (n <= TOP) snd.preload(S.cleared >= 9 ? n : LINE[n]); }; // fetch the instruments of the next era early; the last boss needs all of them
+  const garage = t => { Shop.stop(); look(); mode = 'garage'; Game.G = null; Menu.close(); music('garage'); Menu.garage(t); tuneUp(); };
   const fly = li => {
     Shop.stop(); if (!S.built) li = 0; $('#b-bomb').hidden = !(matchMedia('(pointer:coarse)').matches && Build.has('bomb', S)); $('#play').classList.toggle('bare', !Build.has('world', S)); wake(); const go = () => { Menu.close(); mode = 'load'; over = false; $('#title').hidden = true; $('#menu').hidden = true; $('#play').hidden = false; $('#play').dataset.skin = LINE[S.show.hud]; warming = { it: View.warm(li, S), li, k: 0 }; music('level', li); };
     go();
@@ -30,7 +31,7 @@
   const pause = () => { if (mode !== 'play' || over) return; mode = 'pause'; if (snd) snd.pause(true); Menu.pause(); };
   const resume = () => { Menu.close(); mode = 'play'; last = 0; mouse = null; if (snd) snd.pause(false); };
   // opened from Settings on the title screen, nowhere else
-  function openLab() { Shop.stop(); $('#play').classList.remove('bare'); mode = 'lab'; Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { look(); $('#play').hidden = true; mode = 'title'; music('title'); Menu.title(); }); }
+  function openLab() { Shop.stop(); $('#play').classList.remove('bare'); mode = 'lab'; if (snd) snd.setVolume(S.opt.music, S.opt.sfx); Menu.close(); mouse = null; drag = null; Lab.open(S.show, () => { look(); volume(); $('#play').hidden = true; mode = 'title'; music('title'); Menu.title(); }); }
   // the unfinished game: no shops, no ranks, just pixels, and the boss once he is in
   function endProto() {
     over = true; const G = Game.G, win = G.state === 'clear', boss = win && G.bossDown; if (G.boss) S.seen.b0 = 1; if (!win && Build.left(S).length) G.pixels = Math.max(G.pixels, 3); S.pixels += G.pixels; S.falls = win ? 0 : (S.falls || 0) + 1;
@@ -114,6 +115,7 @@
     }
     if (mode !== 'play' && mode !== 'result') return; const G = Game.G; if (!G) return; if (G.buzz) { if (navigator.vibrate && S.opt.shake) navigator.vibrate(G.buzz); G.buzz = 0; }
     if (mode === 'play' || over) { acc += dt * (G.state === 'dead' ? .45 : G.slowmo > 0 ? .35 : 1); let n = 0; while (acc >= 1 / 60 && n++ < 4) { Game.step(mode === 'play' ? input() : { ax: 0, ay: 0, fire: false }); acc -= 1 / 60; } if (n >= 4) acc = 0; }
+    if (snd) { const e = LINE[G.eraOverride ?? S.show.sound]; if (snd.era !== e) snd.era = e; } // the last boss changes the sound along with the picture
     if (mode === 'play') tips(G);
     if (G.supChanged) { G.supChanged = false; Menu.sides(G); }
     const t0 = performance.now(); g.setTransform(res, 0, 0, res, 0, 0); View.draw(g, S, time); const cost = performance.now() - t0;
