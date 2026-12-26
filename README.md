@@ -34,6 +34,8 @@ Guns fire on their own. Only the small red dot on the mech can be hit.
 
 Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.
 
+The online version can count visits with GoatCounter (`js/count.js`, off until a site name is set): no cookies, and nothing from your save is sent.
+
 ## Code
 
 Plain JavaScript, no dependencies. Every picture is drawn by code. Every era has its own band, songs and effects in `js/sound/`; the instruments are synthesised or made from free recordings (FluidR3 GM by Frank Wen, CC BY 3.0, and the Versilian Community Sample Library, CC0; see `js/sound/LICENSES.md`). The images in `img/` are the game's own drawings, saved by `tools/stage.js` for the upgrade screen. `docs/art-and-code-guide.md` explains how eras, joints and moves work. `node tools/fuzz.js` and `node tools/sim.js` run crash and balance tests; `node tools/test_ui.js` clicks through the menus (needs Playwright).
