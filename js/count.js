@@ -1,8 +1,8 @@
 // Counts visits to the public page with GoatCounter: one count when the game is opened, one when a first level is started.
 // No cookies, nothing about the player or their save is sent. Only pack.py adds this file, and it only runs on the public address.
-// SITE is the name chosen at goatcounter.com (SITE.goatcounter.com). While it is empty nothing is counted.
+// SITE is the name chosen at goatcounter.com (SITE.goatcounter.com). Empty: nothing is counted.
 {
-  const SITE = '', HOME = 'telkaah.github.io', KEY = 'doodle-mech-nocount';
+  const SITE = 'upgradeupgradeupgrade', HOME = 'telkaah.github.io', KEY = 'doodle-mech-nocount';
   let off = false;
   try { // open the page once with #nocount to leave your own visits out in this browser, and with #count to be counted again
     if (location.hash === '#nocount') localStorage.setItem(KEY, '1'); if (location.hash === '#count') localStorage.removeItem(KEY);

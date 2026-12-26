@@ -34,7 +34,7 @@ Guns fire on their own. Only the small red dot on the mech can be hit.
 
 Progress is saved in your browser. 3D, Open world and Ink need WebGL 2; without it they fall back to simpler graphics.
 
-The online version can count visits with GoatCounter (`js/count.js`, off until a site name is set): no cookies, and nothing from your save is sent.
+The online version counts visits with GoatCounter (`js/count.js`): no cookies, and nothing from your save is sent.
 
 ## Code
 
