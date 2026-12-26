@@ -20,8 +20,8 @@ const Upgrade = {};
       if (all) {
         if (free || K.every(c => S.era[c] === 1)) w.p.push(`Pixels redraw the game itself. ${stage() ? 'Take everything at once or pick one part.' : 'You collect them in the levels.'}`); else if (!ahead.length) w.p.push('All eight parts change at once.');
         if (ahead.length) w.p.push(`${ahead.length < 3 ? ahead.map(c => CHANNELS[c].name).join(' and ') : ahead.length + ' parts'} ${ahead.length === 1 ? 'is' : 'are'} already there, so this costs ${cost} instead of ${ERA_COST[n] * 8}.`);
-        w.list = [`Bonuses in ${E}`, [...(free ? [] : [`${fmt(400 * n)} bolts, once`]), ...K.filter(c => S.era[c] < n).map(c => CHANNELS[c].perk(n))]];
-      } else { w.p.push(CHANNELS[of].perk(n)); w.list = ['This part', [CHANNELS[of].d, ...(h ? bonuses(of, h) : []), ...(ends ? [`This finishes ${E}: ${fmt(400 * n)} bolts`] : [])]]; }
+        w.list = [`Bonuses in ${E}`, [...(free ? [] : [`${fmt(ERA_BONUS * n)} bolts, once`]), ...K.filter(c => S.era[c] < n).map(c => CHANNELS[c].perk(n))]];
+      } else { w.p.push(CHANNELS[of].perk(n)); w.list = ['This part', [CHANNELS[of].d, ...(h ? bonuses(of, h) : []), ...(ends ? [`This finishes ${E}: ${fmt(ERA_BONUS * n)} bolts`] : [])]]; }
       if (free) w.note = 'Free when you clear level 1.'; else if (owed()) w.note = 'The first one is free.'; else if (!w.off) w.note = `You have ${S.pixels} pixel${S.pixels === 1 ? '' : 's'}. ${S.pixels - cost ? `${S.pixels - cost} will be left.` : 'This uses all of them.'}`;
       else { w.got = S.pixels / cost; const one = Math.min(...K.filter(c => S.era[c] < TOP).map(c => ERA_COST[S.era[c] + 1])); w.note = all && S.pixels >= one ? `You have ${S.pixels} of ${cost}, enough to redraw one part. Pick one in the list.` : `You have ${S.pixels} of ${cost}. Elites and bosses drop pixels.`; }
     } else {
@@ -29,7 +29,7 @@ const Upgrade = {};
       w.p.push(h === TOP && n === TOP ? (all ? 'Every part is finished. Press any era to see the game in it.' : `${who} is finished.`) : now ? (all ? 'The game looks and sounds like this now.' : 'This is what you have now.') : `Free. You keep ${all ? 'every bonus' : 'the bonus'}.`);
       if (h) w.list = all ? ['Your bonuses', K.flatMap(c => S.era[c] ? held(c, S.era[c]) : [])] : ['This part', [CHANNELS[of].d, ...bonuses(of, h)]];
     }
-    if (all && n === h + 1 && (w.news.length || stage() < 2)) w.list = stage() ? [`Also in ${E}`, [`${fmt(400 * n)} bolts, once`, 'The next bonus for every part']] : null;
+    if (all && n === h + 1 && (w.news.length || stage() < 2)) w.list = stage() ? [`Also in ${E}`, [`${fmt(ERA_BONUS * n)} bolts, once`, 'The next bonus for every part']] : null;
     w.newest = K.some(c => S.show[c] !== S.era[c]); return w;
   }
   const tag = i => { const h = have(), k = of === 'all' && i > h ? K.filter(c => S.era[c] >= i).length : 0, u = i > h && of === 'all' ? Unlock.at(i, S).length : 0, some = k ? `${k} of 8` : ''; return i === shown() ? 'Shown now' : i === h + 1 ? (some ? `Next, ${some}` : 'Next') : some || (u ? `${u} unlock${u > 1 ? 's' : ''}` : ''); };

@@ -3,16 +3,18 @@
 const Unlock = {};
 {
   const NEWS = { // era step: what it brings. key, name, one line, icon
-    1: [['main', 'Arsenal', 'Buy new main guns with bolts.', 'ico_gatling']],
+    1: [['main', 'Arsenal', 'Buy new main guns with bolts.', 'ico_gatling'], ['levels', 'Level replay', 'Play any cleared level again.', 'ico_world']],
     2: [['side', 'Side systems', 'Missiles, shields and more beside your main gun.', 'shot_missile'], ['chassis', 'Chassis', 'More hull, speed, bombs and damage.', 'ico_hull']],
-    3: [['bot', 'Helpers', 'Small robots that fly with you.', 'bot_buzz'], ['mods', 'Field mods', 'Elites drop two. Fly into one, it lasts the level.', 'ico_graze']],
-    4: [['levels', 'Level replay', 'Play any cleared level again.', 'ico_world']]
-  }, LAST = 4, STEP = {}; for (const n in NEWS) for (const [k] of NEWS[n]) STEP[k] = +n;
+    3: [],
+    4: [['bot', 'Helpers', 'Small robots that fly with you.', 'bot_buzz']],
+    5: [['mods', 'Field mods', 'Elites drop two. Fly into one, it lasts the level.', 'ico_graze']]
+  }, LAST = 5, STEP = {}; for (const n in NEWS) for (const [k] of NEWS[n]) STEP[k] = +n;
   const floor = S => Math.min(...Object.values(S.era));
   Unlock.LAST = LAST;
   Unlock.owed = S => !!S.built && S.cleared > 0 && Object.values(S.era).every(v => !v); // the free first upgrade has been won and not taken yet
   Unlock.stage = S => Math.min(LAST, Math.max(S.stage || 0, floor(S), S.cleared - 1, S.cleared ? 1 : 0));
-  Unlock.has = (key, S) => Unlock.stage(S) >= STEP[key];
+  // what a save already owns stays in the shop, whatever stage it is at
+  Unlock.has = (key, S) => Unlock.stage(S) >= STEP[key] || Object.keys(S.lv || {}).some(id => id !== 'pea' && S.lv[id] && ITEMS[id] && ITEMS[id].kind === key);
   // what the step to era n brings, leaving out what is open already
   Unlock.at = (n, S) => (NEWS[n] || []).filter(() => floor(S) < n && (n === 1 || Unlock.stage(S) < n)).map(([key, name, d, icon]) => ({ key, name, d, icon }));
   const list = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;

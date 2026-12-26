@@ -23,10 +23,10 @@ Guns fire on their own. Only the small red dot on the mech can be hit.
 ## What is in it
 
 - Ten levels, each with its own enemies, and ten jointed bosses whose body language warns of every attack
-- Dash, chains and ranks, field mods dropped by elites, and super weapons that last one level
+- Walls of bullets that only a dash gets through, chains and ranks, field mods dropped by elites, and super weapons that last one level
 - Guns, missiles, shields and helper bots to buy between levels
 - An unfinished start: a mech, one kind of enemy and a blank page. Sound, music, background, explosions, dash, bombs, super weapons, settings, score, more enemies, a longer level and the first boss are upgrades you add, one pixel each. The levels are under a minute long, and the boss drops enough pixels for whatever is still missing
-- Then the eras open. The first four also unlock the Arsenal, side systems and Chassis, helpers and field mods, and level replay. Without upgrading, the same things open a level later
+- Then the eras open. Along the way they unlock the Arsenal and level replay (Vector), side systems and Chassis (8-bit), helpers (32-bit) and field mods (3D). Without upgrading, the same things open a level later
 - An upgrade screen where you compare your game with any era you own, or the next one, before you buy
 - Nine eras: Sketch, Vector, 8-bit, 16-bit, 32-bit, 3D, HD, Open world and Ink. Mech, enemies, bullets, effects, world, HUD, menus and sound are raised separately and can be mixed
 - An ending that runs through the whole game again, then the ten levels once more, harder: Overclocked

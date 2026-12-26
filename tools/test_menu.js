@@ -1,6 +1,6 @@
 // The small things that make menus feel right, each one was wrong once. node tools/test_menu.js
 const { chromium } = require('playwright'), path = require('path'), root = path.resolve(__dirname, '..');
-(async () => { const b = await chromium.launch(); let bad = 0; const ok = (m, v) => { console.log(v ? 'ok  ' : 'FAIL', m); if (!v) bad++; };
+(async () => { const b = await chromium.launch(); let bad = 0; const ok = (m, v) => { console.log(v ? 'ok  ' : (process.exitCode = 1, 'FAIL'), m); if (!v) bad++; };
   const open = async (w, h) => { const phone = w < 700, p = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone })).newPage(); p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message); }); await p.goto(`file://${root}/index.html`); await p.waitForTimeout(500); return p; };
   const set = (p, e, o = {}) => p.evaluate(([e, o]) => { const s = freshSave(); Unlock.all(s); for (const k in Build.PARTS) s.base[k] = 1; s.cleared = Math.max(1, e); s.bolts = o.bolts ?? 5000; s.pixels = o.pixels ?? 60; for (const c in s.era) s.era[c] = s.show[c] = e; DM.S = s; Menu.close(); if (document.activeElement) document.activeElement.blur(); DM.garage(o.from || 'chassis'); DM.garage(o.tab || 'era'); }, [e, o]);
   const d = await open(1280, 800), text = q => d.locator(q).innerText();
